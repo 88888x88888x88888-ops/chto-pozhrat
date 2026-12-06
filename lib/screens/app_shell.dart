@@ -99,11 +99,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                                 if (!isWindowsDesktop) ...[
                                   Row(
                                     children: [
-                                      const Icon(
-                                        Icons.restaurant_menu_rounded,
-                                        color: AppColors.textTitle,
-                                        size: 18,
-                                      ),
+                                      const _AppIconEmblem(size: 24),
                                       const SizedBox(width: 8),
                                       Expanded(
                                         child: Text(
@@ -190,11 +186,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                             child: Row(
                               children: [
                                 if (!isWindowsDesktop) ...[
-                                  const Icon(
-                                    Icons.restaurant_menu_rounded,
-                                    color: AppColors.textTitle,
-                                    size: 18,
-                                  ),
+                                  const _AppIconEmblem(size: 24),
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Text(
@@ -341,20 +333,7 @@ class _FramelessTitleBar extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Container(
-              width: 22,
-              height: 22,
-              decoration: BoxDecoration(
-                color: const Color(0x14FFFFFF),
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: AppColors.border),
-              ),
-              child: const Icon(
-                Icons.restaurant_menu_rounded,
-                size: 13,
-                color: AppColors.textTitle,
-              ),
-            ),
+            const _AppIconEmblem(size: 24),
             const SizedBox(width: 9),
             Text(
               title,
@@ -586,6 +565,31 @@ class _LangSegmentedPill extends StatelessWidget {
           seg('RU', isRu, () => onToggle(true)),
           seg('EN', !isRu, () => onToggle(false)),
         ],
+      ),
+    );
+  }
+}
+
+class _AppIconEmblem extends StatelessWidget {
+  final double size;
+
+  const _AppIconEmblem({this.size = 24});
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(6),
+      child: Image.asset(
+        'assets/app_icon.png',
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        filterQuality: FilterQuality.medium,
+        errorBuilder: (context, error, stackTrace) => Icon(
+          Icons.restaurant_menu_rounded,
+          color: AppColors.textTitle,
+          size: size * 0.75,
+        ),
       ),
     );
   }

@@ -39,6 +39,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/dishes/
+    - assets/app_icon.png
 
   # To add assets to your application, add an assets section, like this:
   # assets:
