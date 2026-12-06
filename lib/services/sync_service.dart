@@ -180,7 +180,16 @@ class LanSyncServer {
       }
 
       if (req.method == 'POST' && req.uri.path == '/api/sync/merge') {
-        final expectedHash = hashFamilyCode(_readFamilyCode().trim());
+        final configuredCode = _readFamilyCode().trim();
+        if (configuredCode.isEmpty) {
+          req.response.statusCode = 401;
+          req.response.write(
+            jsonEncode({'ok': false, 'error': 'Family code not configured'}),
+          );
+          await req.response.close();
+          return;
+        }
+        final expectedHash = hashFamilyCode(configuredCode);
         final authHeader = (req.headers.value('x-family-token') ?? '').trim();
         if (authHeader != expectedHash) {
           req.response.statusCode = 401;
@@ -261,6 +270,10 @@ class SyncClient {
     required String familyCode,
     required FamilyStoreState localState,
   }) async {
+    final code = familyCode.trim();
+    if (code.isEmpty) {
+      throw StateError('Family code is empty');
+    }
     var cleanUrl = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
     if (!cleanUrl.startsWith('http://') && !cleanUrl.startsWith('https://')) {
       cleanUrl = 'http://$cleanUrl';
@@ -271,7 +284,7 @@ class SyncClient {
       options: Options(
         headers: {
           'Content-Type': 'application/json',
-          'X-Family-Token': hashFamilyCode(familyCode.trim()),
+          'X-Family-Token': hashFamilyCode(code),
         },
       ),
     );

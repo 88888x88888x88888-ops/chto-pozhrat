@@ -738,19 +738,62 @@ class _FamilySyncScreenState extends ConsumerState<FamilySyncScreen> {
                     Expanded(
                       child: TextField(
                         controller: _codeCtrl,
+                        onChanged: (_) => setState(() {}),
                         decoration: InputDecoration(
-                          labelText: isRu ? 'Код семьи (PIN для синхронизации)' : 'Family Code',
+                          labelText: isRu
+                              ? 'Код семьи (PIN для синхронизации)'
+                              : 'Family Code',
+                          hintText: isRu
+                              ? 'Шеф нажимает «Новый код» и раздаёт семье'
+                              : 'Chef taps Generate and shares the code with family',
                         ),
                       ),
                     ),
                     const SizedBox(width: 8),
+                    if (_codeCtrl.text.trim().isNotEmpty) ...[
+                      IconButton(
+                        tooltip: isRu ? 'Скопировать код' : 'Copy code',
+                        onPressed: () async {
+                          final c = _codeCtrl.text.trim();
+                          await Clipboard.setData(ClipboardData(text: c));
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                isRu
+                                    ? 'Код семьи $c скопирован — передайте его близким'
+                                    : 'Family code $c copied — share with family',
+                              ),
+                            ),
+                          );
+                        },
+                        icon: const Icon(
+                          Icons.copy_rounded,
+                          size: 18,
+                          color: AppColors.cyan,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                    ],
                     ActionPillButton(
                       label: isRu ? 'Новый код' : 'Generate',
-                      onTap: () {
+                      onTap: () async {
                         final c = notifier.generateRandomFamilyCode();
                         _codeCtrl.text = c;
-                        notifier.updateSyncConfig(
+                        setState(() {});
+                        await notifier.updateSyncConfig(
                           store.syncConfig.copyWith(familyCode: c),
+                        );
+                        await Clipboard.setData(ClipboardData(text: c));
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              isRu
+                                  ? 'Код семьи $c создан и скопирован — передайте его близким'
+                                  : 'Family code $c generated and copied — share with family',
+                            ),
+                          ),
                         );
                       },
                     ),

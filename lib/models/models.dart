@@ -893,7 +893,7 @@ class SyncConfig {
 
   const SyncConfig({
     this.mode = SyncMode.offline,
-    this.familyCode = '742819',
+    this.familyCode = '',
     this.serverUrl = '',
     this.lanPort = 18550,
     this.autoSync = true,
@@ -932,7 +932,7 @@ class SyncConfig {
 
   factory SyncConfig.fromJson(Map<String, dynamic> m) => SyncConfig(
         mode: _enumByName(SyncMode.values, m['mode'], SyncMode.offline),
-        familyCode: (m['familyCode'] as String?) ?? '742819',
+        familyCode: (m['familyCode'] as String?) ?? '',
         serverUrl: (m['serverUrl'] as String?) ?? '',
         lanPort: (m['lanPort'] as num?)?.toInt() ?? 18550,
         autoSync: (m['autoSync'] as bool?) ?? true,

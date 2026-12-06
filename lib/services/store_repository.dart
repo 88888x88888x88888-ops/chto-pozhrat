@@ -122,10 +122,14 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
             for (final sr in kSeedRecipes)
               if (!existingRecipeIds.contains(sr.id)) sr,
           ];
+          final migratedSync = loaded.syncConfig.familyCode == '742819'
+              ? loaded.syncConfig.copyWith(familyCode: '')
+              : loaded.syncConfig;
           state = loaded.copyWith(
             products: [...loaded.products, ...extraProducts],
             recipes: patchedRecipes,
             members: loaded.members.isEmpty ? kSeedMembers : loaded.members,
+            syncConfig: migratedSync,
           );
         }
       } else {
@@ -619,6 +623,16 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
   Future<void> syncNow() async {
     final cfg = state.syncConfig;
     if (cfg.mode != SyncMode.lanClient && cfg.mode != SyncMode.remoteServer) {
+      return;
+    }
+    if (cfg.familyCode.trim().isEmpty) {
+      state = state.copyWith(
+        syncConfig: cfg.copyWith(
+          lastSyncError: state.lang == 'ru'
+              ? 'Сначала сгенерируйте или введите Код семьи'
+              : 'Generate or enter Family Code first',
+        ),
+      );
       return;
     }
     if (cfg.serverUrl.trim().isEmpty || syncBusy) return;

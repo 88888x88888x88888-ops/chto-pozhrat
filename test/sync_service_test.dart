@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:chto_pozhrat/models/models.dart';
 import 'package:chto_pozhrat/services/sync_service.dart';
@@ -114,5 +116,31 @@ void main() {
       AppUpdateService.shouldRunWeeklyCheck(now - kWeeklyUpdateCheckSecs, now),
       isTrue,
     );
+  });
+
+  test('SyncConfig defaults to empty familyCode and server rejects empty PIN with 401', () async {
+    expect(const SyncConfig().familyCode, isEmpty);
+    expect(SyncConfig.fromJson(const <String, dynamic>{}).familyCode, isEmpty);
+
+    var hubState = const FamilyStoreState();
+    final server = LanSyncServer(
+      readState: () => hubState,
+      onMerge: (incoming) async => incoming,
+      readFamilyCode: () => '',
+    );
+    final port = await server.start(0);
+    final httpClient = HttpClient();
+    try {
+      final req = await httpClient.postUrl(
+        Uri.parse('http://127.0.0.1:$port/api/sync/merge'),
+      );
+      req.headers.set('X-Family-Token', hashFamilyCode(''));
+      req.write('{}');
+      final resp = await req.close();
+      expect(resp.statusCode, equals(401));
+    } finally {
+      httpClient.close(force: true);
+      await server.stop();
+    }
   });
 }
