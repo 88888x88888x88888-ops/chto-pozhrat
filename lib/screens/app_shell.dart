@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -98,7 +96,8 @@ class _AppShellState extends ConsumerState<AppShell> {
     };
 
     final syncActive = store.syncConfig.mode != SyncMode.offline;
-    final isWindowsDesktop = !kIsWeb && Platform.isWindows;
+    final isWindowsDesktop =
+        !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
 
     return Container(
       decoration: isWindowsDesktop

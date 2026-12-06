@@ -8,7 +8,9 @@
 
 ## Русский
 
-![Что пожрать? — Книга рецептов (RU)](assets/screenshot-main-ru.png)
+| Windows Desktop | Android |
+| :---: | :---: |
+| <img src="assets/screenshot-main-ru.png" alt="Что пожрать? — Windows Desktop (RU)" width="560" /> | <img src="assets/screenshot-android-ru.png" alt="Что пожрать? — Android (RU)" width="220" /> |
 
 ### Основные возможности (v1.3.0)
 
@@ -56,7 +58,9 @@ flutter build apk --release
 
 ## English
 
-![What's to Eat? — Family Cookbook (EN)](assets/screenshot-main-en.png)
+| Windows Desktop | Android |
+| :---: | :---: |
+| <img src="assets/screenshot-main-en.png" alt="What's to Eat? — Windows Desktop (EN)" width="560" /> | <img src="assets/screenshot-android-en.png" alt="What's to Eat? — Android (EN)" width="220" /> |
 
 **Что пожрать?** (*"What's to Eat?"*) is a cross-platform (**Windows Desktop + Android**) **shell for your personal family cookbook**, multi-week & **3-day Holiday Feast planner** with guest allergen filtering and **30% budget swaps**, **KBJU / weight-loss tracker**, and an aisle-grouped shopping checklist, styled in **Frosted Translucent Glass (`RU | EN`)**.
 
