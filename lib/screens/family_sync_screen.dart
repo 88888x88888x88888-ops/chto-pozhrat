@@ -36,31 +36,43 @@ class _FamilySyncScreenState extends ConsumerState<FamilySyncScreen> {
     super.dispose();
   }
 
-  void _openAddMember(BuildContext context, FamilyStoreNotifier notifier, bool isRu) {
+  void _openMemberDialog(
+    BuildContext context,
+    FamilyStoreNotifier notifier,
+    bool isRu, {
+    FamilyMember? initial,
+  }) {
     final s = S(isRu);
-    final nameCtrl = TextEditingController();
-    var emoji = '🧑';
-    var role = MemberRole.member;
+    final nameCtrl = TextEditingController(text: initial?.name ?? '');
+    var emoji = initial?.emoji ?? '🧑';
+    var role = initial?.role ?? MemberRole.member;
+    var isAway = initial?.isAway ?? false;
 
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) => AlertDialog(
           backgroundColor: AppColors.cardElevated,
-          title: Text(isRu ? 'Новый профиль' : 'New Member',
-              style: const TextStyle(color: AppColors.textTitle)),
+          title: Text(
+            initial == null
+                ? (isRu ? 'Новый профиль' : 'New Member')
+                : s.editMember,
+            style: const TextStyle(color: AppColors.textTitle),
+          ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               TextField(
                 controller: nameCtrl,
                 decoration: InputDecoration(labelText: isRu ? 'Имя' : 'Name'),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               Wrap(
                 spacing: 8,
+                runSpacing: 8,
                 children: [
-                  for (final em in ['👩‍🍳', '🧔', '🧒', '👧', '👵', '🧑'])
+                  for (final em in ['👩‍🍳', '🧔', '🧒', '👧', '👵', '👴', '🧑'])
                     FilterChipPill(
                       label: em,
                       active: emoji == em,
@@ -68,9 +80,10 @@ class _FamilySyncScreenState extends ConsumerState<FamilySyncScreen> {
                     ),
                 ],
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               Wrap(
                 spacing: 8,
+                runSpacing: 8,
                 children: [
                   FilterChipPill(
                     label: isRu ? 'Голосует за меню' : 'Voter',
@@ -84,25 +97,90 @@ class _FamilySyncScreenState extends ConsumerState<FamilySyncScreen> {
                   ),
                 ],
               ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  FilterChipPill(
+                    label: s.memberHome,
+                    active: !isAway,
+                    onTap: () => setLocal(() => isAway = false),
+                  ),
+                  FilterChipPill(
+                    label: s.memberAway,
+                    active: isAway,
+                    onTap: () => setLocal(() => isAway = true),
+                  ),
+                ],
+              ),
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.of(ctx).pop(), child: Text(s.cancel)),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: Text(s.cancel),
+            ),
             FilledButton(
               onPressed: () {
                 if (nameCtrl.text.trim().isEmpty) return;
-                notifier.saveMember(FamilyMember(
-                  id: 'mem_${_uuid.v4().substring(0, 6)}',
+                final member = (initial ??
+                        FamilyMember(
+                          id: 'mem_${_uuid.v4().substring(0, 6)}',
+                          name: '',
+                        ))
+                    .copyWith(
                   name: nameCtrl.text.trim(),
                   emoji: emoji,
                   role: role,
-                ));
+                  isAway: isAway,
+                );
+                notifier.saveMember(member);
                 Navigator.of(ctx).pop();
               },
-              child: Text(s.add),
+              child: Text(initial == null ? s.add : s.save),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  void _confirmDeleteMember(
+    BuildContext context,
+    FamilyStoreNotifier notifier,
+    FamilyMember member,
+    bool isRu,
+  ) {
+    final s = S(isRu);
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.cardElevated,
+        title: Text(
+          isRu ? 'Удалить профиль?' : 'Remove profile?',
+          style: const TextStyle(color: AppColors.textTitle),
+        ),
+        content: Text(
+          isRu
+              ? 'Убрать «${member.emoji} ${member.name}» из семьи? База порций автоматически пересчитается.'
+              : 'Remove "${member.emoji} ${member.name}" from family? Base portions will update automatically.',
+          style: const TextStyle(color: AppColors.textBody, fontSize: 13.5),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(s.cancel),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.rose),
+            onPressed: () {
+              notifier.deleteMember(member.id);
+              Navigator.of(ctx).pop();
+            },
+            child: Text(s.delete),
+          ),
+        ],
       ),
     );
   }
@@ -250,24 +328,171 @@ class _FamilySyncScreenState extends ConsumerState<FamilySyncScreen> {
                     ActionPillButton(
                       label: '+ ${isRu ? 'Добавить' : 'Add'}',
                       accent: AppColors.cyan,
-                      onTap: () => _openAddMember(context, notifier, isRu),
+                      onTap: () => _openMemberDialog(context, notifier, isRu),
                     ),
                   ],
                 ),
                 const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final m in store.members.where((x) => !x.deleted))
-                      FilterChipPill(
-                        label:
-                            '${m.emoji} ${m.name} (${m.role == MemberRole.planner ? (isRu ? 'Шеф' : 'Chef') : (isRu ? 'Участник' : 'Member')})',
-                        active: m.id == store.activeMemberId,
-                        onTap: () => notifier.setActiveMember(m.id),
-                      ),
-                  ],
-                ),
+                Builder(builder: (_) {
+                  final activeMembers =
+                      store.members.where((x) => !x.deleted).toList();
+                  return Column(
+                    children: [
+                      for (final m in activeMembers)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: InkWell(
+                            onTap: () => notifier.setActiveMember(m.id),
+                            borderRadius: BorderRadius.circular(12),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 9,
+                              ),
+                              decoration: BoxDecoration(
+                                color: m.id == store.activeMemberId
+                                    ? AppColors.cyan.withValues(alpha: 0.10)
+                                    : const Color(0x0CFFFFFF),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: m.id == store.activeMemberId
+                                      ? AppColors.cyan.withValues(alpha: 0.50)
+                                      : AppColors.hairline,
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Text(
+                                    m.emoji,
+                                    style: const TextStyle(fontSize: 18),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Flexible(
+                                              child: Text(
+                                                m.name,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  color: m.isAway
+                                                      ? AppColors.textMeta
+                                                      : AppColors.textTitle,
+                                                  fontSize: 13.5,
+                                                  fontWeight: FontWeight.w700,
+                                                ),
+                                              ),
+                                            ),
+                                            if (m.id == store.activeMemberId) ...[
+                                              const SizedBox(width: 6),
+                                              Container(
+                                                width: 7,
+                                                height: 7,
+                                                decoration: const BoxDecoration(
+                                                  color: AppColors.cyan,
+                                                  shape: BoxShape.circle,
+                                                ),
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                        Text(
+                                          m.role == MemberRole.planner
+                                              ? (isRu ? 'Меню-шеф' : 'Chef Planner')
+                                              : (isRu ? 'Участник' : 'Voter'),
+                                          style: const TextStyle(
+                                            color: AppColors.textMeta,
+                                            fontSize: 11.5,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  InkWell(
+                                    key: ValueKey('member_away_${m.id}'),
+                                    onTap: () => notifier.toggleMemberAway(m.id),
+                                    borderRadius: BorderRadius.circular(999),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 5,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: (m.isAway
+                                                ? AppColors.amber
+                                                : AppColors.emerald)
+                                            .withValues(alpha: 0.14),
+                                        borderRadius: BorderRadius.circular(999),
+                                        border: Border.all(
+                                          color: (m.isAway
+                                                  ? AppColors.amber
+                                                  : AppColors.emerald)
+                                              .withValues(alpha: 0.45),
+                                        ),
+                                      ),
+                                      child: Text(
+                                        m.isAway ? s.memberAway : s.memberHome,
+                                        maxLines: 1,
+                                        softWrap: false,
+                                        style: TextStyle(
+                                          color: m.isAway
+                                              ? AppColors.amber
+                                              : AppColors.emerald,
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  IconButton(
+                                    key: ValueKey('member_edit_${m.id}'),
+                                    onPressed: () => _openMemberDialog(
+                                      context,
+                                      notifier,
+                                      isRu,
+                                      initial: m,
+                                    ),
+                                    icon: const Icon(
+                                      Icons.edit_outlined,
+                                      size: 18,
+                                      color: AppColors.cyan,
+                                    ),
+                                    tooltip: s.edit,
+                                    visualDensity: VisualDensity.compact,
+                                  ),
+                                  IconButton(
+                                    key: ValueKey('member_delete_${m.id}'),
+                                    onPressed: activeMembers.length > 1
+                                        ? () => _confirmDeleteMember(
+                                              context,
+                                              notifier,
+                                              m,
+                                              isRu,
+                                            )
+                                        : null,
+                                    icon: Icon(
+                                      Icons.delete_outline_rounded,
+                                      size: 18,
+                                      color: activeMembers.length > 1
+                                          ? AppColors.rose
+                                          : AppColors.textMuted,
+                                    ),
+                                    tooltip: s.delete,
+                                    visualDensity: VisualDensity.compact,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  );
+                }),
                 const SizedBox(height: 12),
                 const Divider(height: 1),
                 const SizedBox(height: 10),

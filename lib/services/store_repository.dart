@@ -539,6 +539,33 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
     return _commit(state.copyWith(members: next));
   }
 
+  Future<void> toggleMemberAway(String memberId) {
+    final now = _nowMs();
+    final next = [
+      for (final m in state.members)
+        if (m.id == memberId)
+          m.copyWith(isAway: !m.isAway, updatedAt: now)
+        else
+          m,
+    ];
+    return _commit(state.copyWith(members: next));
+  }
+
+  Future<void> deleteMember(String memberId) {
+    final remaining =
+        state.members.where((m) => !m.deleted && m.id != memberId).toList();
+    if (remaining.isEmpty) return Future<void>.value();
+    final now = _nowMs();
+    final next = [
+      for (final m in state.members)
+        if (m.id == memberId) m.copyWith(deleted: true, updatedAt: now) else m,
+    ];
+    final nextActive = state.activeMemberId == memberId
+        ? remaining.first.id
+        : state.activeMemberId;
+    return _commit(state.copyWith(members: next, activeMemberId: nextActive));
+  }
+
   Future<void> addWeightEntry({
     required String memberId,
     required double weightKg,

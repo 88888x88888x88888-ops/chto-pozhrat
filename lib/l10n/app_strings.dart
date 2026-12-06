@@ -179,6 +179,9 @@ class S {
   String get guestsLabel => isRu ? 'Гости' : 'Guests';
   String get leftoverBadge => isRu ? '♻️ Доедаем' : '♻️ Leftover';
   String cookDaysLabel(int days) => isRu ? 'На $days дн.' : '${days}d batch';
+  String get memberHome => isRu ? '🏠 Дома' : '🏠 Home';
+  String get memberAway => isRu ? '✈️ В отъезде' : '✈️ Away';
+  String get editMember => isRu ? 'Редактировать профиль' : 'Edit Member';
 
   String viewModeName(CookbookViewMode v) => switch (v) {
         CookbookViewMode.hybrid => isRu ? 'Гибрид' : 'Hybrid',

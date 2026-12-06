@@ -477,6 +477,7 @@ class FamilyMember {
   final ActivityLevel activity;
   final NutritionGoal goal;
   final int? customDailyKcal;
+  final bool isAway;
   final int updatedAt;
   final bool deleted;
 
@@ -493,6 +494,7 @@ class FamilyMember {
     this.activity = ActivityLevel.light,
     this.goal = NutritionGoal.deficit,
     this.customDailyKcal,
+    this.isAway = false,
     this.updatedAt = 0,
     this.deleted = false,
   });
@@ -511,6 +513,7 @@ class FamilyMember {
     NutritionGoal? goal,
     int? customDailyKcal,
     bool clearCustomDailyKcal = false,
+    bool? isAway,
     int? updatedAt,
     bool? deleted,
   }) =>
@@ -528,6 +531,7 @@ class FamilyMember {
         goal: goal ?? this.goal,
         customDailyKcal:
             clearCustomDailyKcal ? null : (customDailyKcal ?? this.customDailyKcal),
+        isAway: isAway ?? this.isAway,
         updatedAt: updatedAt ?? this.updatedAt,
         deleted: deleted ?? this.deleted,
       );
@@ -545,6 +549,7 @@ class FamilyMember {
         'activity': activity.name,
         'goal': goal.name,
         'customDailyKcal': customDailyKcal,
+        'isAway': isAway,
         'updatedAt': updatedAt,
         'deleted': deleted,
       };
@@ -562,6 +567,7 @@ class FamilyMember {
         activity: _enumByName(ActivityLevel.values, m['activity'], ActivityLevel.light),
         goal: _enumByName(NutritionGoal.values, m['goal'], NutritionGoal.deficit),
         customDailyKcal: (m['customDailyKcal'] as num?)?.toInt(),
+        isAway: (m['isAway'] as bool?) ?? false,
         updatedAt: (m['updatedAt'] as num?)?.toInt() ?? 0,
         deleted: (m['deleted'] as bool?) ?? false,
       );
@@ -1136,7 +1142,7 @@ class FamilyStoreState {
   });
 
   int get familyBaseServings =>
-      members.where((m) => !m.deleted).length.clamp(1, 30);
+      members.where((m) => !m.deleted && !m.isAway).length.clamp(1, 30);
 
   int get effectiveBaseServings =>
       (familyBaseServings + extraGuestServings).clamp(1, 40);

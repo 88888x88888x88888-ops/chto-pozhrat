@@ -210,4 +210,55 @@ void main() {
     await notifier.removeMealSlot(parent.id);
     expect(notifier.state.mealSlots.where((s) => !s.deleted), isEmpty);
   });
+
+  test('FamilyMember edit, away status affects base servings, and safe delete', () async {
+    final notifier = FamilyStoreNotifier();
+    expect(notifier.state.familyBaseServings, equals(3));
+
+    // Add 4th member ("Настя")
+    await notifier.saveMember(const FamilyMember(
+      id: 'mem_nastya',
+      name: 'Настя',
+      emoji: '👧',
+      weightKg: 54,
+    ));
+    expect(notifier.state.familyBaseServings, equals(4));
+
+    // Mark "Настя" as Away -> base servings drops to 3 while profile remains
+    await notifier.toggleMemberAway('mem_nastya');
+    expect(notifier.state.familyBaseServings, equals(3));
+    final awayNastya =
+        notifier.state.members.firstWhere((m) => m.id == 'mem_nastya');
+    expect(awayNastya.isAway, isTrue);
+
+    // JSON roundtrip preserves isAway
+    final decoded = FamilyMember.fromJson(awayNastya.toJson());
+    expect(decoded.isAway, isTrue);
+
+    // Edit member keeps custom KBJU/weightKg
+    await notifier.saveMember(awayNastya.copyWith(name: 'Настя К.', isAway: false));
+    final edited = notifier.state.members.firstWhere((m) => m.id == 'mem_nastya');
+    expect(edited.name, equals('Настя К.'));
+    expect(edited.weightKg, equals(54));
+    expect(edited.isAway, isFalse);
+    expect(notifier.state.familyBaseServings, equals(4));
+
+    // Select Настя as active, then delete her -> activeMemberId shifts automatically
+    await notifier.setActiveMember('mem_nastya');
+    expect(notifier.state.activeMemberId, equals('mem_nastya'));
+    await notifier.deleteMember('mem_nastya');
+    expect(
+      notifier.state.members.where((m) => !m.deleted).map((m) => m.id),
+      isNot(contains('mem_nastya')),
+    );
+    expect(notifier.state.activeMemberId, isNot(equals('mem_nastya')));
+    expect(notifier.state.familyBaseServings, equals(3));
+
+    // Deleting down to last profile must never leave 0 active members
+    await notifier.deleteMember('dad');
+    await notifier.deleteMember('kids');
+    expect(notifier.state.members.where((m) => !m.deleted).length, equals(1));
+    await notifier.deleteMember('mom');
+    expect(notifier.state.members.where((m) => !m.deleted).length, equals(1));
+  });
 }

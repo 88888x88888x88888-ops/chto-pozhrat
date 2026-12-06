@@ -30,9 +30,10 @@ class _AppShellState extends ConsumerState<AppShell> {
     final s = S(isRu);
     final wide = MediaQuery.of(context).size.width >= 860;
 
-    final activeMember = store.members.firstWhere(
+    final visibleMembers = store.members.where((m) => !m.deleted).toList();
+    final activeMember = visibleMembers.firstWhere(
       (m) => m.id == store.activeMemberId,
-      orElse: () => store.members.first,
+      orElse: () => visibleMembers.isNotEmpty ? visibleMembers.first : store.members.first,
     );
 
     final navItems = [
