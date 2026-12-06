@@ -174,6 +174,12 @@ class S {
   String get cookedToday => isRu ? 'Приготовили сегодня' : 'Cooked today';
   String get chefSecretsTitle => isRu ? 'Секреты шефа' : 'Chef Secrets';
 
+  // v1.1.0+2 Family Base Servings, Temporary Guests & Multi-day Cooking
+  String get baseServingsLabel => isRu ? 'База семьи' : 'Family base';
+  String get guestsLabel => isRu ? 'Гости' : 'Guests';
+  String get leftoverBadge => isRu ? '♻️ Доедаем' : '♻️ Leftover';
+  String cookDaysLabel(int days) => isRu ? 'На $days дн.' : '${days}d batch';
+
   String viewModeName(CookbookViewMode v) => switch (v) {
         CookbookViewMode.hybrid => isRu ? 'Гибрид' : 'Hybrid',
         CookbookViewMode.byCourse => isRu ? 'По курсам' : 'By Course',

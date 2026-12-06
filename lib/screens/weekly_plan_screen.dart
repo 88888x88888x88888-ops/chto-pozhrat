@@ -53,12 +53,16 @@ class _WeeklyPlanScreenState extends ConsumerState<WeeklyPlanScreen> {
         prodMap: prodMap,
         isRu: isRu,
         preferredMealType: mealType,
-        onSelect: (recipe, servings) {
+        defaultServings: store.effectiveBaseServings,
+        familyCount: store.familyBaseServings,
+        guestCount: store.extraGuestServings,
+        onSelect: (recipe, perMealServings, cookForDays) {
           notifier.assignMealSlot(
             dayIndex: dayIndex,
             mealType: mealType,
             recipeId: recipe.id,
-            servings: servings,
+            servings: perMealServings,
+            cookForDays: cookForDays,
           );
           Navigator.of(ctx).pop();
         },
@@ -95,7 +99,10 @@ class _WeeklyPlanScreenState extends ConsumerState<WeeklyPlanScreen> {
         prodMap: prodMap,
         isRu: isRu,
         preferredMealType: null,
-        onSelect: (recipe, _) {
+        defaultServings: store.effectiveBaseServings,
+        familyCount: store.familyBaseServings,
+        guestCount: store.extraGuestServings,
+        onSelect: (recipe, _, __) {
           final nextIds = [...plan.selectedRecipeIds, recipe.id];
           final recipeById = {
             for (final r in store.recipes)
@@ -131,6 +138,7 @@ class _WeeklyPlanScreenState extends ConsumerState<WeeklyPlanScreen> {
     var selectedMeal = recipe.category == RecipeCategory.breakfast
         ? MealType.breakfast
         : MealType.dinner;
+    var cookDays = 1;
 
     showDialog(
       context: context,
@@ -167,6 +175,19 @@ class _WeeklyPlanScreenState extends ConsumerState<WeeklyPlanScreen> {
                     ),
                 ],
               ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final d in [1, 2, 3])
+                    FilterChipPill(
+                      label: s.cookDaysLabel(d),
+                      active: cookDays == d,
+                      onTap: () => setLocal(() => cookDays = d),
+                    ),
+                ],
+              ),
             ],
           ),
           actions: [
@@ -180,7 +201,8 @@ class _WeeklyPlanScreenState extends ConsumerState<WeeklyPlanScreen> {
                   dayIndex: selectedDay,
                   mealType: selectedMeal,
                   recipeId: recipe.id,
-                  servings: recipe.servings,
+                  servings: store.effectiveBaseServings,
+                  cookForDays: cookDays,
                 );
                 Navigator.of(ctx).pop();
               },
@@ -804,6 +826,55 @@ class _WeeklyPlanScreenState extends ConsumerState<WeeklyPlanScreen> {
                       ],
                     ),
                   ),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: const Color(0x12FFFFFF),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(
+                        color: store.extraGuestServings > 0
+                            ? AppColors.amber.withValues(alpha: 0.45)
+                            : AppColors.border,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(left: 10),
+                          child: Text(
+                            store.extraGuestServings > 0
+                                ? '${isRu ? 'Семья' : 'Fam'} ${store.familyBaseServings} + ${isRu ? 'гости' : 'guests'} ${store.extraGuestServings}'
+                                : '${isRu ? 'Семья' : 'Family'}: ${store.familyBaseServings} + ${isRu ? 'гости' : 'guests'}',
+                            maxLines: 1,
+                            softWrap: false,
+                            style: TextStyle(
+                              color: store.extraGuestServings > 0
+                                  ? AppColors.amber
+                                  : AppColors.textBody,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: store.extraGuestServings > 0
+                              ? () => notifier.setExtraGuestServings(
+                                    store.extraGuestServings - 1,
+                                  )
+                              : null,
+                          icon: const Icon(Icons.remove_rounded, size: 16),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        IconButton(
+                          onPressed: () => notifier.setExtraGuestServings(
+                            store.extraGuestServings + 1,
+                          ),
+                          icon: const Icon(Icons.add_rounded, size: 16),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                      ],
+                    ),
+                  ),
                   ActionPillButton(
                     label: s.autoFillWeek,
                     icon: Icons.auto_awesome_rounded,
@@ -1048,10 +1119,21 @@ class _MealSlotBox extends StatelessWidget {
                               ),
                             ),
                             Text(
-                              '${nut.perServing.kcal.round()} ${s.kcal} · ${sl.servings} ${s.servingsWord}',
-                              style: const TextStyle(
-                                color: AppColors.textMuted,
+                              sl.isLeftover
+                                  ? '${nut.perServing.kcal.round()} ${s.kcal} · ${s.leftoverBadge} (${sl.servings} ${s.servingsWord})'
+                                  : (sl.cookForDays > 1
+                                      ? '${nut.perServing.kcal.round()} ${s.kcal} · ${s.cookDaysLabel(sl.cookForDays)} · ${sl.servings} ${s.servingsWord}'
+                                      : '${nut.perServing.kcal.round()} ${s.kcal} · ${sl.servings} ${s.servingsWord}'),
+                              style: TextStyle(
+                                color: sl.isLeftover
+                                    ? AppColors.emerald
+                                    : (sl.cookForDays > 1
+                                        ? AppColors.amber
+                                        : AppColors.textMuted),
                                 fontSize: 11,
+                                fontWeight: (sl.isLeftover || sl.cookForDays > 1)
+                                    ? FontWeight.w600
+                                    : FontWeight.w400,
                               ),
                             ),
                           ],
@@ -1082,7 +1164,10 @@ class _RecipePickerDialog extends StatefulWidget {
   final Map<String, ProductItem> prodMap;
   final bool isRu;
   final MealType? preferredMealType;
-  final void Function(Recipe recipe, int servings) onSelect;
+  final int defaultServings;
+  final int familyCount;
+  final int guestCount;
+  final void Function(Recipe recipe, int perMealServings, int cookForDays) onSelect;
 
   const _RecipePickerDialog({
     required this.title,
@@ -1091,6 +1176,9 @@ class _RecipePickerDialog extends StatefulWidget {
     required this.prodMap,
     required this.isRu,
     this.preferredMealType,
+    this.defaultServings = 4,
+    this.familyCount = 3,
+    this.guestCount = 0,
     required this.onSelect,
   });
 
@@ -1159,11 +1247,13 @@ List<RecipeCategory> _orderedCategories(MealType? mealType) => switch (mealType)
 class _RecipePickerDialogState extends State<_RecipePickerDialog> {
   final _qCtrl = TextEditingController();
   final Set<RecipeCategory> _expanded = {};
-  int _servings = 4;
+  late int _servings;
+  int _cookForDays = 1;
 
   @override
   void initState() {
     super.initState();
+    _servings = widget.defaultServings.clamp(1, 40);
     for (final cat in _orderedCategories(widget.preferredMealType)) {
       if (widget.recipes.any((r) => r.category == cat)) {
         _expanded.add(cat);
@@ -1210,29 +1300,80 @@ class _RecipePickerDialogState extends State<_RecipePickerDialog> {
               Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      widget.title,
-                      style: const TextStyle(
-                        color: AppColors.textTitle,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.title,
+                          style: const TextStyle(
+                            color: AppColors.textTitle,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        if (widget.preferredMealType != null)
+                          Text(
+                            widget.guestCount > 0
+                                ? (widget.isRu
+                                    ? 'Семья ${widget.familyCount} + гости ${widget.guestCount}'
+                                    : 'Family ${widget.familyCount} + guests ${widget.guestCount}')
+                                : (widget.isRu
+                                    ? 'По составу семьи (${widget.familyCount} чел.)'
+                                    : 'Based on family (${widget.familyCount})'),
+                            style: const TextStyle(
+                              color: AppColors.textMeta,
+                              fontSize: 11.5,
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                   Text('${s.servingsWord}: $_servings',
                       style: const TextStyle(color: AppColors.cyan, fontSize: 13)),
                   IconButton(
                     onPressed: () =>
-                        setState(() => _servings = (_servings - 1).clamp(1, 20)),
+                        setState(() => _servings = (_servings - 1).clamp(1, 30)),
                     icon: const Icon(Icons.remove_circle_outline, size: 18),
                   ),
                   IconButton(
                     onPressed: () =>
-                        setState(() => _servings = (_servings + 1).clamp(1, 20)),
+                        setState(() => _servings = (_servings + 1).clamp(1, 30)),
                     icon: const Icon(Icons.add_circle_outline, size: 18),
                   ),
                 ],
               ),
+              if (widget.preferredMealType != null) ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    for (final d in [1, 2, 3])
+                      FilterChipPill(
+                        label: s.cookDaysLabel(d),
+                        active: _cookForDays == d,
+                        onTap: () => setState(() => _cookForDays = d),
+                      ),
+                    if (_cookForDays > 1)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 4),
+                        child: Text(
+                          widget.isRu
+                              ? 'Всего в кастрюле: ${_servings * _cookForDays} ${s.servingsWord}'
+                              : 'Batch total: ${_servings * _cookForDays} ${s.servingsWord}',
+                          maxLines: 1,
+                          softWrap: false,
+                          style: const TextStyle(
+                            color: AppColors.amber,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
               const SizedBox(height: 8),
               TextField(
                 controller: _qCtrl,
@@ -1348,7 +1489,11 @@ class _RecipePickerDialogState extends State<_RecipePickerDialog> {
                                               widget.prodMap,
                                             );
                                             return ListTile(
-                                              onTap: () => widget.onSelect(r, _servings),
+                                              onTap: () => widget.onSelect(
+                                                r,
+                                                _servings,
+                                                _cookForDays,
+                                              ),
                                               title: Text(
                                                 r.title,
                                                 style: const TextStyle(

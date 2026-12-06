@@ -89,7 +89,7 @@ class ShoppingListBuilder {
     final map = <String, _Accumulator>{};
 
     for (final slot in mealSlots) {
-      if (slot.deleted || slot.weekKey != weekKey) continue;
+      if (slot.deleted || slot.isLeftover || slot.weekKey != weekKey) continue;
       if (!includedDays.contains(slot.dayIndex)) continue;
       final rec = recipeMap[slot.recipeId];
       if (rec == null) continue;

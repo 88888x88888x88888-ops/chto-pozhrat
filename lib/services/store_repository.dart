@@ -345,30 +345,69 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
     return _commit(state.copyWith(votes: nextVotes));
   }
 
+  Future<void> setExtraGuestServings(int guests) {
+    final now = _nowMs();
+    return _commit(
+      state.copyWith(
+        extraGuestServings: guests.clamp(0, 20),
+        extraGuestUpdatedAt: now,
+      ),
+    );
+  }
+
   Future<void> assignMealSlot({
     required int dayIndex,
     required MealType mealType,
     required String recipeId,
     int servings = 4,
+    int cookForDays = 1,
   }) {
     final now = _nowMs();
-    final slot = MealSlot(
-      id: 'slot_${_uuid.v4().substring(0, 8)}',
+    final perMeal = servings.clamp(1, 60);
+    final days = cookForDays.clamp(1, 4);
+    final parentId = 'slot_${_uuid.v4().substring(0, 8)}';
+    final parentSlot = MealSlot(
+      id: parentId,
       weekKey: state.currentWeekKey,
       dayIndex: dayIndex.clamp(0, 6),
       mealType: mealType,
       recipeId: recipeId,
-      servings: servings.clamp(1, 20),
+      servings: (perMeal * days).clamp(1, 60),
+      cookForDays: days,
+      isLeftover: false,
       updatedAt: now,
     );
-    return _commit(state.copyWith(mealSlots: [...state.mealSlots, slot]));
+    final added = <MealSlot>[parentSlot];
+    for (var offset = 1; offset < days; offset++) {
+      final d = dayIndex + offset;
+      if (d >= 7) break;
+      added.add(
+        MealSlot(
+          id: 'slot_${_uuid.v4().substring(0, 8)}',
+          weekKey: state.currentWeekKey,
+          dayIndex: d,
+          mealType: mealType,
+          recipeId: recipeId,
+          servings: perMeal,
+          cookForDays: 1,
+          isLeftover: true,
+          note: 'leftover:$parentId',
+          updatedAt: now,
+        ),
+      );
+    }
+    return _commit(state.copyWith(mealSlots: [...state.mealSlots, ...added]));
   }
 
   Future<void> removeMealSlot(String slotId) {
     final now = _nowMs();
+    final leftoverTag = 'leftover:$slotId';
     final next = [
       for (final s in state.mealSlots)
-        if (s.id == slotId) s.copyWith(deleted: true, updatedAt: now) else s,
+        if (s.id == slotId || s.note == leftoverTag)
+          s.copyWith(deleted: true, updatedAt: now)
+        else
+          s,
     ];
     return _commit(state.copyWith(mealSlots: next));
   }
@@ -423,7 +462,7 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
           dayIndex: day,
           mealType: MealType.breakfast,
           recipeId: rec.id,
-          servings: rec.servings,
+          servings: state.effectiveBaseServings,
           updatedAt: now,
         ));
       }
@@ -437,7 +476,7 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
             dayIndex: day,
             mealType: mt,
             recipeId: rec.id,
-            servings: rec.servings,
+            servings: state.effectiveBaseServings,
             updatedAt: now,
           ));
         }

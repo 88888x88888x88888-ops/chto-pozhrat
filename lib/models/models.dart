@@ -628,6 +628,8 @@ class MealSlot {
   final String recipeId;
   final int servings;
   final String note;
+  final int cookForDays;
+  final bool isLeftover;
   final int updatedAt;
   final bool deleted;
 
@@ -639,6 +641,8 @@ class MealSlot {
     required this.recipeId,
     this.servings = 4,
     this.note = '',
+    this.cookForDays = 1,
+    this.isLeftover = false,
     this.updatedAt = 0,
     this.deleted = false,
   });
@@ -651,6 +655,8 @@ class MealSlot {
     String? recipeId,
     int? servings,
     String? note,
+    int? cookForDays,
+    bool? isLeftover,
     int? updatedAt,
     bool? deleted,
   }) =>
@@ -662,6 +668,8 @@ class MealSlot {
         recipeId: recipeId ?? this.recipeId,
         servings: servings ?? this.servings,
         note: note ?? this.note,
+        cookForDays: cookForDays ?? this.cookForDays,
+        isLeftover: isLeftover ?? this.isLeftover,
         updatedAt: updatedAt ?? this.updatedAt,
         deleted: deleted ?? this.deleted,
       );
@@ -674,6 +682,8 @@ class MealSlot {
         'recipeId': recipeId,
         'servings': servings,
         'note': note,
+        'cookForDays': cookForDays,
+        'isLeftover': isLeftover,
         'updatedAt': updatedAt,
         'deleted': deleted,
       };
@@ -684,8 +694,10 @@ class MealSlot {
         dayIndex: ((m['dayIndex'] as num?)?.toInt() ?? 0).clamp(0, 6),
         mealType: _enumByName(MealType.values, m['mealType'], MealType.dinner),
         recipeId: (m['recipeId'] as String?) ?? '',
-        servings: ((m['servings'] as num?)?.toInt() ?? 4).clamp(1, 30),
+        servings: ((m['servings'] as num?)?.toInt() ?? 4).clamp(1, 60),
         note: (m['note'] as String?) ?? '',
+        cookForDays: ((m['cookForDays'] as num?)?.toInt() ?? 1).clamp(1, 7),
+        isLeftover: (m['isLeftover'] as bool?) ?? false,
         updatedAt: (m['updatedAt'] as num?)?.toInt() ?? 0,
         deleted: (m['deleted'] as bool?) ?? false,
       );
@@ -1084,6 +1096,8 @@ class FamilyStoreState {
   final String supporterKind;
   final int supporterUpdatedAt;
   final HolidayPlan holidayPlan;
+  final int extraGuestServings;
+  final int extraGuestUpdatedAt;
   final List<ProductItem> products;
   final List<Recipe> recipes;
   final List<FamilyMember> members;
@@ -1107,6 +1121,8 @@ class FamilyStoreState {
     this.supporterKind = '',
     this.supporterUpdatedAt = 0,
     this.holidayPlan = const HolidayPlan(),
+    this.extraGuestServings = 0,
+    this.extraGuestUpdatedAt = 0,
     this.products = const [],
     this.recipes = const [],
     this.members = const [],
@@ -1118,6 +1134,12 @@ class FamilyStoreState {
     this.syncConfig = const SyncConfig(),
     this.updatedAt = 0,
   });
+
+  int get familyBaseServings =>
+      members.where((m) => !m.deleted).length.clamp(1, 30);
+
+  int get effectiveBaseServings =>
+      (familyBaseServings + extraGuestServings).clamp(1, 40);
 
   FamilyStoreState copyWith({
     int? schemaVersion,
@@ -1131,6 +1153,8 @@ class FamilyStoreState {
     String? supporterKind,
     int? supporterUpdatedAt,
     HolidayPlan? holidayPlan,
+    int? extraGuestServings,
+    int? extraGuestUpdatedAt,
     List<ProductItem>? products,
     List<Recipe>? recipes,
     List<FamilyMember>? members,
@@ -1154,6 +1178,8 @@ class FamilyStoreState {
         supporterKind: supporterKind ?? this.supporterKind,
         supporterUpdatedAt: supporterUpdatedAt ?? this.supporterUpdatedAt,
         holidayPlan: holidayPlan ?? this.holidayPlan,
+        extraGuestServings: extraGuestServings ?? this.extraGuestServings,
+        extraGuestUpdatedAt: extraGuestUpdatedAt ?? this.extraGuestUpdatedAt,
         products: products ?? this.products,
         recipes: recipes ?? this.recipes,
         members: members ?? this.members,
@@ -1174,6 +1200,8 @@ class FamilyStoreState {
         'supporterKind': supporterKind,
         'supporterUpdatedAt': supporterUpdatedAt,
         'holidayPlan': holidayPlan.toJson(),
+        'extraGuestServings': extraGuestServings,
+        'extraGuestUpdatedAt': extraGuestUpdatedAt,
         'products': products.map((e) => e.toJson()).toList(),
         'recipes': recipes.map((e) => e.toJson()).toList(),
         'members': members.map((e) => e.toJson()).toList(),
@@ -1226,6 +1254,9 @@ class FamilyStoreState {
       holidayPlan: m['holidayPlan'] is Map<String, dynamic>
           ? HolidayPlan.fromJson(m['holidayPlan'] as Map<String, dynamic>)
           : const HolidayPlan(),
+      extraGuestServings:
+          ((m['extraGuestServings'] as num?)?.toInt() ?? 0).clamp(0, 20),
+      extraGuestUpdatedAt: (m['extraGuestUpdatedAt'] as num?)?.toInt() ?? 0,
       products: ((m['products'] as List?) ?? const [])
           .whereType<Map<String, dynamic>>()
           .map(ProductItem.fromJson)

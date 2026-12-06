@@ -268,6 +268,78 @@ class _FamilySyncScreenState extends ConsumerState<FamilySyncScreen> {
                       ),
                   ],
                 ),
+                const SizedBox(height: 12),
+                const Divider(height: 1),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          isRu
+                              ? '${s.baseServingsLabel}: ${store.familyBaseServings} чел. + гости (+${store.extraGuestServings}) = ${store.effectiveBaseServings} ${s.servingsWord}'
+                              : '${s.baseServingsLabel}: ${store.familyBaseServings} + guests (+${store.extraGuestServings}) = ${store.effectiveBaseServings} ${s.servingsWord}',
+                          style: const TextStyle(
+                            color: AppColors.textPrimary,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        Text(
+                          isRu
+                              ? 'Временные гости добавляют порции при планировании, не создавая лишних профилей для голосования.'
+                              : 'Temporary guests scale planned servings without creating voting profiles.',
+                          style: const TextStyle(color: AppColors.textMeta, fontSize: 11.5),
+                        ),
+                      ],
+                    ),
+                    Container(
+                      decoration: BoxDecoration(
+                        color: const Color(0x12FFFFFF),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            onPressed: store.extraGuestServings > 0
+                                ? () => notifier.setExtraGuestServings(
+                                      store.extraGuestServings - 1,
+                                    )
+                                : null,
+                            icon: const Icon(Icons.remove_rounded, size: 17),
+                            visualDensity: VisualDensity.compact,
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child: Text(
+                              '${s.guestsLabel}: +${store.extraGuestServings}',
+                              maxLines: 1,
+                              softWrap: false,
+                              style: const TextStyle(
+                                color: AppColors.cyan,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: () => notifier.setExtraGuestServings(
+                              store.extraGuestServings + 1,
+                            ),
+                            icon: const Icon(Icons.add_rounded, size: 17),
+                            visualDensity: VisualDensity.compact,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),

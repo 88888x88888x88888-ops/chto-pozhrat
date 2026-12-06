@@ -63,11 +63,19 @@ FamilyStoreState mergeFamilyStates(
       ? remote.holidayPlan
       : local.holidayPlan;
 
+  final useRemoteGuest = remote.extraGuestUpdatedAt > local.extraGuestUpdatedAt;
+  final extraGuestServings =
+      useRemoteGuest ? remote.extraGuestServings : local.extraGuestServings;
+  final extraGuestUpdatedAt =
+      useRemoteGuest ? remote.extraGuestUpdatedAt : local.extraGuestUpdatedAt;
+
   return local.copyWith(
     supporterUnlocked: supporterUnlocked,
     supporterKind: supporterKind,
     supporterUpdatedAt: supporterUpdatedAt,
     holidayPlan: holidayPlan,
+    extraGuestServings: extraGuestServings,
+    extraGuestUpdatedAt: extraGuestUpdatedAt,
     products: mergeList(
       local.products,
       remote.products,

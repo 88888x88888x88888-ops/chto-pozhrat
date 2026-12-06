@@ -8,6 +8,8 @@ import 'package:chto_pozhrat/data/seed_secrets.dart';
 import 'package:chto_pozhrat/main.dart';
 import 'package:chto_pozhrat/models/models.dart';
 import 'package:chto_pozhrat/services/budget_optimizer.dart';
+import 'package:chto_pozhrat/services/shopping_list_builder.dart';
+import 'package:chto_pozhrat/services/store_repository.dart';
 import 'package:chto_pozhrat/services/sync_service.dart';
 
 void main() {
@@ -156,5 +158,56 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('picker_cat_soups')));
     await tester.pumpAndSettle();
     expect(find.text('Домашний борщ на говядине'), findsOneWidget);
+  });
+
+  test('Family base servings, +N guests sync, and multi-day cooking avoid shopping double-count', () async {
+    final notifier = FamilyStoreNotifier();
+    expect(notifier.state.familyBaseServings, equals(3)); // Mom, Dad, Kids
+    expect(notifier.state.effectiveBaseServings, equals(3));
+
+    await notifier.setExtraGuestServings(2);
+    expect(notifier.state.effectiveBaseServings, equals(5));
+
+    // Sync LWW for extraGuestServings
+    const base = FamilyStoreState();
+    final older = base.copyWith(extraGuestServings: 1, extraGuestUpdatedAt: 100);
+    final newer = base.copyWith(extraGuestServings: 4, extraGuestUpdatedAt: 300);
+    expect(mergeFamilyStates(older, newer).extraGuestServings, equals(4));
+    expect(mergeFamilyStates(newer, older).extraGuestServings, equals(4));
+
+    // Cook Borscht (base 6 servings, 450g beef) for 5 guests x 3 days = 15 servings total
+    await notifier.assignMealSlot(
+      dayIndex: 0,
+      mealType: MealType.lunch,
+      recipeId: 'rec_borscht',
+      servings: 5,
+      cookForDays: 3,
+    );
+
+    final activeSlots = notifier.state.mealSlots.where((s) => !s.deleted).toList();
+    expect(activeSlots.length, equals(3)); // Mon parent + Tue leftover + Wed leftover
+    final parent = activeSlots.firstWhere((s) => !s.isLeftover);
+    expect(parent.servings, equals(15));
+    expect(parent.cookForDays, equals(3));
+    expect(activeSlots.where((s) => s.isLeftover).length, equals(2));
+
+    // Shopping list over the whole week must only count parent slot (15/6 * 450g = 1125g beef), NOT 3x
+    final shopping = ShoppingListBuilder.buildForWeek(
+      weekKey: notifier.state.currentWeekKey,
+      includedDays: const {0, 1, 2, 3, 4, 5, 6},
+      mealSlots: notifier.state.mealSlots,
+      recipes: notifier.state.recipes,
+      products: notifier.state.products,
+      manualItems: notifier.state.shoppingManualItems,
+      checkFlags: notifier.state.shoppingCheckFlags,
+      hidePantry: true,
+      isRu: true,
+    );
+    final beefEntry = shopping.firstWhere((e) => e.key.contains('beef_lean'));
+    expect(beefEntry.amount, closeTo(1125.0, 0.1));
+
+    // Removing the parent cooking slot clears the leftovers on Tue & Wed too
+    await notifier.removeMealSlot(parent.id);
+    expect(notifier.state.mealSlots.where((s) => !s.deleted), isEmpty);
   });
 }
