@@ -238,4 +238,5 @@ final List<ProductItem> kSeedProducts = [
   _p('psyllium', 'Псиллиум (шелуха подорожника)', 'Psyllium husk', ProductCategory.grains, 180, 1.5, 0.5, 3.5, aliases: ['псиллиум', 'шелуха подорожника', 'клетчатка псиллиум'], tbsp: 6),
   _p('egg_noodles', 'Яичная лапша (сухая)', 'Egg noodles (dry)', ProductCategory.grains, 355, 12.5, 2.5, 69.0, aliases: ['яичная лапша', 'лапша яичная', 'лапша для вока']),
   _p('oyster_sauce', 'Устричный соус', 'Oyster sauce', ProductCategory.saucesSpices, 51, 1.4, 0.2, 11.0, aliases: ['устричный соус'], tbsp: 18),
+  _p('processed_cheese', 'Сыр плавленый ломтиками', 'Processed cheese slices', ProductCategory.dairy, 290, 16.0, 23.0, 4.5, aliases: ['плавленый сыр', 'сыр плавленый', 'хохланд'], piece: 19),
 ];

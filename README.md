@@ -1,6 +1,6 @@
 # Что пожрать? (Family Menu, Recipes, KBJU & Shopping)
 
-Семейное кроссплатформенное приложение (**Windows Desktop + Android**) для книги рецептов, недельного и праздничного планирования меню, расчёта **КБЖУ / похудения** и умного списка покупок **«Чё купила?»**.
+Семейное кроссплатформенное приложение (**Windows Desktop + Android**) — удобная **оболочка для вашей семейной книги рецептов**, планирования меню на недели вперёд и праздники, расчёта **КБЖУ / похудения** и умного списка покупок **«Чё купила?»**.
 
 > **Русский** | **[English ↓](#english)**
 
@@ -8,28 +8,28 @@
 
 ## Русский
 
-### Основные возможности (v1.2.0)
+### Основные возможности (v1.3.0)
 
-1. **Настоящий Frosted Translucent Glass UI (Windows 10/11 + Android):**
-   - Нативное акриловое размытие рабочего стола (`DWMWA_SYSTEMBACKDROP_TYPE` / Acrylic), безрамочное окно с интегрированной шапкой и высоким контрастом текста.
-
-1. **Книга семейных рецептов (42 блюда) + «💡 Секреты шефа» (15 лайфхаков)**:
+1. **Оболочка для вашей книги рецептов (а не навязанный сборник):**
+   - Мы раздаём удобную оболочку-конструктор — каждая семья собирает собственную книгу рецептов под свои вкусы и привычки.
+   - **Где брать рецепты:** рецепты легко находить в **Threads** и других открытых источниках — добавлять вручную в конструкторе, вставлять текстом с фото из буфера обмена или загружать напрямую из веток Threads.
+   - **Обмен книгами рецептов:** готовыми подборками и книгами можно делиться и обмениваться с другими семьями в **Threads** — в специальной ветке про нашу книгу рецептов *(<!-- THREADS_COOKBOOK_THREAD_URL -->ссылка на ветку Threads будет добавлена позже)*.
    - Встроенный справочник **170+ продуктов** с готовыми КБЖУ на 100 г, средним весом (`1 шт / 1 ст.л. / 1 стакан`) и русскими синонимами.
-   - **4 режима организации книги** (переключаются в Настройках и на экране «Рецепты»): **Гибрид**, **По курсам**, **По белку** (`Курица / Индейка / Говядина / Рыба / Творог / Овощи`) и **По сценарию** (`Быстро ≤15 мин`, `ПП`, `Праздник`, `Впрок`).
-   - **Конструктор + Умная вставка (Smart Paste):** вставьте скопированный текст или ветку с рецептом — парсер определит название, граммовки и посчитает КБЖУ.
-   - **Раздел «Кулинарные секреты»:** рулет без трещин, картофель с хрустящей корочкой, «псевдо су-вид» для грудки, бордовый борщ и заготовки в морозилке.
-2. **Семейные хотелки и план мамы (`Пн–Вс`) + 🎉 «Праздничный стол»**:
-   - Члены семьи голосуют **«Хочу 👍»** со своих телефонов; мама раскладывает неделю или жмёт **«Автоподбор недели»**.
+2. **Настоящий Frosted Translucent Glass UI (Windows 10/11 + Android):**
+   - Нативное акриловое размытие рабочего стола (`DWMWA_SYSTEMBACKDROP_TYPE` / Acrylic), безрамочное окно с интегрированной шапкой и высоким контрастом текста.
+3. **Семейные хотелки, план на несколько недель и 🎉 «Праздничный стол»:**
+   - Члены семьи голосуют **«Хочу 👍»** со своих телефонов; можно планировать меню на несколько недель вперёд (с переключением недель и копированием на следующую) или нажать **«🎲 Удиви меня»** / **«Автоподбор недели»**.
    - **Режим «Праздничный стол»:** учёт гостей (взрослые + дети) и **аллергий**, распределение задач на **3 дня** (`За 2 дня / За 1 день / В день X ≤ 2 ч`), делегирование шагов (`Мама / Папа / Дети`) и кнопка **«💸 Сделать на 30% дешевле»** с умными заменами продуктов.
-3. **Умный список покупок «Чё купила?»**:
-   - Собирает ингредиенты из недельного или праздничного плана, пересчитывает порции, переводит граммы в кг, скрывает запасы и группирует товары по отделам магазина.
-4. **КБЖУ и похудение для каждого члена семьи**:
+4. **Умный список покупок «Чё купила?»**:
+   - Собирает ингредиенты из выбранной недели или праздничного плана, пересчитывает порции, переводит граммы в кг, скрывает запасы и группирует товары по отделам магазина.
+5. **КБЖУ и похудение для каждого члена семьи**:
    - Расчёт дневной нормы по формуле **Миффлина — Сан-Жеора**, советчик порции в граммах и график динамики веса.
-5. **Свободный донат на доверии («✨ Семейный Плюс»)**:
-   - Базовая часть бесплатна навсегда, без рекламы и подписок. Полную коллекцию можно открыть свободным донатом через **ЮMoney** — или бесплатно с улыбкой, если сейчас непростой период.
-6. **Синхронизация устройств (`Windows + Android`)**:
-   - **Домашний Wi‑Fi Hub:** ПК поднимает локальный HTTP-сервер (`:18550`) с защитой по **Коду семьи**; телефоны синхронизируются автоматически (в том числе статус «Семейный Плюс» и праздничный план).
-   - **Внешний сервер (`sync-server/`):** для синхронизации вне дома — шаблоны для **Docker / Synology NAS** и **Cloudflare Workers + KV**.
+6. **Свободный донат на доверии («✨ Семейный Плюс»)**:
+   - Первые **50 рецептов** в семейной книге бесплатны навсегда, без рекламы и подписок. Свободный донат на любую сумму через **ЮMoney** (или бесплатно «с улыбкой», если сейчас непростой период) открывает на всех устройствах семьи экономию до 30%, импорт текстовых рецептов с фото, импорт из веток Threads и книгу более 50 рецептов без ограничений.
+7. **Синхронизация устройств (`Windows + Android`)**:
+   - **☁️ Через интернет (Облако) — работает «из коробки»:** встроенный облачный сервер на Cloudflare Workers + KV синхронизирует рецепты, меню, голоса и покупки через 4G и Wi‑Fi по единому **Коду семьи** (`XXXX-XXXX-XXXX`), без настройки роутера или своего сервера.
+   - **Домашний Wi‑Fi Hub:** ПК поднимает локальный HTTP-сервер (`:18550`) с защитой по Коду семьи; телефоны синхронизируются по локальной сети.
+   - **Свой сервер (`sync-server/`):** для автономного хостинга — шаблоны для **Docker / Synology NAS** и **Cloudflare Workers + KV**.
 
 ### Быстрая сборка
 
@@ -43,11 +43,12 @@ flutter build apk --release
 
 ## English
 
-**Что пожрать?** (*"What's to Eat?"*) is a cross-platform (**Windows Desktop + Android**) family app combining a shared recipe cookbook (**42 recipes + 15 chef secrets**), **4 cookbook layouts** (`Hybrid`, `By Course`, `By Protein`, `By Scenario`), weekly menu voting & **3-day Holiday Feast planner** with guest allergen filtering and **30% budget swaps**, **KBJU / weight-loss tracker**, and an aisle-grouped shopping checklist, styled in **Frosted Translucent Glass (`RU | EN`)**.
+**Что пожрать?** (*"What's to Eat?"*) is a cross-platform (**Windows Desktop + Android**) **shell for your personal family cookbook**, multi-week & **3-day Holiday Feast planner** with guest allergen filtering and **30% budget swaps**, **KBJU / weight-loss tracker**, and an aisle-grouped shopping checklist, styled in **Frosted Translucent Glass (`RU | EN`)**.
 
-### Key Features
+### Key Features (v1.3.0)
 
-- **170+ Product Nutrition Catalog & Smart Paste Parser**: paste recipe text/threads to auto-extract ingredients, quantities, cooking steps, and compute calories/protein/fat/carbs per serving and per 100g.
-- **Family Voting, Weekly Planner & Holiday Feast Mode**: arrange Mon–Sun × 4 daily meals or split holiday prep across `-2 / -1 / Day 0` with member delegation and smart cheaper ingredient swaps.
-- **Aisle-Grouped Shopping List**: aggregates ingredients across chosen days or holiday menus, converts units, hides pantry staples, and supports manual items.
-- **Pay-What-You-Want Trust Unlock (`Family Plus`)**: free core forever, zero ads/subscriptions, synced across all family devices via local LWW HTTP/Cloudflare sync.
+- **Cookbook Shell — Built Around Your Family's Own Recipes:** Instead of forcing a pre-packaged static cookbook, the app gives you a clean shell to build your own collection. Find recipes in **Threads** and other open sources (add via builder, text+photo paste, or Threads thread import) and **exchange full cookbooks with other families in our dedicated Threads thread** *(<!-- THREADS_COOKBOOK_THREAD_URL -->Threads thread link will be added later)*.
+- **170+ Product Nutrition Catalog:** Built-in Russian/English nutrition database with common unit weights and automatic KBJU calculation per serving and per 100g.
+- **Family Voting, Multi-Week Planner & Holiday Feast Mode:** Vote on dishes, plan multiple weeks ahead, use *"Surprise me"* auto-fill, or split holiday prep across `-2 / -1 / Day 0` with member delegation and cheaper ingredient swaps.
+- **Aisle-Grouped Shopping List:** Aggregates ingredients across chosen weeks/days or holiday menus, converts units, hides pantry staples, and supports manual items.
+- **Pay-What-You-Want Trust Unlock (`Family Plus`):** First 50 recipes are free forever with zero ads or subscriptions. Supporting with any amount (or unlocking with a smile) enables 30% budget swaps, text+photo import, Threads import, and unlimited recipes across all family devices via zero-config Cloud Sync (Cloudflare Workers + KV), Home Wi‑Fi Hub, or self-hosted Docker/NAS sync.
