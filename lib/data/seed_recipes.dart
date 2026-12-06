@@ -2382,6 +2382,43 @@ final List<Recipe> kSeedRecipes = [
     ],
     updatedAt: 18,
   ),
+  Recipe(
+    id: 'rec_grandma_fish_tomato_onion',
+    title: 'Рыба «как у бабушки» в томатно-луковом соусе',
+    imagePath: 'asset:assets/dishes/rec_grandma_fish_tomato_onion.jpg',
+    category: RecipeCategory.mains,
+    mainProtein: MainProtein.fish,
+    allergens: const [Allergen.fishSeafood],
+    tags: const ['Семейное', 'На 2 дня', 'Из Threads'],
+    servings: 4,
+    prepMinutes: 15,
+    cookMinutes: 25,
+    activeMinutes: 20,
+    canPrepAhead: true,
+    sourceAuthor: '@shidaeva_heda (Hu6IHLl2e)',
+    substitutions: const [
+      'Отлично подходит филе минтая, хека, трески или кусочки сазана (@khusanovavalida)',
+      'По желанию добавьте к луку 2 измельчённых зубчика чеснока (@shamshieva277) или тёртую морковь и лавровый лист для кисло-сладкого маринада (@prokushevsofiia / @liudmiladamashkan)',
+    ],
+    isPlusPack: false,
+    ingredients: [
+      _ing('gf1', 'pollock', 'Филе белой рыбы (минтай / хек / треска, 2 брикета)', 700),
+      _ing('gf2', 'onion', 'Лук репчатый (крупный)', 3, MeasureUnit.pcs),
+      _ing('gf3', 'tomato_paste', 'Томатная паста / густой томатный соус', 3, MeasureUnit.tbsp),
+      _ing('gf4', 'water', 'Вода для подливки', 200, MeasureUnit.ml),
+      _ing('gf5', 'oil_sunflower', 'Масло растительное для жарки', 2.5, MeasureUnit.tbsp),
+      _ing('gf6', 'salt', 'Соль и любимые специи', 1, MeasureUnit.pinch),
+      _ing('gf7', 'dill_parsley', 'Свежая зелень для подачи', 20),
+    ],
+    steps: const [
+      'Разморозьте филе белой рыбы, обсушите, нарежьте порционными кусками, посолите и быстро обжарьте на сковороде с растительным маслом до лёгкой золотистой корочки.',
+      'Нарежьте много репчатого лука полукольцами и обжарьте на масле до мягкости и золотистости (по желанию добавьте 2 измельчённых зубчика чеснока или крупно натёртую морковь с лавровым листом).',
+      'Добавьте к луку томатную пасту (или томатный соус), влейте воду, приправьте солью и специями и доведите подливку до кипения.',
+      'Переложите обжаренную рыбу в сотейник или кастрюлю с томатно-луковым соусом и тушите под крышкой 12–15 минут до нежности и полной пропитки.',
+      'Перед подачей щедро посыпьте свежей рубленой зеленью; вкусно как горячей с пюре/рисом, так и остывшей.',
+    ],
+    updatedAt: 19,
+  ),
 ];
 
 final List<FamilyMember> kSeedMembers = [
