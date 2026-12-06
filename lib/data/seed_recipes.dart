@@ -341,7 +341,42 @@ final List<Recipe> kSeedRecipes = [
   // 32 CURATED RECIPES FROM 39 THREADS URLs (Free Core + Plus Pack)
   // ═══════════════════════════════════════════════════════════════
 
-  // --- 1. ЗАВТРАКИ И БЫСТРАЯ ВЫПЕЧКА (5) ---
+  // --- 1. ЗАВТРАКИ И БЫСТРАЯ ВЫПЕЧКА (6) ---
+  Recipe(
+    id: 'rec_oatmeal_tomato_risotto',
+    title: 'Ризотто из овсянки с помидорами и яйцом всмятку',
+    category: RecipeCategory.breakfast,
+    mainProtein: MainProtein.dairy,
+    allergens: const [Allergen.dairy, Allergen.eggs, Allergen.gluten],
+    tags: const ['Завтрак', 'ПП / Похудение', 'Высокий белок', 'Из Threads'],
+    servings: 1,
+    prepMinutes: 5,
+    cookMinutes: 20,
+    activeMinutes: 8,
+    substitutions: const ['Можно добавить обжаренные креветки или использовать томаты черри'],
+    sourceAuthor: '@va_smile (IeCE2Aucf)',
+    isPlusPack: false,
+    ingredients: [
+      _ing('or1', 'tomato', 'Помидоры (или черри)', 100),
+      _ing('or2', 'butter', 'Сливочное масло', 5),
+      _ing('or3', 'oatmeal', 'Овсянка долгой варки', 60),
+      _ing('or4', 'ricotta', 'Творожный сыр', 20),
+      _ing('or5', 'cheese_hard', 'Пармезан / твёрдый сыр', 10),
+      _ing('or6', 'egg', 'Яйца куриные (всмятку)', 2, MeasureUnit.pcs),
+      _ing('or7', 'dill_parsley', 'Кинза / зелень', 10),
+      _ing('or8', 'paprika', 'Копчёная паприка, перец, чеснок', 0.5, MeasureUnit.tsp),
+      _ing('or9', 'water', 'Вода', 200, MeasureUnit.ml),
+      _ing('or10', 'salt', 'Соль', 1, MeasureUnit.pinch),
+    ],
+    steps: const [
+      'Растопите в кастрюльке сливочное масло и притушите нарезанные томаты 2–3 минуты.',
+      'Всыпьте сухую овсянку долгой варки, влейте воду и томите под крышкой 20 минут.',
+      'Вмешайте творожный сыр, соль, чёрный перец, копчёную паприку и чеснок.',
+      'Выложите в тарелку, посыпьте тёртым пармезаном и зеленью, подавайте с двумя отварными яйцами всмятку (по желанию — с креветками).',
+    ],
+    isFavorite: true,
+    updatedAt: 3,
+  ),
   Recipe(
     id: 'rec_fluffy_oladyi',
     title: 'Пышные пузырчатые оладьи «как пирожки»',
