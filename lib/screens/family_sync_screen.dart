@@ -1,0 +1,576 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
+
+import '../l10n/app_strings.dart';
+import '../models/models.dart';
+import '../services/platform_helper.dart';
+import '../services/store_repository.dart';
+import '../services/update_service.dart';
+import '../theme/app_theme.dart';
+import '../widgets/glass_card.dart';
+
+class FamilySyncScreen extends ConsumerStatefulWidget {
+  const FamilySyncScreen({super.key});
+
+  @override
+  ConsumerState<FamilySyncScreen> createState() => _FamilySyncScreenState();
+}
+
+class _FamilySyncScreenState extends ConsumerState<FamilySyncScreen> {
+  static const _uuid = Uuid();
+  int _subTab = 0; // 0 = Family & Sync, 1 = Products Catalog, 2 = Updates & About
+  final _serverCtrl = TextEditingController();
+  final _codeCtrl = TextEditingController();
+  final _prodQueryCtrl = TextEditingController();
+  AppUpdateInfo? _manualUpdate;
+  bool _checkingUpd = false;
+
+  @override
+  void dispose() {
+    _serverCtrl.dispose();
+    _codeCtrl.dispose();
+    _prodQueryCtrl.dispose();
+    super.dispose();
+  }
+
+  void _openAddMember(BuildContext context, FamilyStoreNotifier notifier, bool isRu) {
+    final s = S(isRu);
+    final nameCtrl = TextEditingController();
+    var emoji = '🧑';
+    var role = MemberRole.member;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          backgroundColor: AppColors.cardElevated,
+          title: Text(isRu ? 'Новый профиль' : 'New Member',
+              style: const TextStyle(color: AppColors.textTitle)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameCtrl,
+                decoration: InputDecoration(labelText: isRu ? 'Имя' : 'Name'),
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final em in ['👩‍🍳', '🧔', '🧒', '👧', '👵', '🧑'])
+                    FilterChipPill(
+                      label: em,
+                      active: emoji == em,
+                      onTap: () => setLocal(() => emoji = em),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                children: [
+                  FilterChipPill(
+                    label: isRu ? 'Голосует за меню' : 'Voter',
+                    active: role == MemberRole.member,
+                    onTap: () => setLocal(() => role = MemberRole.member),
+                  ),
+                  FilterChipPill(
+                    label: isRu ? 'Мама-шеф (план)' : 'Planner',
+                    active: role == MemberRole.planner,
+                    onTap: () => setLocal(() => role = MemberRole.planner),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(ctx).pop(), child: Text(s.cancel)),
+            FilledButton(
+              onPressed: () {
+                if (nameCtrl.text.trim().isEmpty) return;
+                notifier.saveMember(FamilyMember(
+                  id: 'mem_${_uuid.v4().substring(0, 6)}',
+                  name: nameCtrl.text.trim(),
+                  emoji: emoji,
+                  role: role,
+                ));
+                Navigator.of(ctx).pop();
+              },
+              child: Text(s.add),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _openAddProduct(BuildContext context, FamilyStoreNotifier notifier, bool isRu) {
+    final s = S(isRu);
+    final nameCtrl = TextEditingController();
+    final kcalCtrl = TextEditingController(text: '120');
+    final protCtrl = TextEditingController(text: '10');
+    final fatCtrl = TextEditingController(text: '4');
+    final carbCtrl = TextEditingController(text: '10');
+    var cat = ProductCategory.meat;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          backgroundColor: AppColors.cardElevated,
+          title: Text(s.addProduct, style: const TextStyle(color: AppColors.textTitle)),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: nameCtrl,
+                  decoration: InputDecoration(labelText: isRu ? 'Название продукта' : 'Product name'),
+                ),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<ProductCategory>(
+                  initialValue: cat,
+                  dropdownColor: AppColors.cardElevated,
+                  items: [
+                    for (final c in ProductCategory.values)
+                      DropdownMenuItem(value: c, child: Text(s.productCatName(c))),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) setLocal(() => cat = v);
+                  },
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(child: TextField(controller: kcalCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: s.kcal))),
+                    const SizedBox(width: 6),
+                    Expanded(child: TextField(controller: protCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: s.protShort))),
+                    const SizedBox(width: 6),
+                    Expanded(child: TextField(controller: fatCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: s.fatShort))),
+                    const SizedBox(width: 6),
+                    Expanded(child: TextField(controller: carbCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: s.carbShort))),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(ctx).pop(), child: Text(s.cancel)),
+            FilledButton(
+              onPressed: () {
+                if (nameCtrl.text.trim().isEmpty) return;
+                notifier.saveProduct(ProductItem(
+                  id: 'prod_${_uuid.v4().substring(0, 6)}',
+                  nameRu: nameCtrl.text.trim(),
+                  nameEn: nameCtrl.text.trim(),
+                  category: cat,
+                  kcalPer100: double.tryParse(kcalCtrl.text.replaceAll(',', '.')) ?? 0,
+                  proteinPer100: double.tryParse(protCtrl.text.replaceAll(',', '.')) ?? 0,
+                  fatPer100: double.tryParse(fatCtrl.text.replaceAll(',', '.')) ?? 0,
+                  carbsPer100: double.tryParse(carbCtrl.text.replaceAll(',', '.')) ?? 0,
+                  isFrequent: true,
+                ));
+                Navigator.of(ctx).pop();
+              },
+              child: Text(s.save),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final store = ref.watch(familyStoreProvider);
+    final notifier = ref.read(familyStoreProvider.notifier);
+    final isRu = store.lang == 'ru';
+    final s = S(isRu);
+
+    if (_serverCtrl.text.isEmpty && store.syncConfig.serverUrl.isNotEmpty) {
+      _serverCtrl.text = store.syncConfig.serverUrl;
+    }
+    if (_codeCtrl.text.isEmpty) {
+      _codeCtrl.text = store.syncConfig.familyCode;
+    }
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 28),
+      children: [
+        Text(
+          s.navFamily,
+          style: const TextStyle(
+            color: AppColors.textTitle,
+            fontSize: 22,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            FilterChipPill(
+              label: s.syncChannel,
+              active: _subTab == 0,
+              onTap: () => setState(() => _subTab = 0),
+            ),
+            FilterChipPill(
+              label: '${s.productCatalog} (${store.products.where((p) => !p.deleted).length})',
+              active: _subTab == 1,
+              onTap: () => setState(() => _subTab = 1),
+            ),
+            FilterChipPill(
+              label: s.appUpdates,
+              active: _subTab == 2,
+              onTap: () => setState(() => _subTab = 2),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        if (_subTab == 0) ...[
+          FrostedCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      s.familyMembers,
+                      style: const TextStyle(
+                        color: AppColors.textTitle,
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const Spacer(),
+                    ActionPillButton(
+                      label: '+ ${isRu ? 'Добавить' : 'Add'}',
+                      accent: AppColors.cyan,
+                      onTap: () => _openAddMember(context, notifier, isRu),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final m in store.members.where((x) => !x.deleted))
+                      FilterChipPill(
+                        label:
+                            '${m.emoji} ${m.name} (${m.role == MemberRole.planner ? (isRu ? 'Шеф' : 'Chef') : (isRu ? 'Участник' : 'Member')})',
+                        active: m.id == store.activeMemberId,
+                        onTap: () => notifier.setActiveMember(m.id),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          FrostedCard(
+            borderColor: AppColors.cyan.withValues(alpha: 0.30),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  s.syncChannel,
+                  style: const TextStyle(
+                    color: AppColors.textTitle,
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  isRu
+                      ? 'Включите «Главный хаб по Wi-Fi» на домашнем ПК (или поднимите sync-server на NAS/Cloudflare), и телефоны семьи автоматически объединят рецепты, голоса и «Чё купила?» по единому Коду семьи.'
+                      : 'Enable Home Wi-Fi Hub on desktop (or deploy sync-server on NAS/Cloudflare) so family phones merge recipes, votes, and shopping checklists via one Family Code.',
+                  style: const TextStyle(color: AppColors.textMeta, fontSize: 12.5, height: 1.4),
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final mode in SyncMode.values)
+                      FilterChipPill(
+                        label: s.syncModeName(mode),
+                        active: store.syncConfig.mode == mode,
+                        onTap: () => notifier.updateSyncConfig(
+                          store.syncConfig.copyWith(mode: mode),
+                        ),
+                      ),
+                  ],
+                ),
+                if (store.syncConfig.mode == SyncMode.lanHub) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppColors.emerald.withValues(alpha: 0.11),
+                      borderRadius: BorderRadius.circular(11),
+                      border: Border.all(
+                        color: AppColors.emerald.withValues(alpha: 0.35),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          isRu
+                              ? 'Адрес хаба для телефонов в вашей Wi-Fi сети:'
+                              : 'Hub URL for family phones on the same Wi-Fi:',
+                          style: const TextStyle(color: AppColors.textBody, fontSize: 12.5),
+                        ),
+                        const SizedBox(height: 6),
+                        for (final ip in notifier.lanIps)
+                          SelectableText(
+                            'http://$ip:${store.syncConfig.lanPort}',
+                            style: const TextStyle(
+                              color: AppColors.emerald,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        if (notifier.lanIps.isEmpty)
+                          SelectableText(
+                            'http://127.0.0.1:${store.syncConfig.lanPort}',
+                            style: const TextStyle(color: AppColors.amber),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _codeCtrl,
+                        decoration: InputDecoration(
+                          labelText: isRu ? 'Код семьи (PIN для синхронизации)' : 'Family Code',
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    ActionPillButton(
+                      label: isRu ? 'Новый код' : 'Generate',
+                      onTap: () {
+                        final c = notifier.generateRandomFamilyCode();
+                        _codeCtrl.text = c;
+                        notifier.updateSyncConfig(
+                          store.syncConfig.copyWith(familyCode: c),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+                if (store.syncConfig.mode == SyncMode.lanClient ||
+                    store.syncConfig.mode == SyncMode.remoteServer) ...[
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _serverCtrl,
+                    decoration: InputDecoration(
+                      labelText: isRu
+                          ? 'Адрес хаба или sync-server (например http://192.168.1.50:18550)'
+                          : 'Hub or sync-server URL',
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    ActionPillButton(
+                      label: s.save,
+                      icon: Icons.save_outlined,
+                      accent: AppColors.cyan,
+                      onTap: () => notifier.updateSyncConfig(
+                        store.syncConfig.copyWith(
+                          familyCode: _codeCtrl.text.trim(),
+                          serverUrl: _serverCtrl.text.trim(),
+                        ),
+                      ),
+                    ),
+                    ActionPillButton(
+                      label: notifier.syncBusy ? '...' : s.syncNow,
+                      icon: Icons.sync_rounded,
+                      accent: AppColors.emerald,
+                      filled: true,
+                      onTap: notifier.syncBusy
+                          ? null
+                          : () async {
+                              await notifier.updateSyncConfig(
+                                store.syncConfig.copyWith(
+                                  familyCode: _codeCtrl.text.trim(),
+                                  serverUrl: _serverCtrl.text.trim(),
+                                ),
+                              );
+                              await notifier.syncNow();
+                            },
+                    ),
+                    ActionPillButton(
+                      label: isRu ? 'Экспорт JSON' : 'Export JSON',
+                      icon: Icons.upload_file_outlined,
+                      accent: AppColors.violet,
+                      onTap: () async {
+                        await Clipboard.setData(
+                          ClipboardData(text: store.toPrettyJson()),
+                        );
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(isRu
+                                  ? 'Семейная база скопирована в буфер обмена'
+                                  : 'Family JSON copied to clipboard'),
+                            ),
+                          );
+                        }
+                      },
+                    ),
+                  ],
+                ),
+                if (store.syncConfig.lastSyncError.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    store.syncConfig.lastSyncError,
+                    style: const TextStyle(color: AppColors.rose, fontSize: 12),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ] else if (_subTab == 1) ...[
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _prodQueryCtrl,
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    hintText: isRu ? 'Фильтр продуктов...' : 'Filter products...',
+                    prefixIcon: const Icon(Icons.search_rounded),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              ActionPillButton(
+                label: s.addProduct,
+                icon: Icons.add_rounded,
+                accent: AppColors.cyan,
+                filled: true,
+                onTap: () => _openAddProduct(context, notifier, isRu),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Builder(builder: (_) {
+            final q = _prodQueryCtrl.text.trim().toLowerCase();
+            final list = store.products
+                .where((p) =>
+                    !p.deleted &&
+                    (q.isEmpty ||
+                        p.nameRu.toLowerCase().contains(q) ||
+                        p.nameEn.toLowerCase().contains(q) ||
+                        p.aliases.any((a) => a.toLowerCase().contains(q))))
+                .toList();
+            return FrostedCard(
+              padding: const EdgeInsets.all(10),
+              child: Column(
+                children: [
+                  for (final p in list.take(60))
+                    ListTile(
+                      dense: true,
+                      title: Text(
+                        p.displayName(isRu),
+                        style: const TextStyle(color: AppColors.textPrimary, fontSize: 13.5),
+                      ),
+                      subtitle: Text(
+                        '${s.productCatName(p.category)} · 100${s.unitShort(MeasureUnit.g)} = ${p.kcalPer100.round()} ${s.kcal} (${s.protShort} ${p.proteinPer100.round()} / ${s.fatShort} ${p.fatPer100.round()} / ${s.carbShort} ${p.carbsPer100.round()})',
+                        style: const TextStyle(color: AppColors.textMeta, fontSize: 11.5),
+                      ),
+                    ),
+                ],
+              ),
+            );
+          }),
+        ] else ...[
+          FrostedCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${s.appTitle} v$kAppVersion',
+                  style: const TextStyle(
+                    color: AppColors.textTitle,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  isRu
+                      ? 'Еженедельная автопроверка обновлений GitHub Releases при наличии проводного Ethernet (Windows) или Wi‑Fi (Android), плюс ручная проверка.'
+                      : 'Checks GitHub Releases automatically once per week on Ethernet/Wi-Fi or manually below.',
+                  style: const TextStyle(color: AppColors.textBody, fontSize: 13),
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    ActionPillButton(
+                      label: _checkingUpd ? '...' : s.checkUpdates,
+                      icon: Icons.refresh_rounded,
+                      accent: AppColors.cyan,
+                      filled: true,
+                      onTap: _checkingUpd
+                          ? null
+                          : () async {
+                              setState(() => _checkingUpd = true);
+                              final res = await notifier.checkForUpdateManually();
+                              if (mounted) {
+                                setState(() {
+                                  _checkingUpd = false;
+                                  _manualUpdate = res;
+                                });
+                              }
+                            },
+                    ),
+                    ActionPillButton(
+                      label: 'GitHub',
+                      icon: Icons.open_in_new_rounded,
+                      onTap: () => PlatformHelper.openExternalUrl(
+                        'https://github.com/$kGithubRepo',
+                      ),
+                    ),
+                  ],
+                ),
+                if (_manualUpdate != null) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    _manualUpdate!.error != null
+                        ? (isRu ? 'Релизов пока нет или сеть недоступна.' : 'No release found yet.')
+                        : (_manualUpdate!.available
+                            ? '${isRu ? 'Доступна новая версия' : 'New version available'}: v${_manualUpdate!.latestVersion}'
+                            : (isRu ? 'У вас последняя версия (v$kAppVersion)' : 'Up to date (v$kAppVersion)')),
+                    style: TextStyle(
+                      color: _manualUpdate!.available ? AppColors.emerald : AppColors.textMeta,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}

@@ -1,0 +1,558 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
+import 'package:uuid/uuid.dart';
+
+import '../data/seed_products.dart';
+import '../data/seed_recipes.dart';
+import '../models/models.dart';
+import 'platform_helper.dart';
+import 'sync_service.dart';
+import 'update_service.dart';
+
+String isoWeekKey(DateTime dt) {
+  // ISO 8601 week key YYYY-Www
+  final monday = dt.subtract(Duration(days: dt.weekday - 1));
+  final thursday = monday.add(const Duration(days: 3));
+  final jan1 = DateTime(thursday.year, 1, 1);
+  final weekNum = ((thursday.difference(jan1).inDays) ~/ 7) + 1;
+  return '${thursday.year}-W${weekNum.toString().padLeft(2, '0')}';
+}
+
+DateTime weekStartFromKey(String weekKey) {
+  final parts = weekKey.split('-W');
+  final year = int.tryParse(parts.first) ?? DateTime.now().year;
+  final week = (parts.length > 1 ? int.tryParse(parts[1]) : null) ?? 1;
+  final jan4 = DateTime(year, 1, 4);
+  final week1Monday = jan4.subtract(Duration(days: jan4.weekday - 1));
+  return week1Monday.add(Duration(days: (week - 1) * 7));
+}
+
+class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
+  static const _uuid = Uuid();
+  late final LanSyncServer _lanServer;
+  final SyncClient _syncClient = SyncClient();
+  final AppUpdateService _updater = AppUpdateService();
+
+  File? _stateFile;
+  Timer? _autoSyncTimer;
+  Timer? _autoUpdateTimer;
+  bool _initialized = false;
+
+  AppUpdateInfo? availableUpdate;
+  bool syncBusy = false;
+  List<String> lanIps = const [];
+
+  FamilyStoreNotifier()
+      : super(
+          FamilyStoreState(
+            currentWeekKey: isoWeekKey(DateTime.now()),
+            products: kSeedProducts,
+            recipes: kSeedRecipes,
+            members: kSeedMembers,
+            updatedAt: 1,
+          ),
+        ) {
+    _lanServer = LanSyncServer(
+      readState: () => state,
+      onMerge: _handleIncomingLanMerge,
+      readFamilyCode: () => state.syncConfig.familyCode,
+    );
+  }
+
+  int _nowMs() => DateTime.now().millisecondsSinceEpoch;
+  int _nowSecs() => DateTime.now().millisecondsSinceEpoch ~/ 1000;
+
+  Future<void> init() async {
+    if (_initialized) return;
+    _initialized = true;
+    try {
+      final dir = await PlatformHelper.resolveAppDataDir();
+      _stateFile = File(p.join(dir.path, 'chto_pozhrat_state.json'));
+      if (await _stateFile!.exists()) {
+        final raw = await _stateFile!.readAsString();
+        final decoded = jsonDecode(raw);
+        if (decoded is Map<String, dynamic>) {
+          final loaded = FamilyStoreState.fromJson(decoded);
+          // Backfill any newly added seed products without overwriting user edits
+          final existingIds = loaded.products.map((e) => e.id).toSet();
+          final extraProducts = [
+            for (final sp in kSeedProducts)
+              if (!existingIds.contains(sp.id)) sp,
+          ];
+          state = loaded.copyWith(
+            products: [...loaded.products, ...extraProducts],
+            members: loaded.members.isEmpty ? kSeedMembers : loaded.members,
+          );
+        }
+      } else {
+        await _persist();
+      }
+    } catch (_) {
+      // Keep clean default seed state if file is inaccessible
+    }
+
+    await _applySyncMode();
+    lanIps = await LanSyncServer.localLanIps();
+
+    _autoUpdateTimer = Timer.periodic(
+      const Duration(hours: 6),
+      (_) => checkWeeklyUpdateIfDue(),
+    );
+    Future<void>.delayed(const Duration(seconds: 6), checkWeeklyUpdateIfDue);
+  }
+
+  @override
+  void dispose() {
+    _autoSyncTimer?.cancel();
+    _autoUpdateTimer?.cancel();
+    unawaited(_lanServer.stop());
+    super.dispose();
+  }
+
+  Future<void> _persist() async {
+    final file = _stateFile;
+    if (file == null) return;
+    try {
+      await file.parent.create(recursive: true);
+      final tmp = File('${file.path}.tmp');
+      await tmp.writeAsString(state.toPrettyJson(), flush: true);
+      await tmp.rename(file.path);
+    } catch (_) {}
+  }
+
+  Future<void> _commit(
+    FamilyStoreState next, {
+    bool bumpSharedTs = true,
+    bool triggerSync = true,
+  }) async {
+    state = bumpSharedTs ? next.copyWith(updatedAt: _nowMs()) : next;
+    await _persist();
+    if (triggerSync &&
+        state.syncConfig.autoSync &&
+        (state.syncConfig.mode == SyncMode.lanClient ||
+            state.syncConfig.mode == SyncMode.remoteServer)) {
+      unawaited(syncNow());
+    }
+  }
+
+  Future<FamilyStoreState> _handleIncomingLanMerge(
+    FamilyStoreState incoming,
+  ) async {
+    final merged = mergeFamilyStates(state, incoming);
+    state = merged.copyWith(
+      syncConfig: state.syncConfig.copyWith(
+        lastSyncAt: _nowMs(),
+        lastSyncError: '',
+      ),
+    );
+    await _persist();
+    return state;
+  }
+
+  Future<void> _applySyncMode() async {
+    _autoSyncTimer?.cancel();
+    if (state.syncConfig.mode == SyncMode.lanHub) {
+      await _lanServer.start(state.syncConfig.lanPort);
+      lanIps = await LanSyncServer.localLanIps();
+    } else {
+      await _lanServer.stop();
+    }
+
+    if (state.syncConfig.autoSync &&
+        (state.syncConfig.mode == SyncMode.lanClient ||
+            state.syncConfig.mode == SyncMode.remoteServer)) {
+      _autoSyncTimer = Timer.periodic(
+        const Duration(seconds: 45),
+        (_) => syncNow(),
+      );
+      unawaited(syncNow());
+    }
+  }
+
+  Future<void> checkWeeklyUpdateIfDue({bool forceManual = false}) async {
+    final nowSecs = _nowSecs();
+    if (!forceManual) {
+      if (!AppUpdateService.shouldRunWeeklyCheck(state.lastUpdateCheckTs, nowSecs)) {
+        return;
+      }
+      if (!await _updater.hasPreferredAutoCheckNetwork()) {
+        return;
+      }
+    }
+    final info = await _updater.checkForUpdate();
+    if (info.error == null) {
+      availableUpdate = info;
+      await _commit(
+        state.copyWith(lastUpdateCheckTs: nowSecs),
+        bumpSharedTs: false,
+        triggerSync: false,
+      );
+    } else if (forceManual) {
+      availableUpdate = info;
+      state = state.copyWith();
+    }
+  }
+
+  Future<AppUpdateInfo> checkForUpdateManually() async {
+    await checkWeeklyUpdateIfDue(forceManual: true);
+    return availableUpdate ??
+        const AppUpdateInfo(
+          available: false,
+          currentVersion: kAppVersion,
+          latestVersion: kAppVersion,
+          downloadUrl: '',
+          releaseUrl: '',
+        );
+  }
+
+  // ─── General / Navigation state ───
+  Future<void> setLang(String lang) =>
+      _commit(state.copyWith(lang: lang), bumpSharedTs: false, triggerSync: false);
+
+  Future<void> setActiveMember(String memberId) => _commit(
+        state.copyWith(activeMemberId: memberId),
+        bumpSharedTs: false,
+        triggerSync: false,
+      );
+
+  Future<void> shiftWeek(int deltaWeeks) {
+    final curStart = weekStartFromKey(state.currentWeekKey);
+    final nextKey = isoWeekKey(curStart.add(Duration(days: deltaWeeks * 7)));
+    return _commit(
+      state.copyWith(currentWeekKey: nextKey),
+      bumpSharedTs: false,
+      triggerSync: false,
+    );
+  }
+
+  Future<void> toggleHidePantry() => _commit(
+        state.copyWith(hidePantryInShopping: !state.hidePantryInShopping),
+        bumpSharedTs: false,
+        triggerSync: false,
+      );
+
+  // ─── Recipes ───
+  Future<void> saveRecipe(Recipe recipe) {
+    final now = _nowMs();
+    final updated = recipe.copyWith(
+      createdAt: recipe.createdAt == 0 ? now : recipe.createdAt,
+      updatedAt: now,
+      deleted: false,
+    );
+    final exists = state.recipes.any((r) => r.id == updated.id);
+    final nextList = exists
+        ? [for (final r in state.recipes) if (r.id == updated.id) updated else r]
+        : [updated, ...state.recipes];
+    return _commit(state.copyWith(recipes: nextList));
+  }
+
+  Future<void> deleteRecipe(String recipeId) {
+    final now = _nowMs();
+    final nextList = [
+      for (final r in state.recipes)
+        if (r.id == recipeId) r.copyWith(deleted: true, updatedAt: now) else r,
+    ];
+    return _commit(state.copyWith(recipes: nextList));
+  }
+
+  Future<void> toggleFavoriteRecipe(String recipeId) {
+    final now = _nowMs();
+    final nextList = [
+      for (final r in state.recipes)
+        if (r.id == recipeId)
+          r.copyWith(isFavorite: !r.isFavorite, updatedAt: now)
+        else
+          r,
+    ];
+    return _commit(state.copyWith(recipes: nextList));
+  }
+
+  // ─── Products ───
+  Future<void> saveProduct(ProductItem product) {
+    final now = _nowMs();
+    final updated = product.copyWith(updatedAt: now, deleted: false);
+    final exists = state.products.any((p) => p.id == updated.id);
+    final nextList = exists
+        ? [for (final p in state.products) if (p.id == updated.id) updated else p]
+        : [updated, ...state.products];
+    return _commit(state.copyWith(products: nextList));
+  }
+
+  Future<void> deleteProduct(String productId) {
+    final now = _nowMs();
+    final nextList = [
+      for (final p in state.products)
+        if (p.id == productId) p.copyWith(deleted: true, updatedAt: now) else p,
+    ];
+    return _commit(state.copyWith(products: nextList));
+  }
+
+  // ─── Family Votes & Weekly Meal Planner ───
+  Future<void> toggleVote(String recipeId) {
+    final now = _nowMs();
+    final id = '${state.currentWeekKey}__${state.activeMemberId}__$recipeId';
+    final existingIdx = state.votes.indexWhere((v) => v.id == id);
+    final nextVotes = [...state.votes];
+    if (existingIdx >= 0) {
+      final cur = nextVotes[existingIdx];
+      nextVotes[existingIdx] =
+          cur.copyWith(deleted: !cur.deleted, updatedAt: now);
+    } else {
+      nextVotes.add(
+        WeeklyVote(
+          id: id,
+          memberId: state.activeMemberId,
+          recipeId: recipeId,
+          weekKey: state.currentWeekKey,
+          updatedAt: now,
+        ),
+      );
+    }
+    return _commit(state.copyWith(votes: nextVotes));
+  }
+
+  Future<void> assignMealSlot({
+    required int dayIndex,
+    required MealType mealType,
+    required String recipeId,
+    int servings = 4,
+  }) {
+    final now = _nowMs();
+    final slot = MealSlot(
+      id: 'slot_${_uuid.v4().substring(0, 8)}',
+      weekKey: state.currentWeekKey,
+      dayIndex: dayIndex.clamp(0, 6),
+      mealType: mealType,
+      recipeId: recipeId,
+      servings: servings.clamp(1, 20),
+      updatedAt: now,
+    );
+    return _commit(state.copyWith(mealSlots: [...state.mealSlots, slot]));
+  }
+
+  Future<void> removeMealSlot(String slotId) {
+    final now = _nowMs();
+    final next = [
+      for (final s in state.mealSlots)
+        if (s.id == slotId) s.copyWith(deleted: true, updatedAt: now) else s,
+    ];
+    return _commit(state.copyWith(mealSlots: next));
+  }
+
+  /// Auto-populates empty Lunch & Dinner slots on the current week
+  /// prioritizing dishes with the highest family vote counts.
+  Future<void> autoFillWeekFromVotes() async {
+    final now = _nowMs();
+    final week = state.currentWeekKey;
+    final activeRecipes =
+        state.recipes.where((r) => !r.deleted).toList();
+    if (activeRecipes.isEmpty) return;
+
+    final voteCounts = <String, int>{};
+    for (final v in state.votes) {
+      if (!v.deleted && v.weekKey == week) {
+        voteCounts[v.recipeId] = (voteCounts[v.recipeId] ?? 0) + 1;
+      }
+    }
+
+    final ranked = [...activeRecipes]..sort((a, b) {
+        final vc = (voteCounts[b.id] ?? 0).compareTo(voteCounts[a.id] ?? 0);
+        if (vc != 0) return vc;
+        return (b.isFavorite ? 1 : 0).compareTo(a.isFavorite ? 1 : 0);
+      });
+
+    final breakfasts = ranked
+        .where((r) => r.category == RecipeCategory.breakfast)
+        .toList();
+    final lunchesAndDinners = ranked
+        .where((r) => r.category != RecipeCategory.breakfast)
+        .toList();
+
+    final occupied = <(int, MealType)>{};
+    for (final s in state.mealSlots) {
+      if (!s.deleted && s.weekKey == week) {
+        occupied.add((s.dayIndex, s.mealType));
+      }
+    }
+
+    final added = <MealSlot>[];
+    var bIdx = 0;
+    var mIdx = 0;
+
+    for (var day = 0; day < 7; day++) {
+      if (!occupied.contains((day, MealType.breakfast)) && breakfasts.isNotEmpty) {
+        final rec = breakfasts[bIdx % breakfasts.length];
+        bIdx++;
+        added.add(MealSlot(
+          id: 'slot_${_uuid.v4().substring(0, 8)}',
+          weekKey: week,
+          dayIndex: day,
+          mealType: MealType.breakfast,
+          recipeId: rec.id,
+          servings: rec.servings,
+          updatedAt: now,
+        ));
+      }
+      for (final mt in [MealType.lunch, MealType.dinner]) {
+        if (!occupied.contains((day, mt)) && lunchesAndDinners.isNotEmpty) {
+          final rec = lunchesAndDinners[mIdx % lunchesAndDinners.length];
+          mIdx++;
+          added.add(MealSlot(
+            id: 'slot_${_uuid.v4().substring(0, 8)}',
+            weekKey: week,
+            dayIndex: day,
+            mealType: mt,
+            recipeId: rec.id,
+            servings: rec.servings,
+            updatedAt: now,
+          ));
+        }
+      }
+    }
+
+    if (added.isNotEmpty) {
+      await _commit(state.copyWith(mealSlots: [...state.mealSlots, ...added]));
+    }
+  }
+
+  // ─── Shopping List ───
+  Future<void> toggleShoppingCheck(String key) {
+    final now = _nowMs();
+    final prev = state.shoppingCheckFlags[key]?.checked ?? false;
+    final nextFlags = Map<String, ShoppingCheckFlag>.from(state.shoppingCheckFlags)
+      ..[key] = ShoppingCheckFlag(id: key, checked: !prev, updatedAt: now);
+    return _commit(state.copyWith(shoppingCheckFlags: nextFlags));
+  }
+
+  Future<void> addManualShoppingItem({
+    required String name,
+    required ProductCategory category,
+    double amount = 1,
+    MeasureUnit unit = MeasureUnit.pcs,
+  }) {
+    final now = _nowMs();
+    final item = ShoppingItem(
+      id: 'man_${_uuid.v4().substring(0, 8)}',
+      weekKey: state.currentWeekKey,
+      name: name.trim(),
+      category: category,
+      amount: amount,
+      unit: unit,
+      isManual: true,
+      updatedAt: now,
+    );
+    return _commit(
+      state.copyWith(shoppingManualItems: [...state.shoppingManualItems, item]),
+    );
+  }
+
+  Future<void> deleteManualShoppingItem(String id) {
+    final now = _nowMs();
+    final next = [
+      for (final s in state.shoppingManualItems)
+        if (s.id == id) s.copyWith(deleted: true, updatedAt: now) else s,
+    ];
+    return _commit(state.copyWith(shoppingManualItems: next));
+  }
+
+  // ─── Family Members & Weight Tracking ───
+  Future<void> saveMember(FamilyMember member) {
+    final now = _nowMs();
+    final updated = member.copyWith(updatedAt: now, deleted: false);
+    final exists = state.members.any((m) => m.id == updated.id);
+    final next = exists
+        ? [for (final m in state.members) if (m.id == updated.id) updated else m]
+        : [...state.members, updated];
+    return _commit(state.copyWith(members: next));
+  }
+
+  Future<void> addWeightEntry({
+    required String memberId,
+    required double weightKg,
+    String note = '',
+  }) async {
+    final now = _nowMs();
+    final dateIso = DateTime.now().toIso8601String().substring(0, 10);
+    final entry = WeightEntry(
+      id: 'w_${_uuid.v4().substring(0, 8)}',
+      memberId: memberId,
+      dateIso: dateIso,
+      weightKg: weightKg,
+      note: note,
+      updatedAt: now,
+    );
+    final nextMembers = [
+      for (final m in state.members)
+        if (m.id == memberId) m.copyWith(weightKg: weightKg, updatedAt: now) else m,
+    ];
+    await _commit(state.copyWith(
+      weightLog: [...state.weightLog, entry],
+      members: nextMembers,
+    ));
+  }
+
+  // ─── Sync & Backups ───
+  String generateRandomFamilyCode() {
+    final rnd = Random.secure();
+    return List.generate(6, (_) => rnd.nextInt(10)).join();
+  }
+
+  Future<void> updateSyncConfig(SyncConfig cfg) async {
+    await _commit(
+      state.copyWith(syncConfig: cfg),
+      bumpSharedTs: false,
+      triggerSync: false,
+    );
+    await _applySyncMode();
+  }
+
+  Future<void> syncNow() async {
+    final cfg = state.syncConfig;
+    if (cfg.mode != SyncMode.lanClient && cfg.mode != SyncMode.remoteServer) {
+      return;
+    }
+    if (cfg.serverUrl.trim().isEmpty || syncBusy) return;
+    syncBusy = true;
+    state = state.copyWith();
+    try {
+      final merged = await _syncClient.syncWithEndpoint(
+        baseUrl: cfg.serverUrl,
+        familyCode: cfg.familyCode,
+        localState: state,
+      );
+      state = merged.copyWith(
+        syncConfig: cfg.copyWith(lastSyncAt: _nowMs(), lastSyncError: ''),
+      );
+      await _persist();
+    } catch (e) {
+      state = state.copyWith(
+        syncConfig: cfg.copyWith(lastSyncError: e.toString()),
+      );
+    } finally {
+      syncBusy = false;
+      state = state.copyWith();
+    }
+  }
+
+  Future<void> importJsonBackup(String rawJson) async {
+    final decoded = jsonDecode(rawJson);
+    if (decoded is! Map<String, dynamic>) {
+      throw const FormatException('Invalid JSON object');
+    }
+    final incoming = FamilyStoreState.fromJson(decoded);
+    final merged = mergeFamilyStates(state, incoming);
+    await _commit(merged, bumpSharedTs: true, triggerSync: true);
+  }
+}
+
+final familyStoreProvider =
+    StateNotifierProvider<FamilyStoreNotifier, FamilyStoreState>((ref) {
+  final notifier = FamilyStoreNotifier();
+  unawaited(notifier.init());
+  return notifier;
+});

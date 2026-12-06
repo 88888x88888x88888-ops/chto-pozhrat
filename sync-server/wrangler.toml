@@ -1,0 +1,7 @@
+name = "chto-pozhrat-sync"
+main = "cloudflare-worker.js"
+compatibility_date = "2026-12-01"
+
+[[kv_namespaces]]
+binding = "FAMILY_SYNC_KV"
+id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"

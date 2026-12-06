@@ -1,0 +1,162 @@
+import '../models/models.dart';
+
+class S {
+  final bool isRu;
+  const S(this.isRu);
+
+  String get appTitle => isRu ? 'Что пожрать?' : "What's to Eat?";
+  String get appTagline => isRu
+      ? 'Семейное меню, рецепты, КБЖУ и список покупок'
+      : 'Family Menu, Recipes, KBJU & Shopping';
+
+  // Nav tabs
+  String get navRecipes => isRu ? 'Рецепты' : 'Recipes';
+  String get navPlanner => isRu ? 'Меню недели' : 'Week Menu';
+  String get navShopping => isRu ? 'Чё купила?' : 'Shopping';
+  String get navKbju => isRu ? 'КБЖУ и вес' : 'KBJU & Weight';
+  String get navFamily => isRu ? 'Семья и синхр.' : 'Family & Sync';
+
+  // Common actions
+  String get add => isRu ? 'Добавить' : 'Add';
+  String get save => isRu ? 'Сохранить' : 'Save';
+  String get cancel => isRu ? 'Отмена' : 'Cancel';
+  String get delete => isRu ? 'Удалить' : 'Delete';
+  String get edit => isRu ? 'Изменить' : 'Edit';
+  String get search => isRu ? 'Поиск рецепта или продукта...' : 'Search recipe or ingredient...';
+  String get all => isRu ? 'Все' : 'All';
+  String get minShort => isRu ? 'мин' : 'min';
+  String get kcal => isRu ? 'ккал' : 'kcal';
+  String get protShort => isRu ? 'Б' : 'P';
+  String get fatShort => isRu ? 'Ж' : 'F';
+  String get carbShort => isRu ? 'У' : 'C';
+  String get servingsWord => isRu ? 'порц.' : 'serv.';
+
+  // Recipes & Smart Paste
+  String get newRecipe => isRu ? '+ Новый рецепт' : '+ New Recipe';
+  String get builderTab => isRu ? 'Конструктор' : 'Builder';
+  String get smartPasteTab => isRu ? 'Умная вставка' : 'Smart Paste';
+  String get wantThisWeek => isRu ? 'Хочу' : 'Want';
+  String get wantedThisWeek => isRu ? 'Хочу!' : 'Wanted!';
+  String get frequentChips => isRu ? 'Частые продукты (1 тап):' : 'Quick-add staples:';
+  String get pasteHint => isRu
+      ? 'Вставьте скопированный рецепт или ветку (название, ингредиенты с граммами/шт/ложками, шаги)...'
+      : 'Paste any copied recipe text (title, ingredient quantities, steps)...';
+  String get fillExample => isRu ? 'Вставить пример' : 'Load sample';
+  String get addToCookbook => isRu ? 'Добавить в книгу' : 'Save to Cookbook';
+  String get ingredientsTitle => isRu ? 'Ингредиенты' : 'Ingredients';
+  String get stepsTitle => isRu ? 'Приготовление' : 'Instructions';
+  String get perServing => isRu ? 'На 1 порцию' : 'Per serving';
+  String get per100g => isRu ? 'На 100 г' : 'Per 100g';
+  String get matchedCatalog => isRu ? 'распознано из базы' : 'matched from catalog';
+
+  // Weekly plan
+  String get familyWishes => isRu ? 'Хотелки семьи на неделю' : 'Family Wishes This Week';
+  String get noWishesYet => isRu
+      ? 'Пока никто не проголосовал — отметьте блюда во вкладке «Рецепты» 👍'
+      : 'No votes yet — tap "Want" on dishes in Recipes 👍';
+  String get autoFillWeek => isRu ? 'Автоподбор недели' : 'Auto-fill Week';
+  String get goToShopping => isRu ? 'Чё купила? →' : 'Shopping List →';
+  String get assignDish => isRu ? 'Назначить блюдо' : 'Pick dish';
+  String get plannerModeNote => isRu
+      ? 'Составьте план на 7 дней — список покупок и КБЖУ обновятся автоматически.'
+      : 'Arrange 7 days of meals — your shopping list and KBJU update automatically.';
+
+  // Shopping ("Чё купила?")
+  String get shoppingTitle => isRu ? 'Чё купила? — Список покупок' : 'Shopping Checklist';
+  String get hidePantry => isRu ? 'Скрывать запасы' : 'Hide pantry';
+  String get addManualItem => isRu ? '+ Докупить вручную' : '+ Add extra item';
+  String get copyForChat => isRu ? 'Скопировать список' : 'Copy list';
+  String get copiedMsg => isRu ? 'Список покупок скопирован!' : 'Shopping list copied!';
+  String get wholeWeek => isRu ? 'Вся неделя' : 'Full week';
+  String get firstHalf => isRu ? 'Пн–Ср' : 'Mon–Wed';
+  String get secondHalf => isRu ? 'Чт–Вс' : 'Thu–Sun';
+  String get shoppingEmpty => isRu
+      ? 'В выбранных днях пока нет запланированных блюд.'
+      : 'No planned recipes in the selected days yet.';
+
+  // Nutrition & weight
+  String get dailyTarget => isRu ? 'Дневная норма' : 'Daily Target';
+  String get plannedToday => isRu ? 'В плане на сегодня' : 'Today in menu';
+  String get editProfileGoal => isRu ? 'Параметры и цель' : 'Profile & Goal';
+  String get logWeight => isRu ? 'Записать вес' : 'Log weight';
+  String get portionAdvisor => isRu ? 'Советчик порции под цель' : 'Portion Advisor';
+  String get weightTrend => isRu ? 'Динамика веса' : 'Weight Progress';
+
+  // Sync & Family
+  String get familyMembers => isRu ? 'Профили семьи' : 'Family Profiles';
+  String get syncChannel => isRu ? 'Канал синхронизации устройств' : 'Multi-Device Sync Channel';
+  String get syncNow => isRu ? 'Синхронизировать сейчас' : 'Sync now';
+  String get productCatalog => isRu ? 'База продуктов и КБЖУ' : 'Products Catalog';
+  String get addProduct => isRu ? '+ Свой продукт' : '+ Custom product';
+  String get appUpdates => isRu ? 'Обновления GitHub Releases' : 'GitHub Releases Updates';
+  String get checkUpdates => isRu ? 'Проверить обновления' : 'Check for updates';
+
+  String weekdayShort(int dayIndex) {
+    const ru = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+    const en = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    return (isRu ? ru : en)[dayIndex.clamp(0, 6)];
+  }
+
+  String mealName(MealType t) => switch (t) {
+        MealType.breakfast => isRu ? 'Завтрак' : 'Breakfast',
+        MealType.lunch => isRu ? 'Обед' : 'Lunch',
+        MealType.dinner => isRu ? 'Ужин' : 'Dinner',
+        MealType.snack => isRu ? 'Перекус' : 'Snack',
+      };
+
+  String recipeCatName(RecipeCategory c) => switch (c) {
+        RecipeCategory.breakfast => isRu ? 'Завтрак' : 'Breakfast',
+        RecipeCategory.soups => isRu ? 'Супы' : 'Soups',
+        RecipeCategory.mains => isRu ? 'Основные' : 'Mains',
+        RecipeCategory.sides => isRu ? 'Гарниры' : 'Sides',
+        RecipeCategory.salads => isRu ? 'Салаты' : 'Salads',
+        RecipeCategory.baking => isRu ? 'Выпечка' : 'Baking',
+        RecipeCategory.fitLight => isRu ? 'ПП / Похудение' : 'Fit & Light',
+        RecipeCategory.kids => isRu ? 'Детское' : 'Kids',
+        RecipeCategory.drinks => isRu ? 'Напитки' : 'Drinks',
+      };
+
+  String productCatName(ProductCategory c) => switch (c) {
+        ProductCategory.meat => isRu ? 'Мясо, птица, яйца' : 'Meat, Poultry & Eggs',
+        ProductCategory.fish => isRu ? 'Рыба и морепродукты' : 'Fish & Seafood',
+        ProductCategory.dairy => isRu ? 'Молочка и сыр' : 'Dairy & Cheese',
+        ProductCategory.vegetables => isRu ? 'Овощи и зелень' : 'Vegetables & Herbs',
+        ProductCategory.fruits => isRu ? 'Фрукты и ягоды' : 'Fruits & Berries',
+        ProductCategory.grains => isRu ? 'Крупы, паста, мука' : 'Grains, Pasta & Flour',
+        ProductCategory.bakery => isRu ? 'Хлеб и лаваш' : 'Bakery',
+        ProductCategory.oilsNuts => isRu ? 'Масла и орехи' : 'Oils & Nuts',
+        ProductCategory.saucesSpices => isRu ? 'Соусы и специи' : 'Sauces & Spices',
+        ProductCategory.frozen => isRu ? 'Заморозка' : 'Frozen',
+        ProductCategory.sweetsDrinks => isRu ? 'Сладкое и напитки' : 'Sweets & Drinks',
+      };
+
+  String unitShort(MeasureUnit u) => switch (u) {
+        MeasureUnit.g => isRu ? 'г' : 'g',
+        MeasureUnit.ml => isRu ? 'мл' : 'ml',
+        MeasureUnit.pcs => isRu ? 'шт' : 'pcs',
+        MeasureUnit.tbsp => isRu ? 'ст.л.' : 'tbsp',
+        MeasureUnit.tsp => isRu ? 'ч.л.' : 'tsp',
+        MeasureUnit.cup => isRu ? 'стак.' : 'cup',
+        MeasureUnit.pinch => isRu ? 'щеп.' : 'pinch',
+      };
+
+  String goalName(NutritionGoal g) => switch (g) {
+        NutritionGoal.deficit => isRu ? 'Похудение (-18% ккал)' : 'Weight loss (-18% kcal)',
+        NutritionGoal.maintain => isRu ? 'Поддержание формы' : 'Maintain weight',
+        NutritionGoal.gain => isRu ? 'Набор (+12% ккал)' : 'Muscle gain (+12% kcal)',
+      };
+
+  String activityName(ActivityLevel a) => switch (a) {
+        ActivityLevel.sedentary => isRu ? 'Офис / низкая (×1.2)' : 'Sedentary (×1.2)',
+        ActivityLevel.light => isRu ? 'Прогулки / лёгкая (×1.375)' : 'Light activity (×1.375)',
+        ActivityLevel.moderate => isRu ? '3–4 тренировки (×1.55)' : 'Moderate (×1.55)',
+        ActivityLevel.active => isRu ? 'Высокая (×1.725)' : 'Active (×1.725)',
+      };
+
+  String syncModeName(SyncMode m) => switch (m) {
+        SyncMode.offline => isRu ? 'Только локально' : 'Local only',
+        SyncMode.lanHub => isRu ? 'Главный хаб по Wi‑Fi (это устройство)' : 'Home Wi‑Fi Hub (this device)',
+        SyncMode.lanClient => isRu ? 'Подключение к хабу по Wi‑Fi' : 'Connect to Home Wi‑Fi Hub',
+        SyncMode.remoteServer => isRu ? 'Облачный / NAS сервер (4G + Wi‑Fi)' : 'NAS / Cloudflare Server (anywhere)',
+      };
+}
