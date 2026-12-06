@@ -7,6 +7,7 @@ import '../models/models.dart';
 import '../services/nutrition_calculator.dart';
 import '../services/store_repository.dart';
 import '../theme/app_theme.dart';
+import '../widgets/cookbook_share_dialog.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/recipe_editor_sheet.dart';
 import '../widgets/recipe_photo.dart';
@@ -60,6 +61,10 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
   }
 
   void _openEditor(FamilyStoreState store, {Recipe? initial}) {
+    if (initial == null && !store.canAddMoreRecipes) {
+      _openSupporterDialog(store);
+      return;
+    }
     final notifier = ref.read(familyStoreProvider.notifier);
     showDialog(
       context: context,
@@ -68,7 +73,22 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
         authorMemberId: store.activeMemberId,
         isRu: store.lang == 'ru',
         initialRecipe: initial,
+        supporterUnlocked: store.supporterUnlocked,
+        onRequestSupporter: () => _openSupporterDialog(store),
         onSave: (r) => notifier.saveRecipe(r),
+      ),
+    );
+  }
+
+  void _openShareDialog(FamilyStoreState store) {
+    final notifier = ref.read(familyStoreProvider.notifier);
+    showDialog(
+      context: context,
+      builder: (_) => CookbookShareDialog(
+        store: store,
+        onImport: (pack, ids) =>
+            notifier.importCookbookPack(pack, selectedRecipeIds: ids),
+        onOpenSupporter: () => _openSupporterDialog(store),
       ),
     );
   }
@@ -91,11 +111,6 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
     FamilyStoreState store,
     Map<String, ProductItem> prodMap,
   ) {
-    if (recipe.isPlusPack && !store.supporterUnlocked) {
-      _openSupporterDialog(store);
-      return;
-    }
-
     final isRu = store.lang == 'ru';
     final s = S(isRu);
     final nut = NutritionCalculator.recipeNutrition(recipe, prodMap);
@@ -529,7 +544,6 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
   }
 
   Widget _buildSecretsTab(FamilyStoreState store, S s, Map<String, ProductItem> prodMap) {
-    final isRu = store.lang == 'ru';
     final topics = ['baking', 'meat', 'soups', 'breakfast', 'salads', 'sides', 'prep'];
     final query = _searchCtrl.text.trim().toLowerCase();
     final filtered = kCulinarySecrets.where((sec) {
@@ -580,84 +594,73 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
             itemCount: filtered.length,
             itemBuilder: (_, idx) {
               final sec = filtered[idx];
-              final locked = sec.isPlusPack && !store.supporterUnlocked;
               return Padding(
                 padding: const EdgeInsets.only(bottom: 10),
-                child: InkWell(
-                  onTap: locked ? () => _openSupporterDialog(store) : null,
-                  borderRadius: BorderRadius.circular(14),
-                  child: FrostedCard(
-                    padding: const EdgeInsets.all(14),
-                    borderColor: locked
-                        ? AppColors.amber.withValues(alpha: 0.35)
-                        : AppColors.cyan.withValues(alpha: 0.25),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            const Text('💡 ', style: TextStyle(fontSize: 16)),
-                            Expanded(
-                              child: Text(
-                                sec.title,
-                                style: const TextStyle(
-                                  color: AppColors.textTitle,
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w700,
-                                ),
+                child: FrostedCard(
+                  padding: const EdgeInsets.all(14),
+                  borderColor: AppColors.cyan.withValues(alpha: 0.25),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Text('💡 ', style: TextStyle(fontSize: 16)),
+                          Expanded(
+                            child: Text(
+                              sec.title,
+                              style: const TextStyle(
+                                color: AppColors.textTitle,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                              decoration: BoxDecoration(
-                                color: (locked ? AppColors.amber : AppColors.cyan)
-                                    .withValues(alpha: 0.14),
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Text(
-                                locked ? '✨ Плюс' : s.secretTopicName(sec.topic),
-                                maxLines: 1,
-                                softWrap: false,
-                                style: TextStyle(
-                                  color: locked ? AppColors.amber : AppColors.cyan,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          locked
-                              ? (isRu
-                                  ? 'Нажмите, чтобы открыть полный лайфхак в «Семейном Плюсе» (свободный донат или с улыбкой).'
-                                  : 'Tap to unlock full tip in Family Plus (free donation or with a smile).')
-                              : sec.shortRule,
-                          style: TextStyle(
-                            color: locked ? AppColors.textMeta : AppColors.textPrimary,
-                            fontSize: 13.5,
-                            fontWeight: locked ? FontWeight.w400 : FontWeight.w600,
-                            height: 1.4,
                           ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: AppColors.cyan.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              s.secretTopicName(sec.topic),
+                              maxLines: 1,
+                              softWrap: false,
+                              style: const TextStyle(
+                                color: AppColors.cyan,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        sec.shortRule,
+                        style: const TextStyle(
+                          color: AppColors.textPrimary,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                          height: 1.4,
                         ),
-                        if (!locked) ...[
-                          const SizedBox(height: 6),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        sec.details,
+                        style: const TextStyle(
+                          color: AppColors.textBody,
+                          fontSize: 12.5,
+                          height: 1.4,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
                           Text(
-                            sec.details,
-                            style: const TextStyle(
-                              color: AppColors.textBody,
-                              fontSize: 12.5,
-                              height: 1.4,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 6,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              Text(
                                 sec.sourceAuthor,
                                 style: const TextStyle(
                                   color: AppColors.textMeta,
@@ -678,9 +681,8 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
                                   ),
                             ],
                           ),
-                        ],
-                      ],
-                    ),
+                      const SizedBox(height: 6),
+                    ],
                   ),
                 ),
               );
@@ -743,12 +745,8 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
           padding: const EdgeInsets.fromLTRB(22, 18, 22, 12),
           child: EyebrowPageHeader(
             eyebrow: _mainTab == 0
-                ? (isRu
-                    ? 'СЕМЕЙНАЯ КНИГА · ${recipes.length} БЛЮД'
-                    : 'FAMILY COOKBOOK · ${recipes.length} DISHES')
-                : (isRu
-                    ? 'КУЛИНАРНЫЕ ЛАЙФХАКИ · ${kCulinarySecrets.length}'
-                    : 'CHEF SECRETS · ${kCulinarySecrets.length}'),
+                ? (isRu ? 'СЕМЕЙНАЯ КНИГА РЕЦЕПТОВ' : 'FAMILY COOKBOOK')
+                : (isRu ? 'КУЛИНАРНЫЕ ЛАЙФХАКИ' : 'CHEF SECRETS'),
             title: _mainTab == 0 ? s.navRecipes : s.secretsSubTab,
             trailing: Wrap(
               spacing: 8,
@@ -761,7 +759,7 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
                   onTap: () => setState(() => _mainTab = 0),
                 ),
                 FilterChipPill(
-                  label: '${s.secretsSubTab} (${kCulinarySecrets.length})',
+                  label: s.secretsSubTab,
                   active: _mainTab == 1,
                   onTap: () => setState(() => _mainTab = 1),
                 ),
@@ -814,6 +812,12 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
                       ),
                     ),
                   ),
+                ActionPillButton(
+                  label: s.shareCookbook,
+                  icon: Icons.ios_share_rounded,
+                  accent: AppColors.cyan,
+                  onTap: () => _openShareDialog(store),
+                ),
                 ActionPillButton(
                   label: store.supporterUnlocked
                       ? (isRu ? 'Плюс ✓' : 'Plus ✓')
@@ -886,7 +890,6 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
                         votesForWeek.where((v) => v.recipeId == r.id).toList();
                     final votedByMe =
                         recipeVotes.any((v) => v.memberId == store.activeMemberId);
-                    final locked = r.isPlusPack && !store.supporterUnlocked;
 
                     return InkWell(
                       onTap: () => _openDetails(context, r, store, prodMap),
@@ -928,31 +931,6 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
                                         softWrap: false,
                                         style: const TextStyle(
                                           color: AppColors.amber,
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                if (locked)
-                                  Positioned(
-                                    top: 8,
-                                    right: 8,
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 8, vertical: 3),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xB80B101A),
-                                        borderRadius: BorderRadius.circular(999),
-                                        border: Border.all(
-                                            color: AppColors.border),
-                                      ),
-                                      child: const Text(
-                                        '✨ Плюс',
-                                        maxLines: 1,
-                                        softWrap: false,
-                                        style: TextStyle(
-                                          color: AppColors.textPrimary,
                                           fontSize: 11,
                                           fontWeight: FontWeight.w600,
                                         ),

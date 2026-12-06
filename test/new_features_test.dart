@@ -1,0 +1,233 @@
+import 'dart:math';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:chto_pozhrat/data/seed_products.dart';
+import 'package:chto_pozhrat/data/seed_recipes.dart';
+import 'package:chto_pozhrat/main.dart';
+import 'package:chto_pozhrat/models/models.dart';
+import 'package:chto_pozhrat/services/cookbook_share_service.dart';
+import 'package:chto_pozhrat/services/store_repository.dart';
+import 'package:chto_pozhrat/services/surprise_menu_generator.dart';
+import 'package:chto_pozhrat/services/threads_importer.dart';
+import 'package:chto_pozhrat/widgets/supporter_dialog.dart';
+
+void main() {
+  test('SurpriseMenuGenerator creates 7-day balanced menu with 2-day soups', () {
+    final p1 = SurpriseMenuGenerator.generate(
+      recipes: kSeedRecipes,
+      votes: const [
+        WeeklyVote(
+          id: '2026-W50__mom__rec_borscht',
+          memberId: 'mom',
+          recipeId: 'rec_borscht',
+          weekKey: '2026-W50',
+        ),
+      ],
+      weekKey: '2026-W50',
+      baseServings: 4,
+      random: Random(42),
+    );
+    final p2 = SurpriseMenuGenerator.generate(
+      recipes: kSeedRecipes,
+      votes: const [],
+      weekKey: '2026-W50',
+      baseServings: 4,
+      random: Random(99),
+    );
+
+    expect(p1.items.length, equals(21)); // 7 days × (breakfast + lunch + dinner)
+    expect(p1.items.where((i) => i.mealType == MealType.breakfast).length, equals(7));
+    expect(p1.items.where((i) => i.mealType == MealType.lunch).length, equals(7));
+    expect(p1.items.where((i) => i.mealType == MealType.dinner).length, equals(7));
+    expect(p1.items.any((i) => i.isLeftover), isTrue);
+    expect(p1.items.where((i) => !i.isLeftover).every((i) => i.servings >= 4), isTrue);
+
+    final titles1 = p1.items.map((e) => e.recipe.id).join(',');
+    final titles2 = p2.items.map((e) => e.recipe.id).join(',');
+    expect(titles1 == titles2, isFalse);
+  });
+
+  test('FamilyStoreNotifier.applySurpriseProposal replaces or fills slots', () async {
+    final notifier = FamilyStoreNotifier();
+    final proposal = SurpriseMenuGenerator.generate(
+      recipes: kSeedRecipes,
+      votes: const [],
+      weekKey: notifier.state.currentWeekKey,
+      baseServings: 3,
+      random: Random(7),
+    );
+
+    await notifier.applySurpriseProposal(proposal, replaceExisting: true);
+    final active1 = notifier.state.mealSlots
+        .where((s) => !s.deleted && s.weekKey == notifier.state.currentWeekKey)
+        .toList();
+    expect(active1.length, equals(21));
+    expect(active1.any((s) => s.isLeftover && s.note.startsWith('leftover:')), isTrue);
+  });
+
+  test('ThreadsRecipeImporter parses multi-comment pasted branch and strips UI noise', () {
+    const pastedBranch = '''
+@chef_user
+1/2
+Пышные оладьи на кефире
+Нравится
+Ответить
+2 ч.
+Ингредиенты:
+- Кефир 250 мл
+- Яйцо 1 шт
+- Мука пшеничная 180 г
+- Сахар 2 ст.л.
+- Соль щепотка
+2/2
+Приготовление:
+1. Смешайте тёплый кефир с яйцом, сахаром и солью.
+2. Вмешайте муку и жарьте на разогретой сковороде по 2 минуты.
+#завтрак #оладьи
+''';
+    final res = ThreadsRecipeImporter.parseThreadsText(pastedBranch, kSeedProducts);
+    expect(res.authorHandle, equals('@chef_user'));
+    expect(res.parsed.title, equals('Пышные оладьи на кефире'));
+    expect(res.parsed.ingredients.length, equals(5));
+    expect(res.parsed.steps.length, equals(2));
+    expect(res.parsed.tags, contains('Из Threads'));
+    expect(res.needsManualBranchPaste, isFalse);
+  });
+
+  test('CookbookShareService round-trips JSON and multi-part Threads share code', () {
+    final seedIds = {for (final p in kSeedProducts) p.id};
+    const customProd = ProductItem(
+      id: 'cust_matcha',
+      nameRu: 'Чай матча порошок',
+      nameEn: 'Matcha powder',
+      category: ProductCategory.sweetsDrinks,
+      kcalPer100: 324,
+      proteinPer100: 29.6,
+      fatPer100: 5.3,
+      carbsPer100: 38.5,
+    );
+    final customRecipe = Recipe(
+      id: 'rec_custom_matcha',
+      title: 'Матча-латте домашний',
+      category: RecipeCategory.drinks,
+      imagePath: r'C:\Users\photo\local_secret.png',
+      ingredients: const [
+        RecipeIngredient(
+          id: 'm1',
+          productId: 'cust_matcha',
+          customName: 'Чай матча порошок',
+          amount: 5,
+        ),
+      ],
+      steps: const ['Взбейте венчиком с горячим молоком.'],
+    );
+
+    final pack = CookbookShareService.buildPack(
+      bookTitle: 'Семейная подборка',
+      authorName: '@mom',
+      selectedRecipes: [kSeedRecipes.first, customRecipe],
+      allProducts: [...kSeedProducts, customProd],
+      seedProductIds: seedIds,
+    );
+
+    // Local filesystem photo path must be stripped for privacy/portability
+    expect(pack.recipes.last.imagePath, isEmpty);
+    expect(pack.customProducts.length, equals(1));
+    expect(pack.customProducts.first.id, equals('cust_matcha'));
+
+    final postText = CookbookShareService.formatThreadsPost(pack, isRu: true);
+    final chunks = CookbookShareService.splitForThreads(postText, maxChars: 240);
+    expect(chunks.length, greaterThanOrEqualTo(1));
+    final joinedFromThreads = chunks.join('\n');
+
+    final decoded = CookbookShareService.decodeFromAnyText(joinedFromThreads);
+    expect(decoded.bookTitle, equals('Семейная подборка'));
+    expect(decoded.recipes.length, equals(2));
+    expect(decoded.customProducts.first.id, equals('cust_matcha'));
+  });
+
+  test('FamilyStoreNotifier.importCookbookPack imports new recipes and custom products', () async {
+    final notifier = FamilyStoreNotifier();
+    final beforeCount = notifier.state.activeRecipeCount;
+    const pack = CookbookPack(
+      bookTitle: 'От друзей из Threads',
+      authorName: '@friend',
+      exportedAt: 1000,
+      recipes: [
+        Recipe(
+          id: 'rec_friend_special',
+          title: 'Дружеский пирог с яблоками',
+          category: RecipeCategory.baking,
+          ingredients: [
+            RecipeIngredient(
+              id: 'a1',
+              productId: 'apple',
+              customName: 'Яблоко',
+              amount: 3,
+              unit: MeasureUnit.pcs,
+            ),
+          ],
+          steps: ['Запекайте 35 минут при 180 °C.'],
+        ),
+      ],
+      customProducts: [
+        ProductItem(
+          id: 'friend_spice_mix',
+          nameRu: 'Смесь для яблочного пирога',
+          nameEn: 'Apple pie spice',
+          category: ProductCategory.saucesSpices,
+          kcalPer100: 250,
+          proteinPer100: 6.0,
+          fatPer100: 3.0,
+          carbsPer100: 50.0,
+        ),
+      ],
+    );
+
+    final imported = await notifier.importCookbookPack(pack);
+    expect(imported, equals(1));
+    expect(notifier.state.activeRecipeCount, equals(beforeCount + 1));
+    expect(
+      notifier.state.products.any((p) => p.id == 'friend_spice_mix'),
+      isTrue,
+    );
+  });
+
+  testWidgets('SupporterDialog shows updated perks and WeeklyPlanScreen opens Surprise Me',
+      (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SupporterDialog(
+          isRu: true,
+          alreadyUnlocked: false,
+          currentKind: '',
+          onUnlock: (_) async {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('42 рецепта'), findsNothing);
+    expect(find.textContaining('Первые 50 рецептов'), findsOneWidget);
+    expect(find.textContaining('из веток Threads'), findsOneWidget);
+
+    await tester.pumpWidget(const ProviderScope(child: ChtoPozhratApp()));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 7));
+
+    await tester.tap(find.text('Меню недели').first);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('🎲 Удиви меня').first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Вариант меню для семьи'), findsOneWidget);
+    expect(find.text('Применить меню'), findsOneWidget);
+  });
+}

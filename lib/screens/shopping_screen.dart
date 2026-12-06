@@ -4,10 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/app_strings.dart';
 import '../models/models.dart';
+import '../services/budget_optimizer.dart';
 import '../services/shopping_list_builder.dart';
 import '../services/store_repository.dart';
 import '../theme/app_theme.dart';
 import '../widgets/glass_card.dart';
+import '../widgets/supporter_dialog.dart';
 
 class ShoppingScreen extends ConsumerStatefulWidget {
   const ShoppingScreen({super.key});
@@ -18,6 +20,7 @@ class ShoppingScreen extends ConsumerStatefulWidget {
 
 class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
   int _rangeMode = 0; // 0 = full week, 1 = Mon-Wed, 2 = Thu-Sun
+  bool _budgetMode = false;
 
   Set<int> get _days => switch (_rangeMode) {
         1 => {0, 1, 2},
@@ -118,11 +121,42 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
     final isRu = store.lang == 'ru';
     final s = S(isRu);
 
+    final activeBudget = _budgetMode && store.supporterUnlocked;
+    final weekSlots = store.mealSlots
+        .where((slot) =>
+            !slot.deleted &&
+            slot.weekKey == store.currentWeekKey &&
+            _days.contains(slot.dayIndex))
+        .toList();
+    final plannedRecipeIds = {for (final sl in weekSlots) sl.recipeId};
+    final plannedRecipes = [
+      for (final r in store.recipes)
+        if (!r.deleted && plannedRecipeIds.contains(r.id)) r,
+    ];
+    final activeSwaps = activeBudget
+        ? BudgetOptimizer.findSwapsForRecipes(plannedRecipes)
+        : const <BudgetSwap>[];
+
+    final effectiveRecipes = activeBudget
+        ? [
+            for (final r in store.recipes)
+              if (plannedRecipeIds.contains(r.id))
+                r.copyWith(
+                  ingredients: BudgetOptimizer.applySwapsToIngredients(
+                    r.ingredients,
+                    isRu: isRu,
+                  ),
+                )
+              else
+                r,
+          ]
+        : store.recipes;
+
     final items = ShoppingListBuilder.buildForWeek(
       weekKey: store.currentWeekKey,
       includedDays: _days,
       mealSlots: store.mealSlots,
-      recipes: store.recipes,
+      recipes: effectiveRecipes,
       products: store.products,
       manualItems: store.shoppingManualItems,
       checkFlags: store.shoppingCheckFlags,
@@ -200,8 +234,49 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
               active: store.hidePantryInShopping,
               onTap: () => notifier.toggleHidePantry(),
             ),
+            FilterChipPill(
+              label: isRu ? '💸 Экономия до 30%' : '💸 Save up to 30%',
+              active: activeBudget,
+              onTap: () {
+                if (!store.supporterUnlocked) {
+                  showDialog(
+                    context: context,
+                    builder: (_) => SupporterDialog(
+                      isRu: isRu,
+                      alreadyUnlocked: store.supporterUnlocked,
+                      currentKind: store.supporterKind,
+                      onUnlock: (k) => notifier.unlockSupporter(k),
+                    ),
+                  );
+                  return;
+                }
+                setState(() => _budgetMode = !_budgetMode);
+              },
+            ),
           ],
         ),
+        if (activeBudget && activeSwaps.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          FrostedCard(
+            padding: const EdgeInsets.all(10),
+            borderColor: AppColors.emerald.withValues(alpha: 0.35),
+            child: Wrap(
+              spacing: 10,
+              runSpacing: 6,
+              children: [
+                for (final sw in activeSwaps)
+                  Text(
+                    '• ${isRu ? sw.fromNameRu : sw.fromNameEn} → ${isRu ? sw.toNameRu : sw.toNameEn} (-${sw.savingsPercent}%)',
+                    style: const TextStyle(
+                      color: AppColors.emerald,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: 14),
         if (items.isEmpty)
           FrostedCard(

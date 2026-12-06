@@ -10,9 +10,19 @@ import 'package:uuid/uuid.dart';
 import '../data/seed_products.dart';
 import '../data/seed_recipes.dart';
 import '../models/models.dart';
+import 'cookbook_share_service.dart';
 import 'platform_helper.dart';
+import 'surprise_menu_generator.dart';
 import 'sync_service.dart';
 import 'update_service.dart';
+
+const int kFreeRecipeLimit = 50;
+
+extension FamilyStoreRecipeLimits on FamilyStoreState {
+  int get activeRecipeCount => recipes.where((r) => !r.deleted).length;
+  bool get canAddMoreRecipes =>
+      supporterUnlocked || activeRecipeCount < kFreeRecipeLimit;
+}
 
 String isoWeekKey(DateTime dt) {
   // ISO 8601 week key YYYY-Www
@@ -699,6 +709,118 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
         if (t.id == taskId) t.copyWith(assigneeMemberId: memberId) else t,
     ];
     return updateHolidayPlan(state.holidayPlan.copyWith(tasks: nextTasks));
+  }
+
+  Future<void> applySurpriseProposal(
+    SurpriseMenuProposal proposal, {
+    bool replaceExisting = true,
+  }) async {
+    if (proposal.items.isEmpty) return;
+    final now = _nowMs();
+    final week = state.currentWeekKey;
+
+    final updatedSlots = [
+      for (final s in state.mealSlots)
+        if (replaceExisting && !s.deleted && s.weekKey == week)
+          s.copyWith(deleted: true, updatedAt: now)
+        else
+          s,
+    ];
+
+    final occupied = <(int, MealType)>{
+      for (final s in updatedSlots)
+        if (!s.deleted && s.weekKey == week) (s.dayIndex, s.mealType),
+    };
+
+    final parentIdsByGroup = <String, String>{};
+    final added = <MealSlot>[];
+
+    for (final item in proposal.items) {
+      if (!replaceExisting &&
+          occupied.contains((item.dayIndex, item.mealType))) {
+        continue;
+      }
+      final id = 'slot_${_uuid.v4().substring(0, 8)}';
+      final groupKey = '${item.recipe.id}__${item.mealType.name}';
+      var note = '';
+      if (!item.isLeftover && item.cookForDays > 1) {
+        parentIdsByGroup[groupKey] = id;
+      } else if (item.isLeftover) {
+        final pid = parentIdsByGroup[groupKey];
+        if (pid != null) note = 'leftover:$pid';
+      }
+      added.add(
+        MealSlot(
+          id: id,
+          weekKey: week,
+          dayIndex: item.dayIndex,
+          mealType: item.mealType,
+          recipeId: item.recipe.id,
+          servings: item.servings.clamp(1, 60),
+          cookForDays: item.cookForDays.clamp(1, 4),
+          isLeftover: item.isLeftover,
+          note: note,
+          updatedAt: now,
+        ),
+      );
+    }
+
+    if (added.isNotEmpty || replaceExisting) {
+      await _commit(state.copyWith(mealSlots: [...updatedSlots, ...added]));
+    }
+  }
+
+  Future<int> importCookbookPack(
+    CookbookPack pack, {
+    Set<String>? selectedRecipeIds,
+  }) async {
+    final now = _nowMs();
+    final existingProdIds = {
+      for (final p in state.products)
+        if (!p.deleted) p.id,
+    };
+    final mergedProducts = [
+      ...state.products,
+      for (final cp in pack.customProducts)
+        if (!existingProdIds.contains(cp.id))
+          cp.copyWith(updatedAt: now, deleted: false),
+    ];
+
+    final existingRecipeIds = {for (final r in state.recipes) r.id};
+    final toImport = [
+      for (final r in pack.recipes)
+        if (selectedRecipeIds == null || selectedRecipeIds.contains(r.id)) r,
+    ];
+    final importedRecipes = <Recipe>[];
+    for (final r in toImport) {
+      var targetId = r.id;
+      if (targetId.isEmpty || existingRecipeIds.contains(targetId)) {
+        targetId = 'rec_${_uuid.v4().substring(0, 8)}';
+      }
+      existingRecipeIds.add(targetId);
+      importedRecipes.add(
+        r.copyWith(
+          id: targetId,
+          isPlusPack: false,
+          deleted: false,
+          createdAt: r.createdAt == 0 ? now : r.createdAt,
+          updatedAt: now,
+        ),
+      );
+    }
+
+    if (importedRecipes.isEmpty &&
+        mergedProducts.length == state.products.length) {
+      return 0;
+    }
+
+    await _commit(
+      state.copyWith(
+        products: mergedProducts,
+        recipes: [...importedRecipes, ...state.recipes],
+      ),
+    );
+    return importedRecipes.length;
   }
 }
 

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:uuid/uuid.dart';
 
 import '../l10n/app_strings.dart';
@@ -6,6 +7,7 @@ import '../models/models.dart';
 import '../services/nutrition_calculator.dart';
 import '../services/platform_helper.dart';
 import '../services/recipe_parser.dart';
+import '../services/threads_importer.dart';
 import '../theme/app_theme.dart';
 import 'glass_card.dart';
 import 'recipe_photo.dart';
@@ -16,6 +18,8 @@ class RecipeEditorSheet extends StatefulWidget {
   final bool isRu;
   final Recipe? initialRecipe;
   final ValueChanged<Recipe> onSave;
+  final bool supporterUnlocked;
+  final VoidCallback? onRequestSupporter;
 
   const RecipeEditorSheet({
     super.key,
@@ -24,6 +28,8 @@ class RecipeEditorSheet extends StatefulWidget {
     required this.isRu,
     required this.onSave,
     this.initialRecipe,
+    this.supporterUnlocked = true,
+    this.onRequestSupporter,
   });
 
   @override
@@ -32,14 +38,17 @@ class RecipeEditorSheet extends StatefulWidget {
 
 class _RecipeEditorSheetState extends State<RecipeEditorSheet> {
   static const _uuid = Uuid();
-  int _tab = 0; // 0 = Builder, 1 = Smart Paste
+  int _tab = 0; // 0 = Builder, 1 = Text + Photo, 2 = Threads
 
   late final TextEditingController _titleCtrl;
   late final TextEditingController _stepsCtrl;
   late final TextEditingController _photoCtrl;
+  late final TextEditingController _sourceAuthorCtrl;
   final _prodSearchCtrl = TextEditingController();
   final _amountCtrl = TextEditingController(text: '200');
   final _pasteCtrl = TextEditingController();
+  final _threadsUrlCtrl = TextEditingController();
+  final _threadsTextCtrl = TextEditingController();
 
   late RecipeCategory _category;
   late int _servings;
@@ -50,6 +59,9 @@ class _RecipeEditorSheetState extends State<RecipeEditorSheet> {
   MeasureUnit _selectedUnit = MeasureUnit.g;
   ProductItem? _selectedProduct;
   ParsedRecipeResult? _parsedPreview;
+  ThreadsImportResult? _threadsPreview;
+  bool _threadsBusy = false;
+  String _threadsStatus = '';
 
   @override
   void initState() {
@@ -58,6 +70,7 @@ class _RecipeEditorSheetState extends State<RecipeEditorSheet> {
     _titleCtrl = TextEditingController(text: r?.title ?? '');
     _stepsCtrl = TextEditingController(text: r == null ? '' : r.steps.join('\n'));
     _photoCtrl = TextEditingController(text: r?.imagePath ?? '');
+    _sourceAuthorCtrl = TextEditingController(text: r?.sourceAuthor ?? '');
     _category = r?.category ?? RecipeCategory.mains;
     _servings = r?.servings ?? 4;
     _prepMin = r?.prepMinutes ?? 10;
@@ -71,9 +84,12 @@ class _RecipeEditorSheetState extends State<RecipeEditorSheet> {
     _titleCtrl.dispose();
     _stepsCtrl.dispose();
     _photoCtrl.dispose();
+    _sourceAuthorCtrl.dispose();
     _prodSearchCtrl.dispose();
     _amountCtrl.dispose();
     _pasteCtrl.dispose();
+    _threadsUrlCtrl.dispose();
+    _threadsTextCtrl.dispose();
     super.dispose();
   }
 
@@ -131,6 +147,141 @@ class _RecipeEditorSheetState extends State<RecipeEditorSheet> {
     });
   }
 
+  void _selectTab(int next) {
+    if ((next == 1 || next == 2) && !widget.supporterUnlocked) {
+      widget.onRequestSupporter?.call();
+      return;
+    }
+    setState(() => _tab = next);
+  }
+
+  Future<void> _pickPhotoFile() async {
+    final path = await PlatformHelper.pickAndCopyDishPhoto();
+    if (path != null && mounted) {
+      setState(() => _photoCtrl.text = path);
+    }
+  }
+
+  Future<void> _pastePhotoFromClipboard() async {
+    final path = await PlatformHelper.pasteClipboardDishPhoto();
+    if (!mounted) return;
+    if (path != null) {
+      setState(() => _photoCtrl.text = path);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            widget.isRu
+                ? 'В буфере обмена нет картинки или прямой ссылки на фото'
+                : 'Clipboard does not contain an image or photo URL',
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _fetchThreadsUrl() async {
+    final url = _threadsUrlCtrl.text.trim();
+    if (url.isEmpty || _threadsBusy) return;
+    setState(() {
+      _threadsBusy = true;
+      _threadsStatus = widget.isRu
+          ? 'Загружаем ветку Threads...'
+          : 'Loading Threads branch...';
+    });
+    final res = await ThreadsRecipeImporter.importFromUrl(url, widget.products);
+    if (!mounted) return;
+    setState(() {
+      _threadsBusy = false;
+      _threadsPreview = res;
+      _threadsStatus = res.statusMessage;
+      if (res.rawText.isNotEmpty) {
+        _threadsTextCtrl.text = res.rawText;
+      }
+      if (res.localImagePath.isNotEmpty && _photoCtrl.text.trim().isEmpty) {
+        _photoCtrl.text = res.localImagePath;
+      }
+      if (res.authorHandle.isNotEmpty) {
+        _sourceAuthorCtrl.text = res.authorHandle;
+      }
+    });
+  }
+
+  void _onThreadsTextChanged(String val) {
+    final author = _sourceAuthorCtrl.text.trim();
+    final res = ThreadsRecipeImporter.parseThreadsText(
+      val,
+      widget.products,
+      authorHandle: author,
+      canonicalUrl: _threadsUrlCtrl.text.trim(),
+      localImagePath: _photoCtrl.text.trim(),
+    );
+    setState(() {
+      _threadsPreview = val.trim().isEmpty ? null : res;
+      if (res.authorHandle.isNotEmpty && _sourceAuthorCtrl.text.trim().isEmpty) {
+        _sourceAuthorCtrl.text = res.authorHandle;
+      }
+    });
+  }
+
+  Widget _buildPhotoPickerRow(S s) {
+    return Row(
+      children: [
+        SizedBox(
+          width: 128,
+          child: RecipePhotoBanner(
+            imagePath: _photoCtrl.text.trim(),
+            category: _category,
+            height: 76,
+            borderRadius: BorderRadius.circular(10),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  ActionPillButton(
+                    label: s.pickPhoto,
+                    icon: Icons.photo_library_outlined,
+                    accent: AppColors.cyan,
+                    onTap: _pickPhotoFile,
+                  ),
+                  ActionPillButton(
+                    label: s.pastePhotoClipboard,
+                    icon: Icons.content_paste_rounded,
+                    accent: AppColors.violet,
+                    onTap: _pastePhotoFromClipboard,
+                  ),
+                  if (_photoCtrl.text.trim().isNotEmpty)
+                    ActionPillButton(
+                      label: s.removePhoto,
+                      accent: AppColors.rose,
+                      onTap: () => setState(() => _photoCtrl.clear()),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              TextField(
+                controller: _photoCtrl,
+                onChanged: (_) => setState(() {}),
+                style: const TextStyle(color: AppColors.textBody, fontSize: 12),
+                decoration: InputDecoration(
+                  isDense: true,
+                  hintText: s.photoUrlHint,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   void _onPasteChanged(String val) {
     setState(() {
       _parsedPreview = val.trim().isEmpty
@@ -139,7 +290,7 @@ class _RecipeEditorSheetState extends State<RecipeEditorSheet> {
     });
   }
 
-  void _loadParsedIntoBuilder(ParsedRecipeResult p) {
+  void _loadParsedIntoBuilder(ParsedRecipeResult p, {String sourceAuthor = ''}) {
     setState(() {
       _titleCtrl.text = p.title;
       _category = p.category;
@@ -149,6 +300,9 @@ class _RecipeEditorSheetState extends State<RecipeEditorSheet> {
       _tags = [...p.tags];
       _ingredients = [...p.ingredients];
       _stepsCtrl.text = p.steps.join('\n');
+      if (sourceAuthor.isNotEmpty) {
+        _sourceAuthorCtrl.text = sourceAuthor;
+      }
       _tab = 0;
     });
   }
@@ -173,6 +327,7 @@ class _RecipeEditorSheetState extends State<RecipeEditorSheet> {
       ingredients: _ingredients,
       steps: steps,
       imagePath: _photoCtrl.text.trim(),
+      sourceAuthor: _sourceAuthorCtrl.text.trim(),
       isFavorite: widget.initialRecipe?.isFavorite ?? false,
       authorMemberId: widget.initialRecipe?.authorMemberId ?? widget.authorMemberId,
       createdAt: widget.initialRecipe?.createdAt ?? now,
@@ -240,15 +395,21 @@ class _RecipeEditorSheetState extends State<RecipeEditorSheet> {
                   FilterChipPill(
                     label: s.builderTab,
                     active: _tab == 0,
-                    onTap: () => setState(() => _tab = 0),
+                    onTap: () => _selectTab(0),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 6),
                   FilterChipPill(
-                    label: s.smartPasteTab,
+                    label: s.textPhotoImportTab,
                     active: _tab == 1,
-                    onTap: () => setState(() => _tab = 1),
+                    onTap: () => _selectTab(1),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 6),
+                  FilterChipPill(
+                    label: s.threadsImportTab,
+                    active: _tab == 2,
+                    onTap: () => _selectTab(2),
+                  ),
+                  const SizedBox(width: 6),
                   IconButton(
                     onPressed: () => Navigator.of(context).pop(),
                     icon: const Icon(Icons.close_rounded, color: AppColors.textMeta),
@@ -275,63 +436,7 @@ class _RecipeEditorSheetState extends State<RecipeEditorSheet> {
                             ),
                           ),
                           const SizedBox(height: 12),
-                          Row(
-                            children: [
-                              SizedBox(
-                                width: 128,
-                                child: RecipePhotoBanner(
-                                  imagePath: _photoCtrl.text.trim(),
-                                  category: _category,
-                                  height: 76,
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Wrap(
-                                      spacing: 8,
-                                      runSpacing: 6,
-                                      children: [
-                                        ActionPillButton(
-                                          label: s.pickPhoto,
-                                          icon: Icons.photo_library_outlined,
-                                          accent: AppColors.cyan,
-                                          onTap: () async {
-                                            final path =
-                                                await PlatformHelper.pickAndCopyDishPhoto();
-                                            if (path != null && mounted) {
-                                              setState(() => _photoCtrl.text = path);
-                                            }
-                                          },
-                                        ),
-                                        if (_photoCtrl.text.trim().isNotEmpty)
-                                          ActionPillButton(
-                                            label: s.removePhoto,
-                                            accent: AppColors.rose,
-                                            onTap: () =>
-                                                setState(() => _photoCtrl.clear()),
-                                          ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 6),
-                                    TextField(
-                                      controller: _photoCtrl,
-                                      onChanged: (_) => setState(() {}),
-                                      style: const TextStyle(
-                                          color: AppColors.textBody, fontSize: 12),
-                                      decoration: InputDecoration(
-                                        isDense: true,
-                                        hintText: s.photoUrlHint,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
+                          _buildPhotoPickerRow(s),
                           const SizedBox(height: 12),
                           Wrap(
                             spacing: 10,
@@ -608,29 +713,47 @@ class _RecipeEditorSheetState extends State<RecipeEditorSheet> {
                         ],
                       ),
                     )
-                  : SingleChildScrollView(
-                      padding: const EdgeInsets.all(18),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
+                  : _tab == 1
+                      ? SingleChildScrollView(
+                          padding: const EdgeInsets.all(18),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Expanded(
-                                child: Text(
-                                  widget.isRu
-                                      ? 'Вставьте текст рецепта из чата/сайта — приложение само разберёт продукты и КБЖУ:'
-                                      : 'Paste any recipe text — products & KBJU will be matched automatically:',
-                                  style: const TextStyle(
-                                    color: AppColors.textBody,
-                                    fontSize: 13,
+                              _buildPhotoPickerRow(s),
+                              const SizedBox(height: 12),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      widget.isRu
+                                          ? 'Вставьте текст рецепта и фото (копипастом из буфера или файлом):'
+                                          : 'Paste recipe text & photo (from clipboard or file):',
+                                      style: const TextStyle(
+                                        color: AppColors.textBody,
+                                        fontSize: 13,
+                                      ),
+                                    ),
                                   ),
-                                ),
-                              ),
-                              ActionPillButton(
-                                label: s.fillExample,
-                                icon: Icons.auto_fix_high_rounded,
-                                onTap: () {
-                                  const sample = '''Куриные тефтели в томатном соусе
+                                  ActionPillButton(
+                                    label: widget.isRu ? 'Вставить текст' : 'Paste text',
+                                    icon: Icons.content_paste_rounded,
+                                    accent: AppColors.cyan,
+                                    onTap: () async {
+                                      final txt = (await Clipboard.getData(
+                                                  Clipboard.kTextPlain))
+                                              ?.text ??
+                                          '';
+                                      if (txt.isEmpty) return;
+                                      _pasteCtrl.text = txt;
+                                      _onPasteChanged(txt);
+                                    },
+                                  ),
+                                  const SizedBox(width: 8),
+                                  ActionPillButton(
+                                    label: s.fillExample,
+                                    icon: Icons.auto_fix_high_rounded,
+                                    onTap: () {
+                                      const sample = '''Куриные тефтели в томатном соусе
 На 4 порции, время 35 мин
 Ингредиенты:
 - Фарш куриный 500 г
@@ -644,84 +767,145 @@ class _RecipeEditorSheetState extends State<RecipeEditorSheet> {
 1. Смешайте куриный фарш с отварным рисом, яйцом и мелко нарезанным луком.
 2. Сформируйте тефтели и выложите в форму.
 3. Разведите томатную пасту в 250 мл воды с морковью, залейте и запекайте 30 минут при 180 °C.''';
-                                  _pasteCtrl.text = sample;
-                                  _onPasteChanged(sample);
-                                },
+                                      _pasteCtrl.text = sample;
+                                      _onPasteChanged(sample);
+                                    },
+                                  ),
+                                ],
                               ),
+                              const SizedBox(height: 10),
+                              TextField(
+                                controller: _pasteCtrl,
+                                maxLines: 7,
+                                onChanged: _onPasteChanged,
+                                style: const TextStyle(
+                                  color: AppColors.textPrimary,
+                                  fontSize: 13.5,
+                                ),
+                                decoration: InputDecoration(
+                                  hintText: s.pasteHint,
+                                  alignLabelWithHint: true,
+                                ),
+                              ),
+                              if (_parsedPreview != null) ...[
+                                const SizedBox(height: 14),
+                                _buildParsedPreviewCard(_parsedPreview!, s),
+                              ],
                             ],
                           ),
-                          const SizedBox(height: 10),
-                          TextField(
-                            controller: _pasteCtrl,
-                            maxLines: 8,
-                            onChanged: _onPasteChanged,
-                            style: const TextStyle(
-                              color: AppColors.textPrimary,
-                              fontSize: 13.5,
-                            ),
-                            decoration: InputDecoration(
-                              hintText: s.pasteHint,
-                              alignLabelWithHint: true,
-                            ),
+                        )
+                      : SingleChildScrollView(
+                          padding: const EdgeInsets.all(18),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: TextField(
+                                      controller: _threadsUrlCtrl,
+                                      style: const TextStyle(
+                                          color: AppColors.textPrimary,
+                                          fontSize: 13.5),
+                                      decoration: InputDecoration(
+                                        labelText: widget.isRu
+                                            ? 'Ссылка на пост Threads (https://www.threads.com/...)'
+                                            : 'Threads post URL (https://www.threads.com/...)',
+                                        hintText: 'https://www.threads.com/share/...',
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  ActionPillButton(
+                                    label: _threadsBusy
+                                        ? '...'
+                                        : (widget.isRu
+                                            ? 'Загрузить ветку'
+                                            : 'Fetch thread'),
+                                    icon: Icons.cloud_download_outlined,
+                                    accent: AppColors.cyan,
+                                    filled: true,
+                                    onTap: _threadsBusy ? null : _fetchThreadsUrl,
+                                  ),
+                                ],
+                              ),
+                              if (_threadsStatus.isNotEmpty) ...[
+                                const SizedBox(height: 8),
+                                Text(
+                                  _threadsStatus,
+                                  style: TextStyle(
+                                    color: (_threadsPreview?.needsManualBranchPaste ??
+                                            false)
+                                        ? AppColors.amber
+                                        : AppColors.emerald,
+                                    fontSize: 12.5,
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(height: 12),
+                              _buildPhotoPickerRow(s),
+                              const SizedBox(height: 10),
+                              TextField(
+                                controller: _sourceAuthorCtrl,
+                                style: const TextStyle(
+                                    color: AppColors.textPrimary, fontSize: 13),
+                                decoration: InputDecoration(
+                                  isDense: true,
+                                  labelText: widget.isRu
+                                      ? 'Автор ветки (например @username)'
+                                      : 'Thread author (@username)',
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      widget.isRu
+                                          ? 'Текст ветки и комментариев автора (если рецепт разбит на 1/2, 2/2 — скопируйте целиком):'
+                                          : 'Thread & author comments text:',
+                                      style: const TextStyle(
+                                          color: AppColors.textBody, fontSize: 12.5),
+                                    ),
+                                  ),
+                                  ActionPillButton(
+                                    label: widget.isRu
+                                        ? 'Вставить из буфера'
+                                        : 'Paste branch',
+                                    icon: Icons.content_paste_rounded,
+                                    accent: AppColors.violet,
+                                    onTap: () async {
+                                      final txt = (await Clipboard.getData(
+                                                  Clipboard.kTextPlain))
+                                              ?.text ??
+                                          '';
+                                      if (txt.isEmpty) return;
+                                      _threadsTextCtrl.text = txt;
+                                      _onThreadsTextChanged(txt);
+                                    },
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              TextField(
+                                controller: _threadsTextCtrl,
+                                maxLines: 6,
+                                onChanged: _onThreadsTextChanged,
+                                style: const TextStyle(
+                                    color: AppColors.textPrimary, fontSize: 13.5),
+                                decoration: InputDecoration(
+                                  hintText: widget.isRu
+                                      ? 'Вставьте скопированную ветку или ответы автора из Threads...'
+                                      : 'Paste copied Threads post & replies...',
+                                ),
+                              ),
+                              if (_threadsPreview != null) ...[
+                                const SizedBox(height: 12),
+                                _buildParsedPreviewCard(_threadsPreview!.parsed, s),
+                              ],
+                            ],
                           ),
-                          if (_parsedPreview != null) ...[
-                            const SizedBox(height: 14),
-                            FrostedCard(
-                              padding: const EdgeInsets.all(14),
-                              borderColor: AppColors.cyan.withValues(alpha: 0.4),
-                              child: Builder(builder: (_) {
-                                final parsed = _parsedPreview!;
-                                final previewNut = NutritionCalculator.recipeNutrition(
-                                  parsed.toRecipe(),
-                                  _prodMap,
-                                );
-                                return Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      parsed.title,
-                                      style: const TextStyle(
-                                        color: AppColors.textTitle,
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      '${parsed.servings} ${s.servingsWord} · ${parsed.cookMinutes} ${s.minShort} · ${parsed.matchedProductsCount}/${parsed.ingredients.length} ${s.matchedCatalog}',
-                                      style: const TextStyle(
-                                        color: AppColors.emerald,
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 8),
-                                    MacroBadgeRow(
-                                      kcal: previewNut.perServing.kcal,
-                                      protein: previewNut.perServing.protein,
-                                      fat: previewNut.perServing.fat,
-                                      carbs: previewNut.perServing.carbs,
-                                      isRu: widget.isRu,
-                                    ),
-                                    const SizedBox(height: 10),
-                                    Text(
-                                      parsed.ingredients
-                                          .map((i) => '• ${i.customName} — ${i.amount} ${s.unitShort(i.unit)}')
-                                          .join('\n'),
-                                      style: const TextStyle(
-                                        color: AppColors.textBody,
-                                        fontSize: 12.5,
-                                        height: 1.4,
-                                      ),
-                                    ),
-                                  ],
-                                );
-                              }),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
+                        ),
             ),
             const Divider(height: 1),
             Padding(
@@ -739,7 +923,21 @@ class _RecipeEditorSheetState extends State<RecipeEditorSheet> {
                     ActionPillButton(
                       label: widget.isRu ? 'Доработать' : 'Edit in Builder',
                       accent: AppColors.violet,
-                      onTap: () => _loadParsedIntoBuilder(_parsedPreview!),
+                      onTap: () => _loadParsedIntoBuilder(
+                        _parsedPreview!,
+                        sourceAuthor: _sourceAuthorCtrl.text.trim(),
+                      ),
+                    ),
+                  ],
+                  if (_tab == 2 && _threadsPreview != null) ...[
+                    const SizedBox(width: 8),
+                    ActionPillButton(
+                      label: widget.isRu ? 'Доработать' : 'Edit in Builder',
+                      accent: AppColors.violet,
+                      onTap: () => _loadParsedIntoBuilder(
+                        _threadsPreview!.parsed,
+                        sourceAuthor: _sourceAuthorCtrl.text.trim(),
+                      ),
                     ),
                   ],
                   const SizedBox(width: 8),
@@ -752,7 +950,28 @@ class _RecipeEditorSheetState extends State<RecipeEditorSheet> {
                       if (_tab == 1) {
                         final p = _parsedPreview;
                         if (p == null) return;
-                        widget.onSave(p.toRecipe(authorMemberId: widget.authorMemberId));
+                        widget.onSave(
+                          p.toRecipe(authorMemberId: widget.authorMemberId).copyWith(
+                                imagePath: _photoCtrl.text.trim(),
+                                sourceAuthor: _sourceAuthorCtrl.text.trim(),
+                              ),
+                        );
+                        Navigator.of(context).pop();
+                      } else if (_tab == 2) {
+                        final tp = _threadsPreview;
+                        if (tp == null) return;
+                        widget.onSave(
+                          tp.parsed
+                              .toRecipe(authorMemberId: widget.authorMemberId)
+                              .copyWith(
+                                imagePath: _photoCtrl.text.trim().isNotEmpty
+                                    ? _photoCtrl.text.trim()
+                                    : tp.localImagePath,
+                                sourceAuthor: _sourceAuthorCtrl.text.trim().isNotEmpty
+                                    ? _sourceAuthorCtrl.text.trim()
+                                    : tp.authorHandle,
+                              ),
+                        );
                         Navigator.of(context).pop();
                       } else {
                         _submitBuilder();
@@ -764,6 +983,61 @@ class _RecipeEditorSheetState extends State<RecipeEditorSheet> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildParsedPreviewCard(ParsedRecipeResult parsed, S s) {
+    final previewNut = NutritionCalculator.recipeNutrition(
+      parsed.toRecipe(),
+      _prodMap,
+    );
+    return FrostedCard(
+      padding: const EdgeInsets.all(14),
+      borderColor: AppColors.cyan.withValues(alpha: 0.4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            parsed.title,
+            style: const TextStyle(
+              color: AppColors.textTitle,
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '${parsed.servings} ${s.servingsWord} · ${parsed.cookMinutes} ${s.minShort} · ${parsed.matchedProductsCount}/${parsed.ingredients.length} ${s.matchedCatalog}',
+            style: const TextStyle(
+              color: AppColors.emerald,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 8),
+          MacroBadgeRow(
+            kcal: previewNut.perServing.kcal,
+            protein: previewNut.perServing.protein,
+            fat: previewNut.perServing.fat,
+            carbs: previewNut.perServing.carbs,
+            isRu: widget.isRu,
+          ),
+          if (parsed.ingredients.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text(
+              parsed.ingredients
+                  .map((i) =>
+                      '• ${i.customName} — ${i.amount} ${s.unitShort(i.unit)}')
+                  .join('\n'),
+              style: const TextStyle(
+                color: AppColors.textBody,
+                fontSize: 12.5,
+                height: 1.4,
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

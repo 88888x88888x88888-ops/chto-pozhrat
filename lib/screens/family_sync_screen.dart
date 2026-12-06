@@ -9,6 +9,7 @@ import '../services/platform_helper.dart';
 import '../services/store_repository.dart';
 import '../services/update_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/cookbook_share_dialog.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/supporter_dialog.dart';
 
@@ -625,11 +626,11 @@ class _FamilySyncScreenState extends ConsumerState<FamilySyncScreen> {
                             ? (isRu
                                 ? (store.supporterKind == 'smile'
                                     ? 'Открыто с улыбкой для всей семьи 😊'
-                                    : 'Спасибо за поддержку проекта! Все 42 рецепта, секреты и праздник открыты 💛')
+                                    : 'Спасибо за поддержку! Скидка 30%, импорты и безлимитная книга открыты 💛')
                                 : 'Unlocked for your entire family ✨')
                             : (isRu
-                                ? 'Свободный донат на любую сумму или открытие с улыбкой — открывает всю библиотеку сразу на всех устройствах семьи.'
-                                : 'Pay what you want or unlock freely with a smile for all family devices.'),
+                                ? 'Свободный донат на любую сумму или с улыбкой — открывает скидку 30%, импорт текста+фото, импорт из Threads и безлимитную книгу (>50 рецептов).'
+                                : 'Pay what you want or unlock with a smile — 30% savings, text+photo import, Threads import & unlimited cookbook (>50 recipes).'),
                         style: const TextStyle(
                             color: AppColors.textMeta, fontSize: 12.5, height: 1.4),
                       ),
@@ -818,6 +819,30 @@ class _FamilySyncScreenState extends ConsumerState<FamilySyncScreen> {
                           );
                         }
                       },
+                    ),
+                    ActionPillButton(
+                      label: s.shareCookbook,
+                      icon: Icons.ios_share_rounded,
+                      accent: AppColors.cyan,
+                      onTap: () => showDialog(
+                        context: context,
+                        builder: (_) => CookbookShareDialog(
+                          store: store,
+                          onImport: (pack, ids) => notifier.importCookbookPack(
+                            pack,
+                            selectedRecipeIds: ids,
+                          ),
+                          onOpenSupporter: () => showDialog(
+                            context: context,
+                            builder: (_) => SupporterDialog(
+                              isRu: isRu,
+                              alreadyUnlocked: store.supporterUnlocked,
+                              currentKind: store.supporterKind,
+                              onUnlock: (k) => notifier.unlockSupporter(k),
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
                   ],
                 ),

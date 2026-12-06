@@ -1,6 +1,8 @@
 package ru.dimsotis.chto_pozhrat
 
 import android.app.Activity
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import io.flutter.embedding.android.FlutterActivity
@@ -19,6 +21,7 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "getFilesDir" -> result.success(filesDir.absolutePath)
+                    "readClipboardImage" -> result.success(readClipboardImage())
                     "openUrl" -> {
                         val url = call.argument<String>("url")
                         if (!url.isNullOrBlank()) {
@@ -40,6 +43,30 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    private fun readClipboardImage(): String? {
+        return try {
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return null
+            val clip = cm.primaryClip ?: return null
+            if (clip.itemCount == 0) return null
+            val uri = clip.getItemAt(0).uri ?: return null
+            val mime = contentResolver.getType(uri) ?: ""
+            if (!mime.startsWith("image/")) return null
+            val ext = when {
+                mime.contains("png") -> ".png"
+                mime.contains("webp") -> ".webp"
+                else -> ".jpg"
+            }
+            val photosDir = File(filesDir, "photos").apply { mkdirs() }
+            val dest = File(photosDir, "clip_${System.currentTimeMillis()}$ext")
+            contentResolver.openInputStream(uri)?.use { input ->
+                dest.outputStream().use { output -> input.copyTo(output) }
+            }
+            if (dest.exists() && dest.length() > 0) dest.absolutePath else null
+        } catch (_: Exception) {
+            null
+        }
     }
 
     @Deprecated("Deprecated in Java")

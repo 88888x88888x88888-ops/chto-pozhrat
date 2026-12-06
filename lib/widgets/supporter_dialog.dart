@@ -42,8 +42,8 @@ class _SupporterDialogState extends State<SupporterDialog> {
         side: BorderSide(color: AppColors.amber.withValues(alpha: 0.45)),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 520),
-        child: Padding(
+        constraints: const BoxConstraints(maxWidth: 540),
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(22),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -111,14 +111,22 @@ class _SupporterDialogState extends State<SupporterDialog> {
                 borderColor: AppColors.cyan.withValues(alpha: 0.25),
                 child: Text(
                   isRu
-                      ? 'Мы верим в людей и искренне желаем вашей семье добра, уюта и тепла на кухне.\n\n'
-                          'В «Семейном Плюсе» собраны все 42 рецепта из жизни и Threads, 15 кулинарных секретов, '
-                          'умный планировщик «Праздничный стол» по дням и кнопка экономии до 30% без потери вкуса.\n\n'
-                          'Если приложение экономит вам время и силы — поддержите проект любой комфортной суммой. '
+                      ? 'Мы верим в людей и искренне желаем вашей семье добра, уюта и тепла на кухне. '
+                          'Первые 50 рецептов в книге вашей семьи — всегда бесплатно.\n\n'
+                          'Донат «Семейный Плюс» на доверии открывает на всех устройствах семьи:\n'
+                          '• 💸 Скидку до 30% в меню и списке покупок (умные замены без потери вкуса)\n'
+                          '• 📋 Импорт текстовых рецептов с фото (копипастом и из буфера)\n'
+                          '• 🧵 Импорт рецептов напрямую из веток Threads\n'
+                          '• 📚 Кулинарную книгу более 50 рецептов без ограничений\n\n'
+                          'Если приложение экономит вам время и бюджет — поддержите проект любой комфортной суммой. '
                           'А если сейчас непростой период — просто откройте всё с улыбкой, думая о нас 💛'
-                      : 'We believe in people and wish your family warmth and peace in the kitchen.\n\n'
-                          'Family Plus includes all 42 curated recipes, 15 chef secrets, the 3-day Holiday Feast '
-                          'planner with task delegation, and the 30% smart budget optimizer.\n\n'
+                      : 'We believe in people and wish your family warmth and peace in the kitchen. '
+                          'Your first 50 family recipes are always free.\n\n'
+                          'Pay-What-You-Want «Family Plus» unlocks across all family devices:\n'
+                          '• 💸 Up to 30% grocery budget savings (smart swaps without losing flavor)\n'
+                          '• 📋 Text + photo copy-paste recipe import (including clipboard images)\n'
+                          '• 🧵 Direct recipe import from Threads branches\n'
+                          '• 📚 Unlimited family cookbook beyond 50 recipes\n\n'
                           'If this app saves your time and budget — support it with any amount that feels right. '
                           'And if times are tight right now — unlock everything freely with a warm smile 💛',
                   style: const TextStyle(

@@ -6,6 +6,7 @@ import '../models/models.dart';
 import '../services/budget_optimizer.dart';
 import '../services/nutrition_calculator.dart';
 import '../services/store_repository.dart';
+import '../services/surprise_menu_generator.dart';
 import '../theme/app_theme.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/supporter_dialog.dart';
@@ -66,6 +67,25 @@ class _WeeklyPlanScreenState extends ConsumerState<WeeklyPlanScreen> {
           );
           Navigator.of(ctx).pop();
         },
+      ),
+    );
+  }
+
+  void _openSurpriseDialog(
+    BuildContext context,
+    FamilyStoreState store,
+    FamilyStoreNotifier notifier,
+    Map<String, ProductItem> prodMap,
+  ) {
+    showDialog(
+      context: context,
+      builder: (_) => _SurpriseMenuDialog(
+        store: store,
+        prodMap: prodMap,
+        onApply: (proposal, replaceExisting) => notifier.applySurpriseProposal(
+          proposal,
+          replaceExisting: replaceExisting,
+        ),
       ),
     );
   }
@@ -436,8 +456,8 @@ class _WeeklyPlanScreenState extends ConsumerState<WeeklyPlanScreen> {
                   Expanded(
                     child: Text(
                       isRu
-                          ? 'Праздничный планировщик и «Экономия 30%» входят в Семейный Плюс — откройте поддержав проект или с улыбкой!'
-                          : 'Holiday Feast Planner & 30% Budget Mode are part of Family Plus — support freely or unlock with a smile!',
+                          ? 'Экономия до 30% без потери вкуса открывается в «Семейном Плюсе» — поддержите проект или откройте с улыбкой!'
+                          : '30% Smart Budget Savings is part of Family Plus — support freely or unlock with a smile!',
                       style: const TextStyle(color: AppColors.textPrimary, fontSize: 13),
                     ),
                   ),
@@ -579,12 +599,26 @@ class _WeeklyPlanScreenState extends ConsumerState<WeeklyPlanScreen> {
                             : '💸 Make 30% cheaper'),
                     accent: AppColors.emerald,
                     filled: plan.budgetMode,
-                    onTap: () => commitHoliday(
-                      plan.copyWith(
-                        selectedRecipeIds: effectiveIds,
-                        budgetMode: !plan.budgetMode,
-                      ),
-                    ),
+                    onTap: () {
+                      if (!store.supporterUnlocked) {
+                        showDialog(
+                          context: context,
+                          builder: (_) => SupporterDialog(
+                            isRu: isRu,
+                            alreadyUnlocked: store.supporterUnlocked,
+                            currentKind: store.supporterKind,
+                            onUnlock: (k) => notifier.unlockSupporter(k),
+                          ),
+                        );
+                        return;
+                      }
+                      commitHoliday(
+                        plan.copyWith(
+                          selectedRecipeIds: effectiveIds,
+                          budgetMode: !plan.budgetMode,
+                        ),
+                      );
+                    },
                   ),
                   ActionPillButton(
                     label: isRu ? 'Собрать в «Чё купила?» →' : 'Send to Shopping →',
@@ -857,6 +891,12 @@ class _WeeklyPlanScreenState extends ConsumerState<WeeklyPlanScreen> {
                       ),
                     ],
                   ),
+                ),
+                ActionPillButton(
+                  label: s.surpriseMe,
+                  icon: Icons.casino_outlined,
+                  accent: AppColors.violet,
+                  onTap: () => _openSurpriseDialog(context, store, notifier, prodMap),
                 ),
                 ActionPillButton(
                   label: s.autoFillWeek,
@@ -1512,6 +1552,275 @@ class _RecipePickerDialogState extends State<_RecipePickerDialog> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SurpriseMenuDialog extends StatefulWidget {
+  final FamilyStoreState store;
+  final Map<String, ProductItem> prodMap;
+  final Future<void> Function(
+    SurpriseMenuProposal proposal,
+    bool replaceExisting,
+  ) onApply;
+
+  const _SurpriseMenuDialog({
+    required this.store,
+    required this.prodMap,
+    required this.onApply,
+  });
+
+  @override
+  State<_SurpriseMenuDialog> createState() => _SurpriseMenuDialogState();
+}
+
+class _SurpriseMenuDialogState extends State<_SurpriseMenuDialog> {
+  late SurpriseMenuProposal _proposal;
+  bool _replaceExisting = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _spin();
+  }
+
+  void _spin() {
+    setState(() {
+      _proposal = SurpriseMenuGenerator.generate(
+        recipes: widget.store.recipes,
+        votes: widget.store.votes,
+        weekKey: widget.store.currentWeekKey,
+        baseServings: widget.store.effectiveBaseServings,
+        prodMap: widget.prodMap,
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isRu = widget.store.lang == 'ru';
+    final s = S(isRu);
+    final byDay = <int, List<SurpriseSlotItem>>{};
+    for (final item in _proposal.items) {
+      byDay.putIfAbsent(item.dayIndex, () => []).add(item);
+    }
+
+    return Dialog(
+      backgroundColor: AppColors.cardElevated,
+      insetPadding: const EdgeInsets.all(16),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: AppColors.violet.withValues(alpha: 0.45)),
+      ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 720, maxHeight: 720),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 14, 12, 10),
+              child: Row(
+                children: [
+                  const Text('🎲 ', style: TextStyle(fontSize: 20)),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          isRu ? 'Вариант меню для семьи' : 'Family Menu Surprise',
+                          style: const TextStyle(
+                            color: AppColors.textTitle,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Text(
+                          isRu ? _proposal.taglineRu : _proposal.taglineEn,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: AppColors.textMeta,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close_rounded, color: AppColors.textMeta),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 10, 18, 6),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  FilterChipPill(
+                    label: isRu ? 'Заменить всю неделю' : 'Replace whole week',
+                    active: _replaceExisting,
+                    onTap: () => setState(() => _replaceExisting = true),
+                  ),
+                  FilterChipPill(
+                    label: isRu ? 'Только пустые слоты' : 'Fill empty only',
+                    active: !_replaceExisting,
+                    onTap: () => setState(() => _replaceExisting = false),
+                  ),
+                  if (_proposal.avgKcalPerDay > 0)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: AppColors.cyan.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                            color: AppColors.cyan.withValues(alpha: 0.35)),
+                      ),
+                      child: Text(
+                        '~${_proposal.avgKcalPerDay} ${s.kcal}/${isRu ? 'день на 1 порц.' : 'day/serv.'}',
+                        maxLines: 1,
+                        softWrap: false,
+                        style: const TextStyle(
+                          color: AppColors.cyan,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: _proposal.items.isEmpty
+                  ? Center(
+                      child: Text(
+                        isRu ? _proposal.taglineRu : _proposal.taglineEn,
+                        style: const TextStyle(color: AppColors.textMeta),
+                      ),
+                    )
+                  : ListView.builder(
+                      padding: const EdgeInsets.fromLTRB(18, 6, 18, 12),
+                      itemCount: 7,
+                      itemBuilder: (_, day) {
+                        final dayItems = byDay[day] ?? const [];
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: FrostedCard(
+                            padding: const EdgeInsets.all(12),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  s.weekdayShort(day),
+                                  style: const TextStyle(
+                                    color: AppColors.cyan,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                for (final it in dayItems)
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 4),
+                                    child: Row(
+                                      children: [
+                                        SizedBox(
+                                          width: 68,
+                                          child: Text(
+                                            s.mealName(it.mealType),
+                                            style: const TextStyle(
+                                              color: AppColors.textMeta,
+                                              fontSize: 12,
+                                            ),
+                                          ),
+                                        ),
+                                        Expanded(
+                                          child: Text(
+                                            it.recipe.title,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              color: AppColors.textPrimary,
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ),
+                                        if (it.isLeftover)
+                                          Text(
+                                            ' ${s.leftoverBadge}',
+                                            style: const TextStyle(
+                                              color: AppColors.emerald,
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          )
+                                        else if (it.cookForDays > 1)
+                                          Text(
+                                            ' · ${s.cookDaysLabel(it.cookForDays)}',
+                                            style: const TextStyle(
+                                              color: AppColors.amber,
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        if (it.voteCount > 0)
+                                          Text(
+                                            ' 👍${it.voteCount}',
+                                            style: const TextStyle(
+                                              color: AppColors.emerald,
+                                              fontSize: 11.5,
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+            ),
+            const Divider(height: 1),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+              child: Row(
+                children: [
+                  ActionPillButton(
+                    label: s.cancel,
+                    accent: AppColors.textMeta,
+                    onTap: () => Navigator.of(context).pop(),
+                  ),
+                  const Spacer(),
+                  ActionPillButton(
+                    label: isRu ? '🎲 Другой вариант' : '🎲 Shuffle again',
+                    accent: AppColors.violet,
+                    onTap: _spin,
+                  ),
+                  const SizedBox(width: 8),
+                  ActionPillButton(
+                    label: isRu ? 'Применить меню' : 'Apply Menu',
+                    icon: Icons.check_rounded,
+                    accent: AppColors.emerald,
+                    filled: true,
+                    onTap: _proposal.items.isEmpty
+                        ? () {}
+                        : () async {
+                            await widget.onApply(_proposal, _replaceExisting);
+                            if (context.mounted) Navigator.of(context).pop();
+                          },
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );

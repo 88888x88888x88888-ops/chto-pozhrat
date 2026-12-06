@@ -39,6 +39,11 @@ class S {
       isRu ? 'Или вставьте ссылку на фото (https://...)' : 'Or paste image URL (https://...)';
   String get builderTab => isRu ? 'Конструктор' : 'Builder';
   String get smartPasteTab => isRu ? 'Умная вставка' : 'Smart Paste';
+  String get textPhotoImportTab => isRu ? '📋 Текст + фото' : '📋 Text + Photo';
+  String get threadsImportTab => isRu ? '🧵 Из Threads' : '🧵 Threads';
+  String get pastePhotoClipboard => isRu ? '📋 Из буфера' : '📋 Paste photo';
+  String get shareCookbook => isRu ? 'Обмен книгами' : 'Share / Import';
+  String get surpriseMe => isRu ? '🎲 Удиви меня' : '🎲 Surprise me';
   String get wantThisWeek => isRu ? 'Хочу' : 'Want';
   String get wantedThisWeek => isRu ? 'Хочу!' : 'Wanted!';
   String get frequentChips => isRu ? 'Частые продукты (1 тап):' : 'Quick-add staples:';
