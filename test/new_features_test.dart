@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -295,5 +296,50 @@ void main() {
     await tester.drag(grid, const Offset(0, 140));
     await tester.pumpAndSettle();
     expect(sticky().heightFactor, equals(1.0));
+  });
+
+  test('ThreadsRecipeImporter.detectEmbeddedPhotoRect extracts photo and skips text-only cards',
+      () {
+    const w = 1200;
+    const h = 800;
+
+    Uint8List makeWhiteCard() {
+      final bytes = Uint8List(w * h * 4);
+      bytes.fillRange(0, bytes.length, 255);
+      // Add thin dark header/caption text rows at y=120..180 with white gaps
+      for (final bandY in [120, 145, 170]) {
+        for (var y = bandY; y < bandY + 10; y++) {
+          for (var x = 100; x < 700; x++) {
+            final idx = (y * w + x) * 4;
+            bytes[idx] = 30;
+            bytes[idx + 1] = 30;
+            bytes[idx + 2] = 35;
+          }
+        }
+      }
+      return bytes;
+    }
+
+    // Text-only card must return null so UI screenshot is not saved
+    final textOnly = makeWhiteCard();
+    expect(ThreadsRecipeImporter.detectEmbeddedPhotoRect(textOnly, w, h), isNull);
+
+    // Card with colorful photo rectangle at (260, 260, 680x440)
+    final withPhoto = makeWhiteCard();
+    for (var y = 260; y < 700; y++) {
+      for (var x = 260; x < 940; x++) {
+        final idx = (y * w + x) * 4;
+        withPhoto[idx] = (180 + (x % 60)).clamp(0, 255);
+        withPhoto[idx + 1] = (110 + (y % 50)).clamp(0, 255);
+        withPhoto[idx + 2] = 45;
+      }
+    }
+
+    final rect = ThreadsRecipeImporter.detectEmbeddedPhotoRect(withPhoto, w, h);
+    expect(rect, isNotNull);
+    expect(rect!.left, closeTo(264, 4));
+    expect(rect.top, closeTo(264, 4));
+    expect(rect.width, closeTo(672, 8));
+    expect(rect.height, closeTo(432, 8));
   });
 }

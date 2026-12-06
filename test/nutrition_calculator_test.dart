@@ -84,7 +84,7 @@ void main() {
 
     final withAssets =
         kSeedRecipes.where((r) => r.imagePath.startsWith('asset:')).toList();
-    expect(withAssets.length, greaterThanOrEqualTo(10));
+    expect(withAssets.length, kSeedRecipes.length);
     for (final rec in withAssets) {
       expect(rec.imagePath.startsWith('asset:assets/dishes/'), isTrue);
       final filePath = rec.imagePath.substring('asset:'.length);

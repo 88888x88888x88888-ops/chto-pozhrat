@@ -66,6 +66,7 @@ class PlatformHelper {
   static Future<String?> downloadImageToPhotos(
     String url, {
     String prefix = 'web',
+    Future<Uint8List?> Function(Uint8List bytes)? transformBytes,
   }) async {
     final uri = Uri.tryParse(url.trim());
     if (uri == null || (uri.scheme != 'https' && uri.scheme != 'http')) {
@@ -85,27 +86,24 @@ class PlatformHelper {
         ),
       );
       final resp = await dio.get<List<int>>(uri.toString());
-      final bytes = resp.data;
-      if (bytes == null || bytes.isEmpty) return null;
+      final rawBytes = resp.data;
+      if (rawBytes == null || rawBytes.isEmpty) return null;
 
       final ct = (resp.headers.value('content-type') ?? '').toLowerCase();
       if (ct.isNotEmpty && !ct.contains('image/') && !ct.contains('octet-stream')) {
         return null;
       }
 
-      var ext = '.jpg';
-      if (ct.contains('png')) {
-        ext = '.png';
-      } else if (ct.contains('webp')) {
-        ext = '.webp';
-      } else {
-        final lowerPath = uri.path.toLowerCase();
-        if (lowerPath.endsWith('.png')) {
-          ext = '.png';
-        } else if (lowerPath.endsWith('.webp')) {
-          ext = '.webp';
+      var finalBytes = Uint8List.fromList(rawBytes);
+      if (transformBytes != null) {
+        final transformed = await transformBytes(finalBytes);
+        if (transformed == null || transformed.isEmpty) {
+          return null;
         }
+        finalBytes = transformed;
       }
+
+      final ext = _detectImageExtension(finalBytes, ct, uri.path);
 
       final appDir = await resolveAppDataDir();
       final photosDir = Directory(p.join(appDir.path, 'photos'));
@@ -113,11 +111,48 @@ class PlatformHelper {
       final dest = File(
         p.join(photosDir.path, '${prefix}_${DateTime.now().millisecondsSinceEpoch}$ext'),
       );
-      await dest.writeAsBytes(bytes, flush: true);
+      await dest.writeAsBytes(finalBytes, flush: true);
       return dest.path;
     } catch (_) {
       return null;
     }
+  }
+
+  static String _detectImageExtension(
+    Uint8List bytes,
+    String contentType,
+    String urlPath,
+  ) {
+    if (bytes.length >= 4 &&
+        bytes[0] == 0x89 &&
+        bytes[1] == 0x50 &&
+        bytes[2] == 0x4E &&
+        bytes[3] == 0x47) {
+      return '.png';
+    }
+    if (bytes.length >= 3 &&
+        bytes[0] == 0xFF &&
+        bytes[1] == 0xD8 &&
+        bytes[2] == 0xFF) {
+      return '.jpg';
+    }
+    if (bytes.length >= 12 &&
+        bytes[0] == 0x52 &&
+        bytes[1] == 0x49 &&
+        bytes[2] == 0x46 &&
+        bytes[3] == 0x46 &&
+        bytes[8] == 0x57 &&
+        bytes[9] == 0x45 &&
+        bytes[10] == 0x42 &&
+        bytes[11] == 0x50) {
+      return '.webp';
+    }
+    if (contentType.contains('png')) return '.png';
+    if (contentType.contains('webp')) return '.webp';
+    final lowerPath = urlPath.toLowerCase();
+    if (lowerPath.endsWith('.png')) return '.png';
+    if (lowerPath.endsWith('.webp')) return '.webp';
+    return '.jpg';
   }
 
   static Future<String?> pasteClipboardDishPhoto() async {

@@ -345,6 +345,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_curd_oladyi_blender',
     title: 'Нежные творожные оладьи (через блендер)',
+    imagePath: 'asset:assets/dishes/rec_curd_oladyi_blender.jpg',
     category: RecipeCategory.breakfast,
     mainProtein: MainProtein.dairy,
     allergens: const [Allergen.dairy, Allergen.eggs, Allergen.gluten],
@@ -383,6 +384,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_oatmeal_tomato_risotto',
     title: 'Ризотто из овсянки с помидорами и яйцом всмятку',
+    imagePath: 'asset:assets/dishes/rec_oatmeal_tomato_risotto.jpg',
     category: RecipeCategory.breakfast,
     mainProtein: MainProtein.dairy,
     allergens: const [Allergen.dairy, Allergen.eggs, Allergen.gluten],
@@ -418,6 +420,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_fluffy_oladyi',
     title: 'Пышные пузырчатые оладьи «как пирожки»',
+    imagePath: 'asset:assets/dishes/rec_fluffy_oladyi.jpg',
     category: RecipeCategory.breakfast,
     mainProtein: MainProtein.dairy,
     allergens: const [Allergen.dairy, Allergen.eggs, Allergen.gluten],
@@ -451,6 +454,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_waffles_apple',
     title: 'Бельгийские вафли с тёртым яблоком',
+    imagePath: 'asset:assets/dishes/rec_waffles_apple.jpg',
     category: RecipeCategory.breakfast,
     mainProtein: MainProtein.dairy,
     allergens: const [Allergen.dairy, Allergen.eggs, Allergen.gluten],
@@ -481,6 +485,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_crepes_hot_milk',
     title: 'Тонкие ажурные блины на горячем молоке',
+    imagePath: 'asset:assets/dishes/rec_crepes_hot_milk.jpg',
     category: RecipeCategory.breakfast,
     mainProtein: MainProtein.dairy,
     allergens: const [Allergen.dairy, Allergen.eggs, Allergen.gluten],
@@ -510,6 +515,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_omelet_cottage',
     title: 'Пышный омлет с зернёным творогом (30 г белка)',
+    imagePath: 'asset:assets/dishes/rec_omelet_cottage.jpg',
     category: RecipeCategory.breakfast,
     mainProtein: MainProtein.dairy,
     allergens: const [Allergen.dairy, Allergen.eggs],
@@ -537,6 +543,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_nalistniki_curd',
     title: 'Томлёные налистники с творогом и изюмом',
+    imagePath: 'asset:assets/dishes/rec_nalistniki_curd.jpg',
     category: RecipeCategory.baking,
     mainProtein: MainProtein.dairy,
     allergens: const [Allergen.dairy, Allergen.eggs, Allergen.gluten],
@@ -569,6 +576,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_turkey_green_beans',
     title: 'Индейка со стручковой фасолью в соевом соусе',
+    imagePath: 'asset:assets/dishes/rec_turkey_green_beans.jpg',
     category: RecipeCategory.fitLight,
     mainProtein: MainProtein.turkey,
     allergens: const [Allergen.soy],
@@ -594,6 +602,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_saury_egg_salad',
     title: 'Белковый салат из сайры с яйцом за 5 минут',
+    imagePath: 'asset:assets/dishes/rec_saury_egg_salad.jpg',
     category: RecipeCategory.salads,
     mainProtein: MainProtein.fish,
     allergens: const [Allergen.fishSeafood, Allergen.eggs, Allergen.dairy],
@@ -619,6 +628,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_pollock_yogurt',
     title: 'Минтай под соусом из греческого йогурта за 5 минут',
+    imagePath: 'asset:assets/dishes/rec_pollock_yogurt.jpg',
     category: RecipeCategory.fitLight,
     mainProtein: MainProtein.fish,
     allergens: const [Allergen.fishSeafood, Allergen.dairy],
@@ -644,6 +654,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_beef_red_beans',
     title: 'Экспресс-салат с говядиной и красной фасолью',
+    imagePath: 'asset:assets/dishes/rec_beef_red_beans.jpg',
     category: RecipeCategory.fitLight,
     mainProtein: MainProtein.beef,
     allergens: const [],
@@ -670,6 +681,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_pp_parchment_cutlets',
     title: 'ПП-котлетки на пергаменте без масла (курица + сыр + томат)',
+    imagePath: 'asset:assets/dishes/rec_pp_parchment_cutlets.jpg',
     category: RecipeCategory.fitLight,
     mainProtein: MainProtein.chicken,
     allergens: const [Allergen.dairy],
@@ -695,6 +707,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_pp_chops_yogurt',
     title: 'ПП-отбивные под греческим йогуртом, томатом и сыром',
+    imagePath: 'asset:assets/dishes/rec_pp_chops_yogurt.jpg',
     category: RecipeCategory.fitLight,
     mainProtein: MainProtein.chicken,
     allergens: const [Allergen.dairy],
@@ -725,6 +738,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_one_pan_pasta_chicken',
     title: 'Паста с курицей в сливочно-томатном соусе (1 сковорода)',
+    imagePath: 'asset:assets/dishes/rec_one_pan_pasta_chicken.jpg',
     category: RecipeCategory.mains,
     mainProtein: MainProtein.chicken,
     allergens: const [Allergen.dairy, Allergen.gluten],
@@ -758,6 +772,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_funchoza_chicken',
     title: 'Фунчоза с курицей, хрустящими овощами и арахисом',
+    imagePath: 'asset:assets/dishes/rec_funchoza_chicken.jpg',
     category: RecipeCategory.mains,
     mainProtein: MainProtein.chicken,
     allergens: const [Allergen.nuts, Allergen.soy],
@@ -791,6 +806,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_honey_soy_chicken',
     title: 'Курица в медово-соевом соусе как в кафе + рис басмати',
+    imagePath: 'asset:assets/dishes/rec_honey_soy_chicken.jpg',
     category: RecipeCategory.mains,
     mainProtein: MainProtein.chicken,
     allergens: const [Allergen.soy, Allergen.dairy],
@@ -822,6 +838,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_baked_salmon_feta_pasta',
     title: 'Запечённая паста с фетой, черри и сёмгой',
+    imagePath: 'asset:assets/dishes/rec_baked_salmon_feta_pasta.jpg',
     category: RecipeCategory.mains,
     mainProtein: MainProtein.fish,
     allergens: const [Allergen.fishSeafood, Allergen.dairy, Allergen.gluten],
@@ -852,6 +869,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_pasta_spinach_tuna',
     title: 'Экспресс-паста со шпинатом и тунцом в сливках',
+    imagePath: 'asset:assets/dishes/rec_pasta_spinach_tuna.jpg',
     category: RecipeCategory.mains,
     mainProtein: MainProtein.fish,
     allergens: const [Allergen.fishSeafood, Allergen.dairy, Allergen.gluten],
@@ -879,6 +897,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_carbonara_express',
     title: 'Домашняя карбонара с беконом и желтками',
+    imagePath: 'asset:assets/dishes/rec_carbonara_express.jpg',
     category: RecipeCategory.mains,
     mainProtein: MainProtein.pork,
     allergens: const [Allergen.dairy, Allergen.eggs, Allergen.gluten],
@@ -906,6 +925,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_bulgur_pesto_poached',
     title: 'Булгур со специями, свежими овощами и яйцом',
+    imagePath: 'asset:assets/dishes/rec_bulgur_pesto_poached.jpg',
     category: RecipeCategory.sides,
     mainProtein: MainProtein.veggie,
     allergens: const [Allergen.gluten, Allergen.eggs],
@@ -937,6 +957,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_french_chicken_cutlets',
     title: 'Котлеты по-французски под сырной шапочкой (15 мин)',
+    imagePath: 'asset:assets/dishes/rec_french_chicken_cutlets.jpg',
     category: RecipeCategory.mains,
     mainProtein: MainProtein.chicken,
     allergens: const [Allergen.dairy, Allergen.eggs],
@@ -966,6 +987,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_stuffed_pasta_nests',
     title: 'Фаршированные макароны «гнёзда» в сметанно-томатном соусе',
+    imagePath: 'asset:assets/dishes/rec_stuffed_pasta_nests.jpg',
     category: RecipeCategory.mains,
     mainProtein: MainProtein.pork,
     allergens: const [Allergen.dairy, Allergen.gluten],
@@ -995,6 +1017,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_potato_zrazy',
     title: 'Хрустящие картофельные кармашки (зразы) с фаршем',
+    imagePath: 'asset:assets/dishes/rec_potato_zrazy.jpg',
     category: RecipeCategory.mains,
     mainProtein: MainProtein.beef,
     allergens: const [Allergen.eggs, Allergen.gluten],
@@ -1028,6 +1051,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_quiche_chicken_mushrooms',
     title: 'Киш с курицей, грибами и черри на слоёном тесте',
+    imagePath: 'asset:assets/dishes/rec_quiche_chicken_mushrooms.jpg',
     category: RecipeCategory.baking,
     mainProtein: MainProtein.chicken,
     allergens: const [Allergen.dairy, Allergen.eggs, Allergen.gluten],
@@ -1060,6 +1084,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_liquid_dough_pizza',
     title: 'Быстрая пицца на жидком тесте на пергаменте (25 мин)',
+    imagePath: 'asset:assets/dishes/rec_liquid_dough_pizza.jpg',
     category: RecipeCategory.baking,
     mainProtein: MainProtein.pork,
     allergens: const [Allergen.dairy, Allergen.eggs, Allergen.gluten],
@@ -1090,6 +1115,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_braised_beef_beer',
     title: '«Желейная» томлёная говядина в пиве с черносливом (на 4 дня)',
+    imagePath: 'asset:assets/dishes/rec_braised_beef_beer.jpg',
     category: RecipeCategory.mains,
     mainProtein: MainProtein.beef,
     allergens: const [Allergen.gluten],
@@ -1121,6 +1147,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_duck_apple_veg',
     title: 'Нашумевшая праздничная утка с яблоком и овощами',
+    imagePath: 'asset:assets/dishes/rec_duck_apple_veg.jpg',
     category: RecipeCategory.mains,
     mainProtein: MainProtein.turkey,
     allergens: const [],
@@ -1154,6 +1181,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_salad_chicken_mushrooms',
     title: 'Салат с курицей, маринованными грибами, перцем и черри',
+    imagePath: 'asset:assets/dishes/rec_salad_chicken_mushrooms.jpg',
     category: RecipeCategory.salads,
     mainProtein: MainProtein.chicken,
     allergens: const [Allergen.eggs, Allergen.soy],
@@ -1186,6 +1214,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_salad_red_sea',
     title: 'Салат «Красное море» (краб, томаты без семян, сыр, чеснок)',
+    imagePath: 'asset:assets/dishes/rec_salad_red_sea.jpg',
     category: RecipeCategory.salads,
     mainProtein: MainProtein.fish,
     allergens: const [Allergen.fishSeafood, Allergen.dairy],
@@ -1216,6 +1245,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_salad_women_love',
     title: 'Праздничный салат с копчёной курицей, виноградом и фисташками',
+    imagePath: 'asset:assets/dishes/rec_salad_women_love.jpg',
     category: RecipeCategory.salads,
     mainProtein: MainProtein.chicken,
     allergens: const [Allergen.nuts],
@@ -1245,6 +1275,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_salad_prosciutto_mango_burrata',
     title: 'Салат с прошутто, спелым манго, бурратой и орешками',
+    imagePath: 'asset:assets/dishes/rec_salad_prosciutto_mango_burrata.jpg',
     category: RecipeCategory.salads,
     mainProtein: MainProtein.dairy,
     allergens: const [Allergen.dairy, Allergen.nuts],
@@ -1274,6 +1305,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_salmon_rillette',
     title: 'Рийет из двух видов красной рыбы на хлеб и в тарталетки',
+    imagePath: 'asset:assets/dishes/rec_salmon_rillette.jpg',
     category: RecipeCategory.salads,
     mainProtein: MainProtein.fish,
     allergens: const [Allergen.fishSeafood, Allergen.dairy],
@@ -1303,6 +1335,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_pate_ferritin_jelly',
     title: 'Печёночный паштет «+100 к ферритину» под гранатовым желе',
+    imagePath: 'asset:assets/dishes/rec_pate_ferritin_jelly.jpg',
     category: RecipeCategory.salads,
     mainProtein: MainProtein.chicken,
     allergens: const [],
@@ -1333,6 +1366,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_tartlets_baked_roll',
     title: 'Запечённые тарталетки со вкусом запечённых роллов (10 мин)',
+    imagePath: 'asset:assets/dishes/rec_tartlets_baked_roll.jpg',
     category: RecipeCategory.salads,
     mainProtein: MainProtein.fish,
     allergens: const [Allergen.fishSeafood, Allergen.dairy, Allergen.gluten],
@@ -1360,6 +1394,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_lazy_sushi_terrine',
     title: 'Ленивый суши-террин слоями (лосось, авокадо, рис, нори)',
+    imagePath: 'asset:assets/dishes/rec_lazy_sushi_terrine.jpg',
     category: RecipeCategory.mains,
     mainProtein: MainProtein.fish,
     allergens: const [Allergen.fishSeafood, Allergen.dairy],
@@ -1391,6 +1426,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_cauliflower_batter',
     title: 'Цветная капуста в пряном кляре + йогуртовый соус',
+    imagePath: 'asset:assets/dishes/rec_cauliflower_batter.jpg',
     category: RecipeCategory.sides,
     mainProtein: MainProtein.veggie,
     allergens: const [Allergen.eggs, Allergen.gluten, Allergen.dairy],
@@ -1422,6 +1458,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_bread_baking_bag',
     title: 'Хрустящий хлеб в рукаве с семечками («получится у всех»)',
+    imagePath: 'asset:assets/dishes/rec_bread_baking_bag.jpg',
     category: RecipeCategory.baking,
     mainProtein: MainProtein.veggie,
     allergens: const [Allergen.gluten],
@@ -1452,6 +1489,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_biscuit_roll',
     title: 'Бисквитный рулет без трещин (на горячем молоке)',
+    imagePath: 'asset:assets/dishes/rec_biscuit_roll.jpg',
     category: RecipeCategory.baking,
     mainProtein: MainProtein.dairy,
     allergens: const [Allergen.dairy, Allergen.eggs, Allergen.gluten],
@@ -1481,6 +1519,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_curd_apple_scones',
     title: 'Мягкие творожные коржики с яблоками (вкуснее шарлотки)',
+    imagePath: 'asset:assets/dishes/rec_curd_apple_scones.jpg',
     category: RecipeCategory.baking,
     mainProtein: MainProtein.dairy,
     allergens: const [Allergen.dairy, Allergen.eggs, Allergen.gluten],
@@ -1510,6 +1549,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_wafer_no_bake_cake',
     title: 'Быстрый вафельный торт с варёной сгущёнкой (без выпечки)',
+    imagePath: 'asset:assets/dishes/rec_wafer_no_bake_cake.jpg',
     category: RecipeCategory.baking,
     mainProtein: MainProtein.dairy,
     allergens: const [Allergen.dairy, Allergen.gluten, Allergen.nuts],
@@ -1536,6 +1576,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_poppy_cherry_puff',
     title: 'Слоёные рулетики с маком и вишней к чаю',
+    imagePath: 'asset:assets/dishes/rec_poppy_cherry_puff.jpg',
     category: RecipeCategory.baking,
     mainProtein: MainProtein.veggie,
     allergens: const [Allergen.gluten],
@@ -1563,6 +1604,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_kefir_cheese_crackers',
     title: 'Хрустящее печенье на кефире с сыром за 25 минут',
+    imagePath: 'asset:assets/dishes/rec_kefir_cheese_crackers.jpg',
     category: RecipeCategory.baking,
     mainProtein: MainProtein.dairy,
     allergens: const [Allergen.dairy, Allergen.gluten],
@@ -1589,6 +1631,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_garlic_pide',
     title: 'Пиде с чесноком, сыром и вялеными томатами (Sarımsaklı Pide)',
+    imagePath: 'asset:assets/dishes/rec_garlic_pide.jpg',
     category: RecipeCategory.baking,
     mainProtein: MainProtein.dairy,
     allergens: const [Allergen.gluten, Allergen.dairy],
@@ -1631,6 +1674,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_crispy_chicken_triangles',
     title: 'Хрустящие треугольники с курицей из тортильи (аэрогриль / духовка)',
+    imagePath: 'asset:assets/dishes/rec_crispy_chicken_triangles.jpg',
     category: RecipeCategory.baking,
     mainProtein: MainProtein.chicken,
     allergens: const [Allergen.gluten, Allergen.dairy, Allergen.eggs],
@@ -1669,6 +1713,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_meat_nests_mushroom_cheese',
     title: 'Мясные гнёзда с грибами и сырной шапочкой в духовке',
+    imagePath: 'asset:assets/dishes/rec_meat_nests_mushroom_cheese.jpg',
     category: RecipeCategory.mains,
     mainProtein: MainProtein.pork,
     allergens: const [Allergen.dairy, Allergen.eggs],
@@ -1708,6 +1753,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_pp_tortilla_croissants',
     title: 'ПП-круассаны из тортильи с фаршем и сыром (в заморозку)',
+    imagePath: 'asset:assets/dishes/rec_pp_tortilla_croissants.jpg',
     category: RecipeCategory.fitLight,
     mainProtein: MainProtein.chicken,
     allergens: const [Allergen.gluten, Allergen.dairy],
@@ -1739,6 +1785,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_pp_meat_nests_tomato',
     title: 'ПП мясные гнёзда с томатом и сметанным соусом (в заморозку)',
+    imagePath: 'asset:assets/dishes/rec_pp_meat_nests_tomato.jpg',
     category: RecipeCategory.fitLight,
     mainProtein: MainProtein.chicken,
     allergens: const [Allergen.dairy],
@@ -1774,6 +1821,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_chopped_chicken_mushroom_cutlets',
     title: 'Рубленые куриные котлеты с шампиньонами (в заморозку)',
+    imagePath: 'asset:assets/dishes/rec_chopped_chicken_mushroom_cutlets.jpg',
     category: RecipeCategory.fitLight,
     mainProtein: MainProtein.chicken,
     allergens: const [Allergen.eggs, Allergen.dairy, Allergen.gluten],
@@ -1808,6 +1856,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_roti_chicken_veg_boats',
     title: 'Лепёшки роти с куриным фаршем, овощами и сыром (в заморозку)',
+    imagePath: 'asset:assets/dishes/rec_roti_chicken_veg_boats.jpg',
     category: RecipeCategory.fitLight,
     mainProtein: MainProtein.chicken,
     allergens: const [Allergen.gluten, Allergen.dairy],
@@ -1846,6 +1895,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_pp_chicken_curd_cheese_cutlets',
     title: 'ПП куриные котлеты с зернёным творогом и сыром (в заморозку)',
+    imagePath: 'asset:assets/dishes/rec_pp_chicken_curd_cheese_cutlets.jpg',
     category: RecipeCategory.fitLight,
     mainProtein: MainProtein.chicken,
     allergens: const [Allergen.eggs, Allergen.dairy],
@@ -1879,6 +1929,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_stuffed_sushki_meat',
     title: 'Фаршированные сушки с мясом и сырной шапочкой в духовке',
+    imagePath: 'asset:assets/dishes/rec_stuffed_sushki_meat.jpg',
     category: RecipeCategory.baking,
     mainProtein: MainProtein.pork,
     allergens: const [Allergen.gluten, Allergen.dairy],
@@ -1916,6 +1967,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_moldovan_halva_roll',
     title: 'Молдавский бисквитный рулет с халвичным кремом и шоколадом',
+    imagePath: 'asset:assets/dishes/rec_moldovan_halva_roll.jpg',
     category: RecipeCategory.baking,
     mainProtein: MainProtein.dairy,
     allergens: const [Allergen.eggs, Allergen.gluten, Allergen.dairy],
@@ -1960,6 +2012,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_belarusian_potato_babka',
     title: 'Белорусская картофельная бабка с грудинкой (в горшочках / форме)',
+    imagePath: 'asset:assets/dishes/rec_belarusian_potato_babka.jpg',
     category: RecipeCategory.mains,
     mainProtein: MainProtein.pork,
     allergens: const [Allergen.eggs, Allergen.dairy, Allergen.gluten],
@@ -1997,6 +2050,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_belarusian_draniki',
     title: 'Настоящие белорусские драники на тёрке со сметаной',
+    imagePath: 'asset:assets/dishes/rec_belarusian_draniki.jpg',
     category: RecipeCategory.mains,
     mainProtein: MainProtein.veggie,
     allergens: const [Allergen.eggs, Allergen.dairy, Allergen.gluten],
@@ -2033,6 +2087,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_curd_donuts_no_yeast',
     title: 'Пышные творожные пончики без дрожжей',
+    imagePath: 'asset:assets/dishes/rec_curd_donuts_no_yeast.jpg',
     category: RecipeCategory.baking,
     mainProtein: MainProtein.dairy,
     allergens: const [Allergen.dairy, Allergen.eggs, Allergen.gluten],
@@ -2069,6 +2124,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_pasta_tushonka_budget_lux',
     title: 'Макароны с тушёнкой и зажаркой («бюджетный люкс»)',
+    imagePath: 'asset:assets/dishes/rec_pasta_tushonka_budget_lux.jpg',
     category: RecipeCategory.mains,
     mainProtein: MainProtein.beef,
     allergens: const [Allergen.gluten],
@@ -2105,6 +2161,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_puff_pizza_twists',
     title: 'Хрустящие слоёные пицца-твисты с ветчиной, сыром и кунжутом',
+    imagePath: 'asset:assets/dishes/rec_puff_pizza_twists.jpg',
     category: RecipeCategory.baking,
     mainProtein: MainProtein.dairy,
     allergens: const [Allergen.gluten, Allergen.dairy, Allergen.eggs],
@@ -2140,6 +2197,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_school_tall_omelette',
     title: 'Высокий омлет как в детском саду и столовой (в духовке)',
+    imagePath: 'asset:assets/dishes/rec_school_tall_omelette.jpg',
     category: RecipeCategory.breakfast,
     mainProtein: MainProtein.dairy,
     allergens: const [Allergen.eggs, Allergen.dairy],
@@ -2173,6 +2231,7 @@ final List<Recipe> kSeedRecipes = [
   Recipe(
     id: 'rec_world_soups_pack',
     title: 'Турецкий чечевичный крем-суп (Мерджимек)',
+    imagePath: 'asset:assets/dishes/rec_world_soups_pack.jpg',
     category: RecipeCategory.soups,
     mainProtein: MainProtein.veggie,
     allergens: const [],
