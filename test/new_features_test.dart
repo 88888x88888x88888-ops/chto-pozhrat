@@ -270,4 +270,30 @@ void main() {
     expect(find.text('2 шт'), findsOneWidget);
     expect(find.textContaining('Всё блюдо: 490 г'), findsOneWidget);
   });
+
+  testWidgets('RecipesScreen sticky header hides on scroll down and returns on scroll up',
+      (tester) async {
+    tester.view.physicalSize = const Size(400, 840);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    await tester.pumpWidget(const ProviderScope(child: ChtoPozhratApp()));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 7));
+
+    AnimatedAlign sticky() => tester.widget<AnimatedAlign>(
+          find.byKey(const ValueKey('recipes_sticky_header')),
+        );
+
+    expect(sticky().heightFactor, equals(1.0));
+
+    final grid = find.byType(GridView);
+    await tester.drag(grid, const Offset(0, -240));
+    await tester.pumpAndSettle();
+    expect(sticky().heightFactor, equals(0.0));
+
+    await tester.drag(grid, const Offset(0, 140));
+    await tester.pumpAndSettle();
+    expect(sticky().heightFactor, equals(1.0));
+  });
 }

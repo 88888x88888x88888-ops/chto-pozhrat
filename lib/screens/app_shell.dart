@@ -25,6 +25,46 @@ class AppShell extends ConsumerStatefulWidget {
 
 class _AppShellState extends ConsumerState<AppShell> {
   int _tabIndex = 0;
+  bool _mobileTopBarVisible = true;
+  double _mobileScrollAccum = 0;
+
+  bool _handleMobileScroll(ScrollNotification n) {
+    if (n is! ScrollUpdateNotification || n.metrics.axis != Axis.vertical) {
+      return false;
+    }
+    final pixels = n.metrics.pixels;
+    if (pixels < 0 || pixels > n.metrics.maxScrollExtent) return false;
+    if (pixels <= 10) {
+      if (!_mobileTopBarVisible) {
+        setState(() {
+          _mobileTopBarVisible = true;
+          _mobileScrollAccum = 0;
+        });
+      }
+      return false;
+    }
+
+    final delta = n.scrollDelta ?? 0;
+    if (delta == 0) return false;
+    if ((delta > 0 && _mobileScrollAccum < 0) ||
+        (delta < 0 && _mobileScrollAccum > 0)) {
+      _mobileScrollAccum = 0;
+    }
+    _mobileScrollAccum += delta;
+
+    if (_mobileTopBarVisible && _mobileScrollAccum > 28 && pixels > 40) {
+      setState(() {
+        _mobileTopBarVisible = false;
+        _mobileScrollAccum = 0;
+      });
+    } else if (!_mobileTopBarVisible && _mobileScrollAccum < -14) {
+      setState(() {
+        _mobileTopBarVisible = true;
+        _mobileScrollAccum = 0;
+      });
+    }
+    return false;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -173,52 +213,71 @@ class _AppShellState extends ConsumerState<AppShell> {
                       )
                     : Column(
                         children: [
-                          // Compact Android/narrow top bar
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 14, vertical: 10),
-                            decoration: const BoxDecoration(
-                              color: AppColors.sidebarBg,
-                              border: Border(
-                                bottom: BorderSide(color: AppColors.hairline),
-                              ),
-                            ),
-                            child: Row(
-                              children: [
-                                if (!isWindowsDesktop) ...[
-                                  const _AppIconEmblem(size: 24),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      s.appTitle,
-                                      maxLines: 1,
-                                      softWrap: false,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: AppColors.textTitle,
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w700,
-                                      ),
+                          // Auto-hiding sticky mobile/narrow top bar
+                          ClipRect(
+                            child: AnimatedAlign(
+                              alignment: Alignment.bottomCenter,
+                              heightFactor: _mobileTopBarVisible ? 1.0 : 0.0,
+                              duration: const Duration(milliseconds: 220),
+                              curve: Curves.easeOutCubic,
+                              child: AnimatedOpacity(
+                                opacity: _mobileTopBarVisible ? 1.0 : 0.0,
+                                duration: const Duration(milliseconds: 180),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 14, vertical: 10),
+                                  decoration: const BoxDecoration(
+                                    color: AppColors.sidebarBg,
+                                    border: Border(
+                                      bottom:
+                                          BorderSide(color: AppColors.hairline),
                                     ),
                                   ),
-                                ] else
-                                  const Spacer(),
-                                _MemberPickerPill(
-                                  members: visibleMembers,
-                                  active: activeMember,
-                                  compact: true,
-                                  onSelect: (id) => notifier.setActiveMember(id),
+                                  child: Row(
+                                    children: [
+                                      if (!isWindowsDesktop) ...[
+                                        const _AppIconEmblem(size: 24),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            s.appTitle,
+                                            maxLines: 1,
+                                            softWrap: false,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              color: AppColors.textTitle,
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        ),
+                                      ] else
+                                        const Spacer(),
+                                      _MemberPickerPill(
+                                        members: visibleMembers,
+                                        active: activeMember,
+                                        compact: true,
+                                        onSelect: (id) =>
+                                            notifier.setActiveMember(id),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      _LangSegmentedPill(
+                                        isRu: isRu,
+                                        onToggle: (nextRu) => notifier
+                                            .setLang(nextRu ? 'ru' : 'en'),
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                                const SizedBox(width: 8),
-                                _LangSegmentedPill(
-                                  isRu: isRu,
-                                  onToggle: (nextRu) =>
-                                      notifier.setLang(nextRu ? 'ru' : 'en'),
-                                ),
-                              ],
+                              ),
                             ),
                           ),
-                          Expanded(child: page),
+                          Expanded(
+                            child: NotificationListener<ScrollNotification>(
+                              onNotification: _handleMobileScroll,
+                              child: page,
+                            ),
+                          ),
                           Container(
                             decoration: const BoxDecoration(
                               color: AppColors.sidebarBg,
@@ -233,7 +292,11 @@ class _AppShellState extends ConsumerState<AppShell> {
                                 for (var i = 0; i < navItems.length; i++)
                                   Expanded(
                                     child: InkWell(
-                                      onTap: () => setState(() => _tabIndex = i),
+                                      onTap: () => setState(() {
+                                        _tabIndex = i;
+                                        _mobileTopBarVisible = true;
+                                        _mobileScrollAccum = 0;
+                                      }),
                                       borderRadius: BorderRadius.circular(10),
                                       child: Container(
                                         padding:
