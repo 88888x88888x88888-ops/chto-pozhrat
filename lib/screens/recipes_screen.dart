@@ -961,9 +961,10 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
                 ? _buildSecretsTab(store, s, prodMap)
                 : LayoutBuilder(
                     builder: (context, constraints) {
-                      final cols = constraints.maxWidth >= 980
-                          ? 3
-                          : (constraints.maxWidth >= 600 ? 2 : 1);
+                      final usableWidth =
+                          (constraints.maxWidth - 36).clamp(240.0, 4000.0);
+                      final cols =
+                          ((usableWidth + 12) / 302).floor().clamp(1, 8);
                       return GridView.builder(
                         padding: const EdgeInsets.fromLTRB(18, 6, 18, 24),
                         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(

@@ -342,4 +342,24 @@ void main() {
     expect(rect.width, closeTo(672, 8));
     expect(rect.height, closeTo(432, 8));
   });
+
+  testWidgets('RecipesScreen GridView adds extra columns on wide screens',
+      (tester) async {
+    Future<int> measureCols(Size size) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1.0;
+      await tester.pumpWidget(const ProviderScope(child: ChtoPozhratApp()));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 7));
+      final grid = tester.widget<GridView>(find.byType(GridView));
+      final delegate =
+          grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
+      return delegate.crossAxisCount;
+    }
+
+    addTearDown(() => tester.view.resetPhysicalSize());
+    expect(await measureCols(const Size(1920, 1080)), equals(5));
+    expect(await measureCols(const Size(1280, 800)), equals(3));
+    expect(await measureCols(const Size(400, 840)), equals(1));
+  });
 }

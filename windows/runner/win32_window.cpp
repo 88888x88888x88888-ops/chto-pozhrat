@@ -137,7 +137,7 @@ bool Win32Window::Create(const std::wstring& title,
 
   HWND window = CreateWindow(
       window_class, title.c_str(),
-      WS_POPUP | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU,
+      WS_OVERLAPPEDWINDOW,
       Scale(origin.x, scale_factor), Scale(origin.y, scale_factor),
       Scale(size.width, scale_factor), Scale(size.height, scale_factor),
       nullptr, nullptr, GetModuleHandle(nullptr), this);
@@ -192,6 +192,9 @@ Win32Window::MessageHandler(HWND hwnd,
         mi.cbSize = sizeof(mi);
         if (::GetMonitorInfoW(mon, &mi)) {
           params->rgrc[0] = mi.rcWork;
+          if (::EqualRect(&mi.rcWork, &mi.rcMonitor)) {
+            params->rgrc[0].bottom -= 1;
+          }
         } else {
           const int pad = ::GetSystemMetrics(SM_CXSIZEFRAME) +
                           ::GetSystemMetrics(SM_CXPADDEDBORDER);
@@ -224,6 +227,16 @@ Win32Window::MessageHandler(HWND hwnd,
         if (bottom) return HTBOTTOM;
       }
       break;
+    }
+
+    case WM_GETMINMAXINFO: {
+      auto* mmi = reinterpret_cast<MINMAXINFO*>(lparam);
+      const UINT dpi = FlutterDesktopGetDpiForMonitor(
+          ::MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST));
+      const double scale = dpi / 96.0;
+      mmi->ptMinTrackSize.x = Scale(860, scale);
+      mmi->ptMinTrackSize.y = Scale(560, scale);
+      return 0;
     }
 
     case WM_DESTROY:
