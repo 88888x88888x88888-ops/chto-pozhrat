@@ -362,4 +362,37 @@ void main() {
     expect(await measureCols(const Size(1280, 800)), equals(3));
     expect(await measureCols(const Size(400, 840)), equals(1));
   });
+
+  testWidgets('WeeklyPlanScreen opens scaled recipe details when tapping a meal slot',
+      (tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    await tester.pumpWidget(const ProviderScope(child: ChtoPozhratApp()));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 7));
+
+    await tester.tap(find.text('Меню недели').first);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('🎲 Удиви меня').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Применить меню'));
+    await tester.pumpAndSettle();
+
+    // Tap first assigned dish entry via its recipe book indicator icon
+    await tester.tap(find.byIcon(Icons.menu_book_outlined).first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Ингредиенты'), findsOneWidget);
+    expect(find.byKey(const ValueKey('recipe_servings_plus')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('recipe_servings_plus')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.close_rounded).last);
+    await tester.pumpAndSettle();
+    expect(find.text('Ингредиенты'), findsNothing);
+  });
 }

@@ -9,6 +9,7 @@ import '../services/store_repository.dart';
 import '../services/surprise_menu_generator.dart';
 import '../theme/app_theme.dart';
 import '../widgets/glass_card.dart';
+import '../widgets/recipe_details_dialog.dart';
 import '../widgets/supporter_dialog.dart';
 
 class WeeklyPlanScreen extends ConsumerStatefulWidget {
@@ -697,9 +698,18 @@ class _WeeklyPlanScreenState extends ConsumerState<WeeklyPlanScreen> {
                     InputChip(
                       backgroundColor: const Color(0x16FFFFFF),
                       side: const BorderSide(color: AppColors.border),
+                      tooltip: isRu ? 'Открыть рецепт' : 'Open recipe',
                       label: Text(
                         r.title,
                         style: const TextStyle(color: AppColors.textPrimary, fontSize: 12.5),
+                      ),
+                      onPressed: () => showRecipeDetailsDialog(
+                        context: context,
+                        recipe: r,
+                        store: store,
+                        notifier: notifier,
+                        prodMap: prodMap,
+                        initialServings: plan.totalGuests,
                       ),
                       deleteIconColor: AppColors.textMeta,
                       onDeleted: () {
@@ -1018,27 +1028,53 @@ class _WeeklyPlanScreenState extends ConsumerState<WeeklyPlanScreen> {
                         ],
                       ),
                       const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          for (final mt in MealType.values)
-                            _MealSlotBox(
-                              mealLabel: s.mealName(mt),
-                              slots: daySlots.where((sl) => sl.mealType == mt).toList(),
-                              recipeMap: recipeMap,
-                              prodMap: prodMap,
-                              isRu: isRu,
-                              onAdd: () => _pickRecipeForSlot(
-                                context,
-                                store,
-                                notifier,
-                                dayIndex: d,
-                                mealType: mt,
-                              ),
-                              onRemove: (slotId) => notifier.removeMealSlot(slotId),
-                            ),
-                        ],
+                      LayoutBuilder(
+                        builder: (_, boxConstraints) {
+                          final wideSlots = boxConstraints.maxWidth >= 760;
+                          Widget buildBox(MealType mt) => _MealSlotBox(
+                                mealLabel: s.mealName(mt),
+                                slots: daySlots.where((sl) => sl.mealType == mt).toList(),
+                                recipeMap: recipeMap,
+                                prodMap: prodMap,
+                                isRu: isRu,
+                                expandWidth: wideSlots,
+                                onAdd: () => _pickRecipeForSlot(
+                                  context,
+                                  store,
+                                  notifier,
+                                  dayIndex: d,
+                                  mealType: mt,
+                                ),
+                                onRemove: (slotId) => notifier.removeMealSlot(slotId),
+                                onOpenRecipe: (rec, servings) => showRecipeDetailsDialog(
+                                  context: context,
+                                  recipe: rec,
+                                  store: store,
+                                  notifier: notifier,
+                                  prodMap: prodMap,
+                                  initialServings: servings,
+                                ),
+                              );
+
+                          if (wideSlots) {
+                            return Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                for (var i = 0; i < MealType.values.length; i++) ...[
+                                  if (i > 0) const SizedBox(width: 8),
+                                  Expanded(child: buildBox(MealType.values[i])),
+                                ],
+                              ],
+                            );
+                          }
+                          return Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              for (final mt in MealType.values) buildBox(mt),
+                            ],
+                          );
+                        },
                       ),
                     ],
                   ),
@@ -1057,8 +1093,10 @@ class _MealSlotBox extends StatelessWidget {
   final Map<String, Recipe> recipeMap;
   final Map<String, ProductItem> prodMap;
   final bool isRu;
+  final bool expandWidth;
   final VoidCallback onAdd;
   final ValueChanged<String> onRemove;
+  final void Function(Recipe recipe, int servings) onOpenRecipe;
 
   const _MealSlotBox({
     required this.mealLabel,
@@ -1066,15 +1104,17 @@ class _MealSlotBox extends StatelessWidget {
     required this.recipeMap,
     required this.prodMap,
     required this.isRu,
+    this.expandWidth = false,
     required this.onAdd,
     required this.onRemove,
+    required this.onOpenRecipe,
   });
 
   @override
   Widget build(BuildContext context) {
     final s = S(isRu);
     return Container(
-      width: 245,
+      width: expandWidth ? null : 245,
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: const Color(0x0DFFFFFF),
@@ -1125,46 +1165,79 @@ class _MealSlotBox extends StatelessWidget {
                   child: Row(
                     children: [
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              rec.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: AppColors.textPrimary,
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w600,
+                        child: Tooltip(
+                          message: isRu ? 'Открыть рецепт' : 'Open recipe',
+                          child: InkWell(
+                            onTap: () => onOpenRecipe(rec, sl.servings),
+                            borderRadius: BorderRadius.circular(8),
+                            hoverColor: const Color(0x14FFFFFF),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 4,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.menu_book_outlined,
+                                        size: 13,
+                                        color: AppColors.cyan,
+                                      ),
+                                      const SizedBox(width: 5),
+                                      Expanded(
+                                        child: Text(
+                                          rec.title,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            color: AppColors.textPrimary,
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    sl.isLeftover
+                                        ? '${nut.perServing.kcal.round()} ${s.kcal} · ${s.leftoverBadge} (${sl.servings} ${s.servingsWord})'
+                                        : (sl.cookForDays > 1
+                                            ? '${nut.perServing.kcal.round()} ${s.kcal} · ${s.cookDaysLabel(sl.cookForDays)} · ${sl.servings} ${s.servingsWord}'
+                                            : '${nut.perServing.kcal.round()} ${s.kcal} · ${sl.servings} ${s.servingsWord}'),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: sl.isLeftover
+                                          ? AppColors.emerald
+                                          : (sl.cookForDays > 1
+                                              ? AppColors.amber
+                                              : AppColors.textMuted),
+                                      fontSize: 11,
+                                      fontWeight: (sl.isLeftover || sl.cookForDays > 1)
+                                          ? FontWeight.w600
+                                          : FontWeight.w400,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                            Text(
-                              sl.isLeftover
-                                  ? '${nut.perServing.kcal.round()} ${s.kcal} · ${s.leftoverBadge} (${sl.servings} ${s.servingsWord})'
-                                  : (sl.cookForDays > 1
-                                      ? '${nut.perServing.kcal.round()} ${s.kcal} · ${s.cookDaysLabel(sl.cookForDays)} · ${sl.servings} ${s.servingsWord}'
-                                      : '${nut.perServing.kcal.round()} ${s.kcal} · ${sl.servings} ${s.servingsWord}'),
-                              style: TextStyle(
-                                color: sl.isLeftover
-                                    ? AppColors.emerald
-                                    : (sl.cookForDays > 1
-                                        ? AppColors.amber
-                                        : AppColors.textMuted),
-                                fontSize: 11,
-                                fontWeight: (sl.isLeftover || sl.cookForDays > 1)
-                                    ? FontWeight.w600
-                                    : FontWeight.w400,
-                              ),
-                            ),
-                          ],
+                          ),
                         ),
                       ),
                       InkWell(
                         onTap: () => onRemove(sl.id),
-                        child: const Icon(
-                          Icons.close_rounded,
-                          size: 15,
-                          color: AppColors.textMuted,
+                        borderRadius: BorderRadius.circular(6),
+                        child: const Padding(
+                          padding: EdgeInsets.all(4),
+                          child: Icon(
+                            Icons.close_rounded,
+                            size: 15,
+                            color: AppColors.textMuted,
+                          ),
                         ),
                       ),
                     ],
@@ -1812,9 +1885,9 @@ class _SurpriseMenuDialogState extends State<_SurpriseMenuDialog> {
                     filled: true,
                     onTap: _proposal.items.isEmpty
                         ? () {}
-                        : () async {
-                            await widget.onApply(_proposal, _replaceExisting);
-                            if (context.mounted) Navigator.of(context).pop();
+                        : () {
+                            widget.onApply(_proposal, _replaceExisting);
+                            Navigator.of(context).pop();
                           },
                   ),
                 ],
