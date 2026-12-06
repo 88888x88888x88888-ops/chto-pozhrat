@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 
-const String kAppVersion = '1.0.0';
+const String kAppVersion = '1.1.0';
 const String kGithubRepo = '88888x88888x88888-ops/chto-pozhrat';
 const int kWeeklyUpdateCheckSecs = 7 * 86400;
 

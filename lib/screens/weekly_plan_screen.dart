@@ -3,15 +3,24 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/app_strings.dart';
 import '../models/models.dart';
+import '../services/budget_optimizer.dart';
 import '../services/nutrition_calculator.dart';
 import '../services/store_repository.dart';
 import '../theme/app_theme.dart';
 import '../widgets/glass_card.dart';
+import '../widgets/supporter_dialog.dart';
 
-class WeeklyPlanScreen extends ConsumerWidget {
+class WeeklyPlanScreen extends ConsumerStatefulWidget {
   final VoidCallback onOpenShopping;
 
   const WeeklyPlanScreen({super.key, required this.onOpenShopping});
+
+  @override
+  ConsumerState<WeeklyPlanScreen> createState() => _WeeklyPlanScreenState();
+}
+
+class _WeeklyPlanScreenState extends ConsumerState<WeeklyPlanScreen> {
+  int _modeTab = 0; // 0 = Week Menu, 1 = Holiday Feast
 
   void _pickRecipeForSlot(
     BuildContext context,
@@ -49,6 +58,59 @@ class WeeklyPlanScreen extends ConsumerWidget {
             mealType: mealType,
             recipeId: recipe.id,
             servings: servings,
+          );
+          Navigator.of(ctx).pop();
+        },
+      ),
+    );
+  }
+
+  void _pickHolidayDish(
+    BuildContext context,
+    FamilyStoreState store,
+    FamilyStoreNotifier notifier,
+    HolidayPlan plan,
+  ) {
+    final isRu = store.lang == 'ru';
+    final prodMap = {
+      for (final p in store.products)
+        if (!p.deleted) p.id: p,
+    };
+    final eligible = store.recipes.where((r) {
+      if (r.deleted) return false;
+      if (plan.excludedAllergens.any(r.allergens.contains)) return false;
+      if (plan.selectedRecipeIds.contains(r.id)) return false;
+      return true;
+    }).toList();
+
+    showDialog(
+      context: context,
+      builder: (ctx) => _RecipePickerDialog(
+        title: isRu
+            ? 'Добавить блюдо в праздничное меню'
+            : 'Add dish to Holiday Feast',
+        recipes: eligible,
+        voteCounts: const {},
+        prodMap: prodMap,
+        isRu: isRu,
+        onSelect: (recipe, _) {
+          final nextIds = [...plan.selectedRecipeIds, recipe.id];
+          final recipeById = {
+            for (final r in store.recipes)
+              if (!r.deleted) r.id: r,
+          };
+          final nextRecipes = [
+            for (final id in nextIds)
+              if (recipeById.containsKey(id)) recipeById[id]!,
+          ];
+          notifier.updateHolidayPlan(
+            plan.copyWith(
+              selectedRecipeIds: nextIds,
+              tasks: HolidayPrepPlanner.generateSchedule(
+                selectedRecipes: nextRecipes,
+                isRu: isRu,
+              ),
+            ),
           );
           Navigator.of(ctx).pop();
         },
@@ -128,8 +190,510 @@ class WeeklyPlanScreen extends ConsumerWidget {
     );
   }
 
+  Widget _buildHolidayPlanner(
+    BuildContext context,
+    FamilyStoreState store,
+    FamilyStoreNotifier notifier,
+    S s,
+    Map<String, Recipe> recipeMap,
+    Map<String, ProductItem> prodMap,
+  ) {
+    final isRu = store.lang == 'ru';
+    var plan = store.holidayPlan;
+    final activeRecipes = store.recipes.where((r) => !r.deleted).toList();
+
+    // Ensure initial holiday menu exists locally for immediate preview
+    final effectiveIds = plan.selectedRecipeIds.isEmpty
+        ? HolidayPrepPlanner.defaultMenuIds(
+            recipes: activeRecipes,
+            excludedAllergens: plan.excludedAllergens,
+          )
+        : plan.selectedRecipeIds;
+    final selectedRecipes = [
+      for (final id in effectiveIds)
+        if (recipeMap.containsKey(id)) recipeMap[id]!,
+    ];
+    final effectiveTasks = plan.tasks.isEmpty
+        ? HolidayPrepPlanner.generateSchedule(
+            selectedRecipes: selectedRecipes,
+            isRu: isRu,
+          )
+        : plan.tasks;
+
+    final swaps = BudgetOptimizer.findSwapsForRecipes(selectedRecipes);
+    final estSavings = BudgetOptimizer.estimateSavingsPercent(selectedRecipes);
+    final members = store.members.where((m) => !m.deleted).toList();
+
+    void commitHoliday(HolidayPlan next) {
+      notifier.updateHolidayPlan(next);
+    }
+
+    Future<void> exportHolidayToShopping() async {
+      final ratioGuests = plan.adultsCount + (plan.kidsCount * 0.6);
+      final agg = <String, ({String name, ProductCategory cat, double amount, MeasureUnit unit})>{};
+      for (final r in selectedRecipes) {
+        final mult = ratioGuests / r.servings.clamp(1, 30);
+        final ings = plan.budgetMode
+            ? BudgetOptimizer.applySwapsToIngredients(r.ingredients, isRu: isRu)
+            : r.ingredients;
+        for (final ing in ings) {
+          final prod = ing.productId != null ? prodMap[ing.productId] : null;
+          if (prod != null && prod.isPantryDefault) continue;
+          final key = '${ing.productId ?? ing.customName}__${ing.unit.name}';
+          final cat = prod?.category ?? ProductCategory.vegetables;
+          final prev = agg[key];
+          agg[key] = (
+            name: prev?.name ?? ing.customName,
+            cat: cat,
+            amount: (prev?.amount ?? 0) + (ing.amount * mult),
+            unit: ing.unit,
+          );
+        }
+      }
+      for (final item in agg.values) {
+        await notifier.addManualShoppingItem(
+          name: item.name,
+          category: item.cat,
+          amount: double.parse(item.amount.toStringAsFixed(1)),
+          unit: item.unit,
+        );
+      }
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isRu
+                ? 'Добавлено ${agg.length} позиций в «Чё купила?» (на ${plan.totalGuests} чел.)'
+                : 'Added ${agg.length} items to Shopping List (for ${plan.totalGuests} guests)',
+          ),
+        ),
+      );
+      widget.onOpenShopping();
+    }
+
+    Widget dayColumn(int offset, String heading, Color accent) {
+      final tasks = effectiveTasks.where((t) => t.dayOffset == offset).toList();
+      return FrostedCard(
+        padding: const EdgeInsets.all(14),
+        borderColor: accent.withValues(alpha: 0.35),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    heading,
+                    style: const TextStyle(
+                      color: AppColors.textTitle,
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                Text(
+                  '${tasks.where((t) => t.done).length}/${tasks.length}',
+                  style: TextStyle(
+                    color: accent,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            for (final task in tasks)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Checkbox(
+                      value: task.done,
+                      activeColor: accent,
+                      onChanged: (_) {
+                        if (plan.tasks.isEmpty) {
+                          commitHoliday(plan.copyWith(
+                            selectedRecipeIds: effectiveIds,
+                            tasks: [
+                              for (final t in effectiveTasks)
+                                if (t.id == task.id) t.copyWith(done: !t.done) else t,
+                            ],
+                          ));
+                        } else {
+                          notifier.toggleHolidayTask(task.id);
+                        }
+                      },
+                    ),
+                    Expanded(
+                      child: Text(
+                        task.title,
+                        style: TextStyle(
+                          color: task.done ? AppColors.textMuted : AppColors.textPrimary,
+                          fontSize: 13,
+                          decoration: task.done ? TextDecoration.lineThrough : null,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    InkWell(
+                      onTap: () {
+                        if (members.isEmpty) return;
+                        final curIdx = members.indexWhere((m) => m.id == task.assigneeMemberId);
+                        final nextMember = members[(curIdx + 1) % members.length];
+                        if (plan.tasks.isEmpty) {
+                          commitHoliday(plan.copyWith(
+                            selectedRecipeIds: effectiveIds,
+                            tasks: [
+                              for (final t in effectiveTasks)
+                                if (t.id == task.id)
+                                  t.copyWith(assigneeMemberId: nextMember.id)
+                                else
+                                  t,
+                            ],
+                          ));
+                        } else {
+                          notifier.assignHolidayTaskMember(task.id, nextMember.id);
+                        }
+                      },
+                      borderRadius: BorderRadius.circular(999),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: const Color(0x16FFFFFF),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: AppColors.border),
+                        ),
+                        child: Text(
+                          () {
+                            final mem = members
+                                .where((m) => m.id == task.assigneeMemberId)
+                                .firstOrNull;
+                            return mem == null
+                                ? '👩‍🍳'
+                                : '${mem.emoji} ${mem.name.split(' ').first}';
+                          }(),
+                          maxLines: 1,
+                          softWrap: false,
+                          style: const TextStyle(
+                            color: AppColors.textBody,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (!store.supporterUnlocked)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: FrostedCard(
+              padding: const EdgeInsets.all(14),
+              borderColor: AppColors.amber.withValues(alpha: 0.45),
+              child: Row(
+                children: [
+                  const Text('✨ ', style: TextStyle(fontSize: 20)),
+                  Expanded(
+                    child: Text(
+                      isRu
+                          ? 'Праздничный планировщик и «Экономия 30%» входят в Семейный Плюс — откройте поддержав проект или с улыбкой!'
+                          : 'Holiday Feast Planner & 30% Budget Mode are part of Family Plus — support freely or unlock with a smile!',
+                      style: const TextStyle(color: AppColors.textPrimary, fontSize: 13),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  ActionPillButton(
+                    label: isRu ? 'Открыть ✨' : 'Unlock ✨',
+                    accent: AppColors.amber,
+                    filled: true,
+                    onTap: () => showDialog(
+                      context: context,
+                      builder: (_) => SupporterDialog(
+                        isRu: isRu,
+                        alreadyUnlocked: store.supporterUnlocked,
+                        currentKind: store.supporterKind,
+                        onUnlock: (k) => notifier.unlockSupporter(k),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        FrostedCard(
+          padding: const EdgeInsets.all(14),
+          borderColor: AppColors.cyan.withValues(alpha: 0.30),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  for (final preset in isRu
+                      ? const ['Праздничный стол', 'Новый год', 'День рождения']
+                      : const ['Holiday Feast', 'New Year', 'Birthday Party'])
+                    FilterChipPill(
+                      label: preset,
+                      active: plan.eventTitle == preset,
+                      onTap: () => commitHoliday(plan.copyWith(eventTitle: preset)),
+                    ),
+                  const SizedBox(width: 8),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        isRu ? 'Взрослые:' : 'Adults:',
+                        style: const TextStyle(color: AppColors.textMeta, fontSize: 12.5),
+                      ),
+                      IconButton(
+                        onPressed: () => commitHoliday(plan.copyWith(
+                            adultsCount: (plan.adultsCount - 1).clamp(1, 40))),
+                        icon: const Icon(Icons.remove_circle_outline, size: 18),
+                      ),
+                      Text('${plan.adultsCount}',
+                          style: const TextStyle(
+                              color: AppColors.textTitle, fontWeight: FontWeight.w700)),
+                      IconButton(
+                        onPressed: () => commitHoliday(plan.copyWith(
+                            adultsCount: (plan.adultsCount + 1).clamp(1, 40))),
+                        icon: const Icon(Icons.add_circle_outline, size: 18),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        isRu ? 'Дети:' : 'Kids:',
+                        style: const TextStyle(color: AppColors.textMeta, fontSize: 12.5),
+                      ),
+                      IconButton(
+                        onPressed: () => commitHoliday(plan.copyWith(
+                            kidsCount: (plan.kidsCount - 1).clamp(0, 30))),
+                        icon: const Icon(Icons.remove_circle_outline, size: 18),
+                      ),
+                      Text('${plan.kidsCount}',
+                          style: const TextStyle(
+                              color: AppColors.textTitle, fontWeight: FontWeight.w700)),
+                      IconButton(
+                        onPressed: () => commitHoliday(plan.copyWith(
+                            kidsCount: (plan.kidsCount + 1).clamp(0, 30))),
+                        icon: const Icon(Icons.add_circle_outline, size: 18),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                isRu ? 'Исключить аллергены гостей:' : 'Exclude guest allergens:',
+                style: const TextStyle(color: AppColors.textMeta, fontSize: 12),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final al in Allergen.values)
+                    FilterChipPill(
+                      label: s.allergenName(al),
+                      active: plan.excludedAllergens.contains(al),
+                      onTap: () {
+                        final nextAl = [...plan.excludedAllergens];
+                        if (nextAl.contains(al)) {
+                          nextAl.remove(al);
+                        } else {
+                          nextAl.add(al);
+                        }
+                        final filteredIds = effectiveIds
+                            .where((id) =>
+                                recipeMap[id] != null &&
+                                !nextAl.any(recipeMap[id]!.allergens.contains))
+                            .toList();
+                        final nextRecipes = [
+                          for (final id in filteredIds)
+                            if (recipeMap[id] != null) recipeMap[id]!,
+                        ];
+                        commitHoliday(plan.copyWith(
+                          excludedAllergens: nextAl,
+                          selectedRecipeIds: filteredIds,
+                          tasks: HolidayPrepPlanner.generateSchedule(
+                            selectedRecipes: nextRecipes,
+                            isRu: isRu,
+                          ),
+                        ));
+                      },
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  ActionPillButton(
+                    label: plan.budgetMode
+                        ? (isRu
+                            ? '💸 Экономия ~$estSavings% включена ✓'
+                            : '💸 ~$estSavings% budget swaps ON ✓')
+                        : (isRu
+                            ? '💸 Сделать на 30% дешевле'
+                            : '💸 Make 30% cheaper'),
+                    accent: AppColors.emerald,
+                    filled: plan.budgetMode,
+                    onTap: () => commitHoliday(
+                      plan.copyWith(
+                        selectedRecipeIds: effectiveIds,
+                        budgetMode: !plan.budgetMode,
+                      ),
+                    ),
+                  ),
+                  ActionPillButton(
+                    label: isRu ? 'Собрать в «Чё купила?» →' : 'Send to Shopping →',
+                    icon: Icons.shopping_cart_checkout_rounded,
+                    accent: AppColors.cyan,
+                    filled: true,
+                    onTap: exportHolidayToShopping,
+                  ),
+                ],
+              ),
+              if (plan.budgetMode && swaps.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: AppColors.emerald.withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: AppColors.emerald.withValues(alpha: 0.35),
+                    ),
+                  ),
+                  child: Wrap(
+                    spacing: 10,
+                    runSpacing: 6,
+                    children: [
+                      for (final sw in swaps)
+                        Text(
+                          '• ${isRu ? sw.fromNameRu : sw.fromNameEn} → ${isRu ? sw.toNameRu : sw.toNameEn} (-${sw.savingsPercent}%)',
+                          style: const TextStyle(
+                            color: AppColors.emerald,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        FrostedCard(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Text(
+                    isRu
+                        ? 'Меню на ${plan.totalGuests} гостей (${selectedRecipes.length})'
+                        : 'Menu for ${plan.totalGuests} guests (${selectedRecipes.length})',
+                    style: const TextStyle(
+                      color: AppColors.textTitle,
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const Spacer(),
+                  ActionPillButton(
+                    label: isRu ? '+ Добавить блюдо' : '+ Add dish',
+                    accent: AppColors.cyan,
+                    onTap: () => _pickHolidayDish(context, store, notifier,
+                        plan.copyWith(selectedRecipeIds: effectiveIds)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final r in selectedRecipes)
+                    InputChip(
+                      backgroundColor: const Color(0x16FFFFFF),
+                      side: const BorderSide(color: AppColors.border),
+                      label: Text(
+                        r.title,
+                        style: const TextStyle(color: AppColors.textPrimary, fontSize: 12.5),
+                      ),
+                      deleteIconColor: AppColors.textMeta,
+                      onDeleted: () {
+                        final nextIds = effectiveIds.where((id) => id != r.id).toList();
+                        final nextRecipes = [
+                          for (final id in nextIds)
+                            if (recipeMap[id] != null) recipeMap[id]!,
+                        ];
+                        commitHoliday(plan.copyWith(
+                          selectedRecipeIds: nextIds,
+                          tasks: HolidayPrepPlanner.generateSchedule(
+                            selectedRecipes: nextRecipes,
+                            isRu: isRu,
+                          ),
+                        ));
+                      },
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        dayColumn(
+          -2,
+          isRu
+              ? 'За 2 дня — маринады, паштет и закупка'
+              : '2 Days Before — marinades & groceries',
+          AppColors.violet,
+        ),
+        const SizedBox(height: 10),
+        dayColumn(
+          -1,
+          isRu
+              ? 'За 1 день — нарезка, соусы и выпечка'
+              : '1 Day Before — prep, salads & baking',
+          AppColors.amber,
+        ),
+        const SizedBox(height: 10),
+        dayColumn(
+          0,
+          isRu
+              ? 'В день X — до 2 часов на кухне!'
+              : 'Day Of — under 2 hours in kitchen!',
+          AppColors.emerald,
+        ),
+      ],
+    );
+  }
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final store = ref.watch(familyStoreProvider);
     final notifier = ref.read(familyStoreProvider.notifier);
     final isRu = store.lang == 'ru';
@@ -150,7 +714,6 @@ class WeeklyPlanScreen extends ConsumerWidget {
     );
     final targets = NutritionCalculator.computeDailyTargets(activeMember);
 
-    // Aggregate family wishes for current week
     final wishMap = <String, List<String>>{};
     for (final v in store.votes) {
       if (!v.deleted && v.weekKey == store.currentWeekKey && recipeMap.containsKey(v.recipeId)) {
@@ -175,7 +738,7 @@ class WeeklyPlanScreen extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  s.navPlanner,
+                  _modeTab == 0 ? s.navPlanner : s.holidayModeTab,
                   style: const TextStyle(
                     color: AppColors.textTitle,
                     fontSize: 22,
@@ -183,7 +746,11 @@ class WeeklyPlanScreen extends ConsumerWidget {
                   ),
                 ),
                 Text(
-                  s.plannerModeNote,
+                  _modeTab == 0
+                      ? s.plannerModeNote
+                      : (isRu
+                          ? 'Распределите готовку на 3 дня, поручите шаги папе и детям и не стойте в день праздника у плиты.'
+                          : 'Split cooking across 3 days, delegate tasks, and enjoy the party.'),
                   style: const TextStyle(color: AppColors.textMeta, fontSize: 12.5),
                 ),
               ],
@@ -193,185 +760,199 @@ class WeeklyPlanScreen extends ConsumerWidget {
               runSpacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Container(
-                  decoration: BoxDecoration(
-                    color: const Color(0x12FFFFFF),
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: AppColors.border),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        onPressed: () => notifier.shiftWeek(-1),
-                        icon: const Icon(Icons.chevron_left_rounded, size: 18),
-                        visualDensity: VisualDensity.compact,
-                      ),
-                      Text(
-                        store.currentWeekKey,
-                        style: const TextStyle(
-                          color: AppColors.textPrimary,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          fontFeatures: [FontFeature.tabularFigures()],
+                FilterChipPill(
+                  label: s.weekModeTab,
+                  active: _modeTab == 0,
+                  onTap: () => setState(() => _modeTab = 0),
+                ),
+                FilterChipPill(
+                  label: s.holidayModeTab,
+                  active: _modeTab == 1,
+                  onTap: () => setState(() => _modeTab = 1),
+                ),
+                if (_modeTab == 0) ...[
+                  Container(
+                    decoration: BoxDecoration(
+                      color: const Color(0x12FFFFFF),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          onPressed: () => notifier.shiftWeek(-1),
+                          icon: const Icon(Icons.chevron_left_rounded, size: 18),
+                          visualDensity: VisualDensity.compact,
                         ),
-                      ),
-                      IconButton(
-                        onPressed: () => notifier.shiftWeek(1),
-                        icon: const Icon(Icons.chevron_right_rounded, size: 18),
-                        visualDensity: VisualDensity.compact,
-                      ),
-                    ],
+                        Text(
+                          store.currentWeekKey,
+                          style: const TextStyle(
+                            color: AppColors.textPrimary,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            fontFeatures: [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: () => notifier.shiftWeek(1),
+                          icon: const Icon(Icons.chevron_right_rounded, size: 18),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                ActionPillButton(
-                  label: s.autoFillWeek,
-                  icon: Icons.auto_awesome_rounded,
-                  accent: AppColors.violet,
-                  onTap: () => notifier.autoFillWeekFromVotes(),
-                ),
-                ActionPillButton(
-                  label: s.goToShopping,
-                  icon: Icons.shopping_cart_checkout_rounded,
-                  accent: AppColors.emerald,
-                  filled: true,
-                  onTap: onOpenShopping,
-                ),
+                  ActionPillButton(
+                    label: s.autoFillWeek,
+                    icon: Icons.auto_awesome_rounded,
+                    accent: AppColors.violet,
+                    onTap: () => notifier.autoFillWeekFromVotes(),
+                  ),
+                  ActionPillButton(
+                    label: s.goToShopping,
+                    icon: Icons.shopping_cart_checkout_rounded,
+                    accent: AppColors.emerald,
+                    filled: true,
+                    onTap: widget.onOpenShopping,
+                  ),
+                ],
               ],
             ),
           ],
         ),
         const SizedBox(height: 14),
-        // Family wishes panel
-        FrostedCard(
-          padding: const EdgeInsets.all(14),
-          borderColor: AppColors.amber.withValues(alpha: 0.30),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  const Icon(Icons.favorite_outline_rounded, color: AppColors.amber, size: 17),
-                  const SizedBox(width: 8),
+        if (_modeTab == 1)
+          _buildHolidayPlanner(context, store, notifier, s, recipeMap, prodMap)
+        else ...[
+          FrostedCard(
+            padding: const EdgeInsets.all(14),
+            borderColor: AppColors.amber.withValues(alpha: 0.30),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.favorite_outline_rounded, color: AppColors.amber, size: 17),
+                    const SizedBox(width: 8),
+                    Text(
+                      s.familyWishes,
+                      style: const TextStyle(
+                        color: AppColors.textTitle,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                if (rankedWishes.isEmpty)
                   Text(
-                    s.familyWishes,
-                    style: const TextStyle(
-                      color: AppColors.textTitle,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                    ),
+                    s.noWishesYet,
+                    style: const TextStyle(color: AppColors.textMeta, fontSize: 12.5),
+                  )
+                else
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final entry in rankedWishes)
+                        Builder(builder: (_) {
+                          final rec = recipeMap[entry.key]!;
+                          final emojis = entry.value
+                              .map((id) => store.members
+                                  .where((m) => m.id == id)
+                                  .map((m) => m.emoji)
+                                  .firstOrNull ?? '👍')
+                              .join();
+                          return ActionPillButton(
+                            label: '$emojis ${rec.title}',
+                            accent: AppColors.amber,
+                            onTap: () => _quickPlaceWish(context, store, notifier, rec),
+                          );
+                        }),
+                    ],
                   ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              if (rankedWishes.isEmpty)
-                Text(
-                  s.noWishesYet,
-                  style: const TextStyle(color: AppColors.textMeta, fontSize: 12.5),
-                )
-              else
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final entry in rankedWishes)
-                      Builder(builder: (_) {
-                        final rec = recipeMap[entry.key]!;
-                        final emojis = entry.value
-                            .map((id) => store.members
-                                .where((m) => m.id == id)
-                                .map((m) => m.emoji)
-                                .firstOrNull ?? '👍')
-                            .join();
-                        return ActionPillButton(
-                          label: '$emojis ${rec.title}',
-                          accent: AppColors.amber,
-                          onTap: () => _quickPlaceWish(context, store, notifier, rec),
-                        );
-                      }),
-                  ],
-                ),
-            ],
+              ],
+            ),
           ),
-        ),
-        const SizedBox(height: 14),
-        // 7 days planner grid
-        for (var d = 0; d < 7; d++)
-          Builder(builder: (_) {
-            final dayDate = weekStart.add(Duration(days: d));
-            final daySlots = store.mealSlots
-                .where((sl) =>
-                    !sl.deleted &&
-                    sl.weekKey == store.currentWeekKey &&
-                    sl.dayIndex == d)
-                .toList();
-            final dayTotals = NutritionCalculator.dayPlanTotals(
-              daySlots,
-              recipeMap,
-              prodMap,
-            );
-            final dateLbl =
-                '${dayDate.day.toString().padLeft(2, '0')}.${dayDate.month.toString().padLeft(2, '0')}';
+          const SizedBox(height: 14),
+          for (var d = 0; d < 7; d++)
+            Builder(builder: (_) {
+              final dayDate = weekStart.add(Duration(days: d));
+              final daySlots = store.mealSlots
+                  .where((sl) =>
+                      !sl.deleted &&
+                      sl.weekKey == store.currentWeekKey &&
+                      sl.dayIndex == d)
+                  .toList();
+              final dayTotals = NutritionCalculator.dayPlanTotals(
+                daySlots,
+                recipeMap,
+                prodMap,
+              );
+              final dateLbl =
+                  '${dayDate.day.toString().padLeft(2, '0')}.${dayDate.month.toString().padLeft(2, '0')}';
 
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: FrostedCard(
-                padding: const EdgeInsets.all(14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          '${s.weekdayShort(d)} · $dateLbl',
-                          style: const TextStyle(
-                            color: AppColors.textTitle,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const Spacer(),
-                        Text(
-                          '${dayTotals.kcal.round()} / ${targets.kcal} ${s.kcal}',
-                          style: TextStyle(
-                            color: dayTotals.kcal > targets.kcal * 1.05
-                                ? AppColors.rose
-                                : AppColors.emerald,
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final mt in MealType.values)
-                          _MealSlotBox(
-                            mealLabel: s.mealName(mt),
-                            slots: daySlots.where((sl) => sl.mealType == mt).toList(),
-                            recipeMap: recipeMap,
-                            prodMap: prodMap,
-                            isRu: isRu,
-                            onAdd: () => _pickRecipeForSlot(
-                              context,
-                              store,
-                              notifier,
-                              dayIndex: d,
-                              mealType: mt,
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: FrostedCard(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Text(
+                            '${s.weekdayShort(d)} · $dateLbl',
+                            style: const TextStyle(
+                              color: AppColors.textTitle,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
                             ),
-                            onRemove: (slotId) => notifier.removeMealSlot(slotId),
                           ),
-                      ],
-                    ),
-                  ],
+                          const Spacer(),
+                          Text(
+                            '${dayTotals.kcal.round()} / ${targets.kcal} ${s.kcal}',
+                            style: TextStyle(
+                              color: dayTotals.kcal > targets.kcal * 1.05
+                                  ? AppColors.rose
+                                  : AppColors.emerald,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              fontFeatures: const [FontFeature.tabularFigures()],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final mt in MealType.values)
+                            _MealSlotBox(
+                              mealLabel: s.mealName(mt),
+                              slots: daySlots.where((sl) => sl.mealType == mt).toList(),
+                              recipeMap: recipeMap,
+                              prodMap: prodMap,
+                              isRu: isRu,
+                              onAdd: () => _pickRecipeForSlot(
+                                context,
+                                store,
+                                notifier,
+                                dayIndex: d,
+                                mealType: mt,
+                              ),
+                              onRemove: (slotId) => notifier.removeMealSlot(slotId),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            );
-          }),
+              );
+            }),
+        ],
       ],
     );
   }

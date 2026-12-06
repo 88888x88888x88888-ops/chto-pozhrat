@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../data/seed_secrets.dart';
 import '../l10n/app_strings.dart';
 import '../models/models.dart';
 import '../services/nutrition_calculator.dart';
@@ -8,6 +9,8 @@ import '../services/store_repository.dart';
 import '../theme/app_theme.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/recipe_editor_sheet.dart';
+import '../widgets/recipe_photo.dart';
+import '../widgets/supporter_dialog.dart';
 
 class RecipesScreen extends ConsumerStatefulWidget {
   const RecipesScreen({super.key});
@@ -18,13 +21,42 @@ class RecipesScreen extends ConsumerStatefulWidget {
 
 class _RecipesScreenState extends ConsumerState<RecipesScreen> {
   final _searchCtrl = TextEditingController();
+  int _mainTab = 0; // 0 = Recipes, 1 = Culinary Secrets
   RecipeCategory? _selectedCat;
+  MainProtein? _selectedProtein;
+  String? _selectedScenario;
+  String? _secretTopic;
   bool _onlyWanted = false;
 
   @override
   void dispose() {
     _searchCtrl.dispose();
     super.dispose();
+  }
+
+  void _openSupporterDialog(FamilyStoreState store) {
+    final notifier = ref.read(familyStoreProvider.notifier);
+    showDialog(
+      context: context,
+      builder: (_) => SupporterDialog(
+        isRu: store.lang == 'ru',
+        alreadyUnlocked: store.supporterUnlocked,
+        currentKind: store.supporterKind,
+        onUnlock: (kind) async {
+          await notifier.unlockSupporter(kind);
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                store.lang == 'ru'
+                    ? 'Семейный Плюс открыт для всей семьи! Спасибо за тепло ✨'
+                    : 'Family Plus unlocked for your whole family! Thank you ✨',
+              ),
+            ),
+          );
+        },
+      ),
+    );
   }
 
   void _openEditor(FamilyStoreState store, {Recipe? initial}) {
@@ -41,12 +73,29 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
     );
   }
 
+  bool _matchesScenario(Recipe r, String scenario) => switch (scenario) {
+        'quick_15' => r.activeMinutes <= 15 || r.totalMinutes <= 20,
+        'fit_pp' => r.category == RecipeCategory.fitLight ||
+            r.tags.any((t) => t.contains('ПП') || t.contains('Высокий белок')),
+        'holiday' => r.tags.any((t) => t.contains('Праздник')) || r.canPrepAhead,
+        'prep_ahead' =>
+            r.canPrepAhead || r.tags.any((t) => t.contains('На 2 дня') || t.contains('Заготовка')),
+        'kids' => r.category == RecipeCategory.kids ||
+            r.tags.any((t) => t.contains('Детям')),
+        _ => true,
+      };
+
   void _openDetails(
     BuildContext context,
     Recipe recipe,
     FamilyStoreState store,
     Map<String, ProductItem> prodMap,
   ) {
+    if (recipe.isPlusPack && !store.supporterUnlocked) {
+      _openSupporterDialog(store);
+      return;
+    }
+
     final isRu = store.lang == 'ru';
     final s = S(isRu);
     final nut = NutritionCalculator.recipeNutrition(recipe, prodMap);
@@ -59,6 +108,9 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
     final recGrams =
         NutritionCalculator.recommendedPortionGrams(recipe, prodMap, mealKcal);
     final notifier = ref.read(familyStoreProvider.notifier);
+    final linkedSecrets = kCulinarySecrets
+        .where((sec) => recipe.chefSecretIds.contains(sec.id))
+        .toList();
 
     showDialog(
       context: context,
@@ -70,7 +122,7 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
           side: const BorderSide(color: AppColors.border),
         ),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 680, maxHeight: 680),
+          constraints: const BoxConstraints(maxWidth: 680, maxHeight: 700),
           child: Column(
             children: [
               Padding(
@@ -78,13 +130,32 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
                 child: Row(
                   children: [
                     Expanded(
-                      child: Text(
-                        recipe.title,
-                        style: const TextStyle(
-                          color: AppColors.textTitle,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                        ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            recipe.title,
+                            style: const TextStyle(
+                              color: AppColors.textTitle,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          if (recipe.sourceAuthor.isNotEmpty || recipe.cookedCount > 0)
+                            Text(
+                              [
+                                if (recipe.sourceAuthor.isNotEmpty) recipe.sourceAuthor,
+                                if (recipe.cookedCount > 0)
+                                  isRu
+                                      ? 'готовили ${recipe.cookedCount} раз'
+                                      : 'cooked ${recipe.cookedCount}×',
+                              ].join(' · '),
+                              style: const TextStyle(
+                                color: AppColors.textMeta,
+                                fontSize: 11.5,
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                     IconButton(
@@ -117,6 +188,12 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      RecipePhotoBanner(
+                        imagePath: recipe.imagePath,
+                        category: recipe.category,
+                        height: 210,
+                      ),
+                      const SizedBox(height: 14),
                       Wrap(
                         spacing: 8,
                         runSpacing: 8,
@@ -124,6 +201,11 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
                           FilterChipPill(
                             label: s.recipeCatName(recipe.category),
                             active: true,
+                            onTap: () {},
+                          ),
+                          FilterChipPill(
+                            label: s.proteinName(recipe.mainProtein),
+                            active: false,
                             onTap: () {},
                           ),
                           FilterChipPill(
@@ -135,6 +217,24 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
                             label: '${recipe.totalMinutes} ${s.minShort}',
                             active: false,
                             onTap: () {},
+                          ),
+                          ActionPillButton(
+                            label: '${s.cookedToday} ✓',
+                            icon: Icons.check_circle_outline_rounded,
+                            accent: AppColors.emerald,
+                            onTap: () {
+                              notifier.markRecipeCooked(recipe.id);
+                              Navigator.of(ctx).pop();
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    isRu
+                                        ? 'Отмечено в семейном журнале: ${recipe.title}'
+                                        : 'Logged in family log: ${recipe.title}',
+                                  ),
+                                ),
+                              );
+                            },
                           ),
                         ],
                       ),
@@ -174,6 +274,76 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
                           ],
                         ),
                       ),
+                      if (linkedSecrets.isNotEmpty) ...[
+                        const SizedBox(height: 14),
+                        for (final sec in linkedSecrets)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: FrostedCard(
+                              padding: const EdgeInsets.all(12),
+                              borderColor: AppColors.amber.withValues(alpha: 0.4),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text('💡 ', style: TextStyle(fontSize: 16)),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          '${s.chefSecretsTitle}: ${sec.title}',
+                                          style: const TextStyle(
+                                            color: AppColors.amber,
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 3),
+                                        Text(
+                                          sec.shortRule,
+                                          style: const TextStyle(
+                                            color: AppColors.textPrimary,
+                                            fontSize: 12.5,
+                                            height: 1.4,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
+                      if (recipe.substitutions.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        FrostedCard(
+                          padding: const EdgeInsets.all(12),
+                          borderColor: AppColors.violet.withValues(alpha: 0.35),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                isRu ? '🔄 Замены и экономия:' : '🔄 Swaps & Tips:',
+                                style: const TextStyle(
+                                  color: AppColors.violet,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              for (final sub in recipe.substitutions)
+                                Text(
+                                  '• $sub',
+                                  style: const TextStyle(
+                                    color: AppColors.textBody,
+                                    fontSize: 12.5,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 16),
                       Text(
                         s.ingredientsTitle,
@@ -268,99 +438,11 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final store = ref.watch(familyStoreProvider);
-    final notifier = ref.read(familyStoreProvider.notifier);
-    final isRu = store.lang == 'ru';
-    final s = S(isRu);
-    final prodMap = {
-      for (final p in store.products)
-        if (!p.deleted) p.id: p,
-    };
+  Widget _buildFilterStrip(FamilyStoreState store, FamilyStoreNotifier notifier, S s) {
+    final mode = store.cookbookViewMode;
+    final scenarios = ['quick_15', 'fit_pp', 'holiday', 'prep_ahead', 'kids'];
 
-    final query = _searchCtrl.text.trim().toLowerCase();
-    final votesForWeek = store.votes
-        .where((v) => !v.deleted && v.weekKey == store.currentWeekKey)
-        .toList();
-
-    final recipes = store.recipes.where((r) {
-      if (r.deleted) return false;
-      if (_selectedCat != null && r.category != _selectedCat) return false;
-      if (_onlyWanted && !votesForWeek.any((v) => v.recipeId == r.id)) return false;
-      if (query.isNotEmpty) {
-        final matchTitle = r.title.toLowerCase().contains(query);
-        final matchIng = r.ingredients
-            .any((ing) => ing.customName.toLowerCase().contains(query));
-        final matchTag = r.tags.any((t) => t.toLowerCase().contains(query));
-        if (!matchTitle && !matchIng && !matchTag) return false;
-      }
-      return true;
-    }).toList();
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(18, 16, 18, 10),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      s.navRecipes,
-                      style: const TextStyle(
-                        color: AppColors.textTitle,
-                        fontSize: 22,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    Text(
-                      '${recipes.length} ${isRu ? 'блюд в семейной книге' : 'recipes in cookbook'}',
-                      style: const TextStyle(color: AppColors.textMeta, fontSize: 12.5),
-                    ),
-                  ],
-                ),
-              ),
-              ActionPillButton(
-                label: s.newRecipe,
-                icon: Icons.add_rounded,
-                accent: AppColors.cyan,
-                filled: true,
-                onTap: () => _openEditor(store),
-              ),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 18),
-          child: Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _searchCtrl,
-                  onChanged: (_) => setState(() {}),
-                  style: const TextStyle(color: AppColors.textPrimary, fontSize: 14),
-                  decoration: InputDecoration(
-                    hintText: s.search,
-                    prefixIcon:
-                        const Icon(Icons.search_rounded, color: AppColors.textMuted),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              FilterChipPill(
-                label: isRu ? '👍 Семья хочет' : '👍 Wanted',
-                active: _onlyWanted,
-                onTap: () => setState(() => _onlyWanted = !_onlyWanted),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 10),
-        SizedBox(
+    Widget rowCourses() => SizedBox(
           height: 36,
           child: ListView(
             scrollDirection: Axis.horizontal,
@@ -382,128 +464,621 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
               ],
             ],
           ),
+        );
+
+    Widget rowProteins() => SizedBox(
+          height: 36,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            children: [
+              FilterChipPill(
+                label: s.all,
+                active: _selectedProtein == null,
+                onTap: () => setState(() => _selectedProtein = null),
+              ),
+              const SizedBox(width: 6),
+              for (final prot in MainProtein.values) ...[
+                FilterChipPill(
+                  label: s.proteinName(prot),
+                  active: _selectedProtein == prot,
+                  onTap: () => setState(() => _selectedProtein = prot),
+                ),
+                const SizedBox(width: 6),
+              ],
+            ],
+          ),
+        );
+
+    Widget rowScenarios() => SizedBox(
+          height: 36,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            children: [
+              FilterChipPill(
+                label: s.all,
+                active: _selectedScenario == null,
+                onTap: () => setState(() => _selectedScenario = null),
+              ),
+              const SizedBox(width: 6),
+              for (final sc in scenarios) ...[
+                FilterChipPill(
+                  label: s.scenarioName(sc),
+                  active: _selectedScenario == sc,
+                  onTap: () => setState(() => _selectedScenario = sc),
+                ),
+                const SizedBox(width: 6),
+              ],
+            ],
+          ),
+        );
+
+    return switch (mode) {
+      CookbookViewMode.byCourse => rowCourses(),
+      CookbookViewMode.byProtein => rowProteins(),
+      CookbookViewMode.byScenario => rowScenarios(),
+      CookbookViewMode.hybrid => Column(
+          children: [
+            rowScenarios(),
+            const SizedBox(height: 6),
+            rowCourses(),
+          ],
+        ),
+    };
+  }
+
+  Widget _buildSecretsTab(FamilyStoreState store, S s, Map<String, ProductItem> prodMap) {
+    final isRu = store.lang == 'ru';
+    final topics = ['baking', 'meat', 'soups', 'breakfast', 'salads', 'sides', 'prep'];
+    final query = _searchCtrl.text.trim().toLowerCase();
+    final filtered = kCulinarySecrets.where((sec) {
+      if (_secretTopic != null && sec.topic != _secretTopic) return false;
+      if (query.isNotEmpty) {
+        final hit = sec.title.toLowerCase().contains(query) ||
+            sec.shortRule.toLowerCase().contains(query) ||
+            sec.details.toLowerCase().contains(query);
+        if (!hit) return false;
+      }
+      return true;
+    }).toList();
+
+    final recipeById = {
+      for (final r in store.recipes)
+        if (!r.deleted) r.id: r,
+    };
+
+    return Column(
+      children: [
+        SizedBox(
+          height: 36,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            children: [
+              FilterChipPill(
+                label: s.all,
+                active: _secretTopic == null,
+                onTap: () => setState(() => _secretTopic = null),
+              ),
+              const SizedBox(width: 6),
+              for (final t in topics) ...[
+                FilterChipPill(
+                  label: s.secretTopicName(t),
+                  active: _secretTopic == t,
+                  onTap: () => setState(() => _secretTopic = t),
+                ),
+                const SizedBox(width: 6),
+              ],
+            ],
+          ),
         ),
         const SizedBox(height: 12),
         Expanded(
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final cols = constraints.maxWidth >= 980
-                  ? 3
-                  : (constraints.maxWidth >= 600 ? 2 : 1);
-              return GridView.builder(
-                padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: cols,
-                  crossAxisSpacing: 12,
-                  mainAxisSpacing: 12,
-                  mainAxisExtent: 205,
-                ),
-                itemCount: recipes.length,
-                itemBuilder: (_, idx) {
-                  final r = recipes[idx];
-                  final nut = NutritionCalculator.recipeNutrition(r, prodMap);
-                  final recipeVotes =
-                      votesForWeek.where((v) => v.recipeId == r.id).toList();
-                  final votedByMe =
-                      recipeVotes.any((v) => v.memberId == store.activeMemberId);
-
-                  return InkWell(
-                    onTap: () => _openDetails(context, r, store, prodMap),
-                    borderRadius: BorderRadius.circular(14),
-                    child: FrostedCard(
-                      padding: const EdgeInsets.all(14),
-                      borderColor: votedByMe
-                          ? AppColors.emerald.withValues(alpha: 0.45)
-                          : AppColors.border,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  r.title,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: AppColors.textTitle,
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,
-                                    height: 1.25,
-                                  ),
+          child: ListView.builder(
+            padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
+            itemCount: filtered.length,
+            itemBuilder: (_, idx) {
+              final sec = filtered[idx];
+              final locked = sec.isPlusPack && !store.supporterUnlocked;
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: InkWell(
+                  onTap: locked ? () => _openSupporterDialog(store) : null,
+                  borderRadius: BorderRadius.circular(14),
+                  child: FrostedCard(
+                    padding: const EdgeInsets.all(14),
+                    borderColor: locked
+                        ? AppColors.amber.withValues(alpha: 0.35)
+                        : AppColors.cyan.withValues(alpha: 0.25),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Text('💡 ', style: TextStyle(fontSize: 16)),
+                            Expanded(
+                              child: Text(
+                                sec.title,
+                                style: const TextStyle(
+                                  color: AppColors.textTitle,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
-                              IconButton(
-                                onPressed: () => notifier.toggleFavoriteRecipe(r.id),
-                                icon: Icon(
-                                  r.isFavorite
-                                      ? Icons.star_rounded
-                                      : Icons.star_outline_rounded,
-                                  color: r.isFavorite
-                                      ? AppColors.amber
-                                      : AppColors.textMuted,
-                                  size: 20,
-                                ),
-                                visualDensity: VisualDensity.compact,
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: (locked ? AppColors.amber : AppColors.cyan)
+                                    .withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(999),
                               ),
-                            ],
+                              child: Text(
+                                locked ? '✨ Плюс' : s.secretTopicName(sec.topic),
+                                maxLines: 1,
+                                softWrap: false,
+                                style: TextStyle(
+                                  color: locked ? AppColors.amber : AppColors.cyan,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          locked
+                              ? (isRu
+                                  ? 'Нажмите, чтобы открыть полный лайфхак в «Семейном Плюсе» (свободный донат или с улыбкой).'
+                                  : 'Tap to unlock full tip in Family Plus (free donation or with a smile).')
+                              : sec.shortRule,
+                          style: TextStyle(
+                            color: locked ? AppColors.textMeta : AppColors.textPrimary,
+                            fontSize: 13.5,
+                            fontWeight: locked ? FontWeight.w400 : FontWeight.w600,
+                            height: 1.4,
                           ),
-                          const SizedBox(height: 4),
+                        ),
+                        if (!locked) ...[
+                          const SizedBox(height: 6),
                           Text(
-                            '${s.recipeCatName(r.category)} · ${r.totalMinutes} ${s.minShort} · ${r.servings} ${s.servingsWord}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: AppColors.textMeta, fontSize: 12),
+                            sec.details,
+                            style: const TextStyle(
+                              color: AppColors.textBody,
+                              fontSize: 12.5,
+                              height: 1.4,
+                            ),
                           ),
-                          const Spacer(),
-                          MacroBadgeRow(
-                            kcal: nut.perServing.kcal,
-                            protein: nut.perServing.protein,
-                            fat: nut.perServing.fat,
-                            carbs: nut.perServing.carbs,
-                            isRu: isRu,
-                          ),
-                          const SizedBox(height: 10),
-                          Row(
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 6,
+                            crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
-                              ActionPillButton(
-                                label: votedByMe
-                                    ? '${s.wantedThisWeek} (${recipeVotes.length})'
-                                    : '${s.wantThisWeek}${recipeVotes.isNotEmpty ? ' (${recipeVotes.length})' : ''}',
-                                icon: votedByMe
-                                    ? Icons.thumb_up_alt_rounded
-                                    : Icons.thumb_up_off_alt_rounded,
-                                accent: AppColors.emerald,
-                                filled: votedByMe,
-                                onTap: () => notifier.toggleVote(r.id),
-                              ),
-                              const Spacer(),
-                              if (recipeVotes.isNotEmpty)
-                                Row(
-                                  children: [
-                                    for (final v in recipeVotes.take(3))
-                                      Text(
-                                        store.members
-                                                .where((m) => m.id == v.memberId)
-                                                .map((m) => m.emoji)
-                                                .firstOrNull ??
-                                            '👍',
-                                        style: const TextStyle(fontSize: 14),
-                                      ),
-                                  ],
+                              Text(
+                                sec.sourceAuthor,
+                                style: const TextStyle(
+                                  color: AppColors.textMeta,
+                                  fontSize: 11.5,
                                 ),
+                              ),
+                              for (final rid in sec.relatedRecipeIds)
+                                if (recipeById.containsKey(rid))
+                                  ActionPillButton(
+                                    label: '→ ${recipeById[rid]!.title}',
+                                    accent: AppColors.emerald,
+                                    onTap: () => _openDetails(
+                                      context,
+                                      recipeById[rid]!,
+                                      store,
+                                      prodMap,
+                                    ),
+                                  ),
                             ],
                           ),
                         ],
-                      ),
+                      ],
                     ),
-                  );
-                },
+                  ),
+                ),
               );
             },
           ),
         ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final store = ref.watch(familyStoreProvider);
+    final notifier = ref.read(familyStoreProvider.notifier);
+    final isRu = store.lang == 'ru';
+    final s = S(isRu);
+    final prodMap = {
+      for (final p in store.products)
+        if (!p.deleted) p.id: p,
+    };
+
+    final query = _searchCtrl.text.trim().toLowerCase();
+    final votesForWeek = store.votes
+        .where((v) => !v.deleted && v.weekKey == store.currentWeekKey)
+        .toList();
+
+    final recipes = store.recipes.where((r) {
+      if (r.deleted) return false;
+      final mode = store.cookbookViewMode;
+      if ((mode == CookbookViewMode.byCourse || mode == CookbookViewMode.hybrid) &&
+          _selectedCat != null &&
+          r.category != _selectedCat) {
+        return false;
+      }
+      if (mode == CookbookViewMode.byProtein &&
+          _selectedProtein != null &&
+          r.mainProtein != _selectedProtein) {
+        return false;
+      }
+      if ((mode == CookbookViewMode.byScenario || mode == CookbookViewMode.hybrid) &&
+          _selectedScenario != null &&
+          !_matchesScenario(r, _selectedScenario!)) {
+        return false;
+      }
+      if (_onlyWanted && !votesForWeek.any((v) => v.recipeId == r.id)) return false;
+      if (query.isNotEmpty) {
+        final matchTitle = r.title.toLowerCase().contains(query);
+        final matchIng =
+            r.ingredients.any((ing) => ing.customName.toLowerCase().contains(query));
+        final matchTag = r.tags.any((t) => t.toLowerCase().contains(query));
+        if (!matchTitle && !matchIng && !matchTag) return false;
+      }
+      return true;
+    }).toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 16, 18, 10),
+          child: Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            alignment: WrapAlignment.spaceBetween,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _mainTab == 0 ? s.navRecipes : s.secretsSubTab,
+                    style: const TextStyle(
+                      color: AppColors.textTitle,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Text(
+                    _mainTab == 0
+                        ? '${recipes.length} ${isRu ? 'блюд в семейной книге' : 'recipes in cookbook'}'
+                        : '${kCulinarySecrets.length} ${isRu ? 'проверенных кулинарных приёмов' : 'verified kitchen tricks'}',
+                    style: const TextStyle(color: AppColors.textMeta, fontSize: 12.5),
+                  ),
+                ],
+              ),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  FilterChipPill(
+                    label: s.recipesSubTab,
+                    active: _mainTab == 0,
+                    onTap: () => setState(() => _mainTab = 0),
+                  ),
+                  FilterChipPill(
+                    label: '${s.secretsSubTab} (${kCulinarySecrets.length})',
+                    active: _mainTab == 1,
+                    onTap: () => setState(() => _mainTab = 1),
+                  ),
+                  if (_mainTab == 0)
+                    PopupMenuButton<CookbookViewMode>(
+                      tooltip: s.cookbookViewLabel,
+                      color: AppColors.cardElevated,
+                      onSelected: (v) {
+                        setState(() {
+                          _selectedCat = null;
+                          _selectedProtein = null;
+                          _selectedScenario = null;
+                        });
+                        notifier.setCookbookViewMode(v);
+                      },
+                      itemBuilder: (_) => [
+                        for (final v in CookbookViewMode.values)
+                          PopupMenuItem(
+                            value: v,
+                            child: Text(
+                              '${store.cookbookViewMode == v ? '✓ ' : '   '}${s.viewModeName(v)}',
+                              style: const TextStyle(color: AppColors.textPrimary),
+                            ),
+                          ),
+                      ],
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+                        decoration: BoxDecoration(
+                          color: const Color(0x12FFFFFF),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: AppColors.border),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.view_carousel_outlined,
+                                size: 15, color: AppColors.cyan),
+                            const SizedBox(width: 5),
+                            Text(
+                              s.viewModeName(store.cookbookViewMode),
+                              maxLines: 1,
+                              softWrap: false,
+                              style: const TextStyle(
+                                color: AppColors.textBody,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ActionPillButton(
+                    label: store.supporterUnlocked
+                        ? (isRu ? 'Плюс ✓' : 'Plus ✓')
+                        : s.supporterTitle,
+                    accent: store.supporterUnlocked ? AppColors.emerald : AppColors.amber,
+                    onTap: () => _openSupporterDialog(store),
+                  ),
+                  ActionPillButton(
+                    label: s.newRecipe,
+                    icon: Icons.add_rounded,
+                    accent: AppColors.cyan,
+                    filled: true,
+                    onTap: () => _openEditor(store),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          child: Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _searchCtrl,
+                  onChanged: (_) => setState(() {}),
+                  style: const TextStyle(color: AppColors.textPrimary, fontSize: 14),
+                  decoration: InputDecoration(
+                    hintText: s.search,
+                    prefixIcon:
+                        const Icon(Icons.search_rounded, color: AppColors.textMuted),
+                  ),
+                ),
+              ),
+              if (_mainTab == 0) ...[
+                const SizedBox(width: 8),
+                FilterChipPill(
+                  label: isRu ? '👍 Семья хочет' : '👍 Wanted',
+                  active: _onlyWanted,
+                  onTap: () => setState(() => _onlyWanted = !_onlyWanted),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        if (_mainTab == 1)
+          Expanded(child: _buildSecretsTab(store, s, prodMap))
+        else ...[
+          _buildFilterStrip(store, notifier, s),
+          const SizedBox(height: 12),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final cols = constraints.maxWidth >= 980
+                    ? 3
+                    : (constraints.maxWidth >= 600 ? 2 : 1);
+                return GridView.builder(
+                  padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: cols,
+                    crossAxisSpacing: 12,
+                    mainAxisSpacing: 12,
+                    mainAxisExtent: 332,
+                  ),
+                  itemCount: recipes.length,
+                  itemBuilder: (_, idx) {
+                    final r = recipes[idx];
+                    final nut = NutritionCalculator.recipeNutrition(r, prodMap);
+                    final recipeVotes =
+                        votesForWeek.where((v) => v.recipeId == r.id).toList();
+                    final votedByMe =
+                        recipeVotes.any((v) => v.memberId == store.activeMemberId);
+                    final locked = r.isPlusPack && !store.supporterUnlocked;
+
+                    return InkWell(
+                      onTap: () => _openDetails(context, r, store, prodMap),
+                      borderRadius: BorderRadius.circular(14),
+                      child: FrostedCard(
+                        padding: const EdgeInsets.all(12),
+                        borderColor: votedByMe
+                            ? AppColors.emerald.withValues(alpha: 0.45)
+                            : (locked
+                                ? AppColors.amber.withValues(alpha: 0.25)
+                                : AppColors.border),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Stack(
+                              children: [
+                                RecipePhotoBanner(
+                                  imagePath: r.imagePath,
+                                  category: r.category,
+                                  height: 118,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                if (r.chefSecretIds.isNotEmpty)
+                                  Positioned(
+                                    top: 7,
+                                    left: 7,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 7, vertical: 3),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xCC0D131F),
+                                        borderRadius: BorderRadius.circular(999),
+                                        border: Border.all(
+                                            color: AppColors.amber.withValues(alpha: 0.55)),
+                                      ),
+                                      child: Text(
+                                        '💡 ${r.chefSecretIds.length}',
+                                        maxLines: 1,
+                                        softWrap: false,
+                                        style: const TextStyle(
+                                          color: AppColors.amber,
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                if (locked)
+                                  Positioned(
+                                    top: 7,
+                                    right: 7,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 8, vertical: 3),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xD90D131F),
+                                        borderRadius: BorderRadius.circular(999),
+                                        border: Border.all(
+                                            color: AppColors.amber.withValues(alpha: 0.65)),
+                                      ),
+                                      child: const Text(
+                                        '✨ Плюс',
+                                        maxLines: 1,
+                                        softWrap: false,
+                                        style: TextStyle(
+                                          color: AppColors.amber,
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    r.title,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: AppColors.textTitle,
+                                      fontSize: 14.5,
+                                      fontWeight: FontWeight.w700,
+                                      height: 1.24,
+                                    ),
+                                  ),
+                                ),
+                                IconButton(
+                                  onPressed: () => notifier.toggleFavoriteRecipe(r.id),
+                                  icon: Icon(
+                                    r.isFavorite
+                                        ? Icons.star_rounded
+                                        : Icons.star_outline_rounded,
+                                    color: r.isFavorite
+                                        ? AppColors.amber
+                                        : AppColors.textMuted,
+                                    size: 20,
+                                  ),
+                                  visualDensity: VisualDensity.compact,
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              '${s.recipeCatName(r.category)} · ${r.totalMinutes} ${s.minShort} · ${r.servings} ${s.servingsWord}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(color: AppColors.textMeta, fontSize: 12),
+                            ),
+                            const Spacer(),
+                            MacroBadgeRow(
+                              kcal: nut.perServing.kcal,
+                              protein: nut.perServing.protein,
+                              fat: nut.perServing.fat,
+                              carbs: nut.perServing.carbs,
+                              isRu: isRu,
+                            ),
+                            const SizedBox(height: 10),
+                            Row(
+                              children: [
+                                ActionPillButton(
+                                  label: votedByMe
+                                      ? '${s.wantedThisWeek} (${recipeVotes.length})'
+                                      : '${s.wantThisWeek}${recipeVotes.isNotEmpty ? ' (${recipeVotes.length})' : ''}',
+                                  icon: votedByMe
+                                      ? Icons.thumb_up_alt_rounded
+                                      : Icons.thumb_up_off_alt_rounded,
+                                  accent: AppColors.emerald,
+                                  filled: votedByMe,
+                                  onTap: () => notifier.toggleVote(r.id),
+                                ),
+                                const Spacer(),
+                                if (r.cookedCount > 0)
+                                  Padding(
+                                    padding: const EdgeInsets.only(right: 6),
+                                    child: Text(
+                                      '✓${r.cookedCount}',
+                                      style: const TextStyle(
+                                        color: AppColors.textMeta,
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                if (recipeVotes.isNotEmpty)
+                                  Row(
+                                    children: [
+                                      for (final v in recipeVotes.take(3))
+                                        Text(
+                                          store.members
+                                                  .where((m) => m.id == v.memberId)
+                                                  .map((m) => m.emoji)
+                                                  .firstOrNull ??
+                                              '👍',
+                                          style: const TextStyle(fontSize: 14),
+                                        ),
+                                    ],
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+        ],
       ],
     );
   }

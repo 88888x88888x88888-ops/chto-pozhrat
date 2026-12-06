@@ -1,0 +1,185 @@
+import '../models/models.dart';
+
+/// Verified collection of 15 culinary secrets extracted from the family's Threads threads.
+const List<CulinarySecret> kCulinarySecrets = [
+  CulinarySecret(
+    id: 'sec_roll_hot_milk',
+    title: 'Бисквитный рулет без единой трещины',
+    topic: 'baking',
+    shortRule:
+        'Добавьте 60 мл горячего молока в тесто, остужайте рулет верхом вниз и сворачивайте в полотенце с сахарной пудрой.',
+    details:
+        'Горячее молоко делает бисквит эластичным, а охлаждение «вниз лицом» на решётке не даёт коржу пересохнуть сверху. Сворачивать удобно тёплым через чистое полотенце, припудренное сахарной пудрой.',
+    sourceAuthor: '@alena_rst (Gw_xmyT-a)',
+    relatedRecipeIds: ['rec_biscuit_roll'],
+    isPlusPack: false,
+  ),
+  CulinarySecret(
+    id: 'sec_crispy_potato',
+    title: 'Идеально хрустящий картофель без разваливания',
+    topic: 'sides',
+    shortRule:
+        'Проварите нарезанный картофель ровно 3 минуты, обваляйте в масле со специями и жарьте 5 минут на сильном огне.',
+    details:
+        'Короткое бланширование смывает лишний крахмал с поверхности и сразу создаёт тонкую корочку внутри, поэтому на сильном огне или в духовке дольки становятся хрустящими снаружи и мягкими внутри.',
+    sourceAuthor: 'FTOxGgO2r',
+    relatedRecipeIds: ['rec_potato_zrazy'],
+    isPlusPack: false,
+  ),
+  CulinarySecret(
+    id: 'sec_sous_vide_chicken',
+    title: 'Сочная куриная грудка «псевдо су-вид» без термометра',
+    topic: 'meat',
+    shortRule:
+        'Посолите грудку за 15 минут, заверните со специями в фольгу, прокипятите 5 минут и оставьте под крышкой ещё на 40 минут.',
+    details:
+        'После 5 минут кипения огонь полностью выключают, не открывая крышку. Грудка мягко доходит до безопасной температуры и остаётся невероятно сочной для салатов и бутербродов.',
+    sourceAuthor: 'FTOxGgO2r',
+    relatedRecipeIds: ['rec_chicken_veg_bake', 'rec_salad_chicken_mushrooms'],
+    isPlusPack: false,
+  ),
+  CulinarySecret(
+    id: 'sec_borscht_color',
+    title: '3 способа сохранить ярко-бордовый цвет борща',
+    topic: 'soups',
+    shortRule:
+        'Добавьте кислоту (лимон или уксус) в зажарку ИЛИ киньте сырую соломку свёклы за 7 минут до конца и дайте настояться.',
+    details:
+        'Свекольный пигмент бетанин разрушается при долгом кипении в щелочной среде. Лимонный сок, томатная паста с каплей уксуса или поздняя добавка соломки сохраняют насыщенный рубиновый оттенок.',
+    sourceAuthor: 'FTOxGgO2r',
+    relatedRecipeIds: ['rec_borscht'],
+    isPlusPack: false,
+  ),
+  CulinarySecret(
+    id: 'sec_cabbage_freeze',
+    title: 'Листья для голубцов без варки и ошпаривания кочана',
+    topic: 'prep',
+    shortRule:
+        'Заморозьте целый кочан капусты на сутки, затем разморозьте сутки в холодильнике — листья сами снимутся мягкими.',
+    details:
+        'Клеточные стенки при заморозке-оттаивании размягчаются равномерно, кочан не нужно крутить в кипятке и обжигать пальцы. Подходит и для заготовки голубцов впрок.',
+    sourceAuthor: 'FTOxGgO2r',
+    relatedRecipeIds: [],
+    isPlusPack: true,
+  ),
+  CulinarySecret(
+    id: 'sec_meat_defrost',
+    title: 'Быстрая бережная разморозка мяса',
+    topic: 'meat',
+    shortRule:
+        'Погрузите мясо в пакете (или куском) в холодную воду, добавив 2–3 ст. л. соли.',
+    details:
+        'Соль понижает точку замерзания воды и ускоряет теплообмен — мясо оттаивает в разы быстрее, чем на воздухе, и не теряет мясной сок как в микроволновке.',
+    sourceAuthor: 'FTOxGgO2r',
+    relatedRecipeIds: ['rec_braised_beef_beer', 'rec_turkey_cutlets'],
+    isPlusPack: true,
+  ),
+  CulinarySecret(
+    id: 'sec_crepe_conveyor',
+    title: 'Конвейер блинов на двух сковородах',
+    topic: 'breakfast',
+    shortRule:
+        'Пеките первую сторону на блинной сковороде, а переворачивайте дожариваться на вторую — дело пойдёт в 2 раза быстрее.',
+    details:
+        'Пока допекается обратная сторона блина на второй сковороде, на первой сразу наливается новый половник теста. Гора тонких блинов на семью печется за 15 минут.',
+    sourceAuthor: 'FTOxGgO2r',
+    relatedRecipeIds: ['rec_crepes_hot_milk'],
+    isPlusPack: true,
+  ),
+  CulinarySecret(
+    id: 'sec_fluffy_oladyi',
+    title: 'Пышные оладьи, которые не опадают на сковороде',
+    topic: 'breakfast',
+    shortRule:
+        'После замеса с содой/разрыхлителем оставьте тесто на 5 минут и БОЛЬШЕ НЕ ПЕРЕМЕШИВАЙТЕ.',
+    details:
+        'Пузырьки углекислого газа уже сформировались в густом тесте: берите его аккуратно ложкой с самого края миски и жарьте под крышкой на тихом огне.',
+    sourceAuthor: 'D-IvubTrH',
+    relatedRecipeIds: ['rec_fluffy_oladyi', 'rec_oatmeal_banana'],
+    isPlusPack: false,
+  ),
+  CulinarySecret(
+    id: 'sec_tomato_seeds',
+    title: 'Чтобы праздничный салат с томатами «не плыл»',
+    topic: 'salads',
+    shortRule:
+        'Перед нарезкой вырежьте у помидоров водянистую сердцевину с семечками — салат останется сухим и упругим даже наутро.',
+    details:
+        'Вся лишняя влага в слоёных и майонезных салатах (например, «Красное море») даётся именно из семенных камер томата. Оставляйте только плотную мясистую стенку.',
+    sourceAuthor: 'FOz5q5PTP',
+    relatedRecipeIds: ['rec_salad_red_sea', 'rec_greek_salad'],
+    isPlusPack: true,
+  ),
+  CulinarySecret(
+    id: 'sec_sausage_cut',
+    title: 'Жареная колбаса ровными кружочками без «шапочки»',
+    topic: 'breakfast',
+    shortRule:
+        'Сделайте один радиальный надрез ножом от края до центра кружочка — при жарке он останется идеально плоским.',
+    details:
+        'При нагревании край кружка сжимается быстрее середины и выгибает колбасу куполом, оставляя центр бледным. Радиальный надрез снимает натяжение, и ломтик подрумянивается целиком.',
+    sourceAuthor: '@jenechka1804 (Dp4EYdPmU)',
+    relatedRecipeIds: [],
+    isPlusPack: true,
+  ),
+  CulinarySecret(
+    id: 'sec_sunny_egg',
+    title: 'Глазунья с кремовым желтком и плотным белком',
+    topic: 'breakfast',
+    shortRule:
+        'Жарьте яичницу строго на минимальном огне без торопливости — белок схватится целиком, а желток не пересохнет.',
+    details:
+        'Высокая температура моментально пересушивает тонкий белок с краёв и превращает края в резину, пока желток сырой или свернувшийся. Тихий нагрев даёт ресторанную текстуру.',
+    sourceAuthor: '@mastermonogram (Dp4EYdPmU)',
+    relatedRecipeIds: ['rec_omelet_cottage', 'rec_bulgur_pesto_poached'],
+    isPlusPack: true,
+  ),
+  CulinarySecret(
+    id: 'sec_brussels_butter',
+    title: 'Как убрать горечь у брюссельской капусты',
+    topic: 'sides',
+    shortRule:
+        'Предварительно бланшируйте кочанчики в подсоленной воде или готовьте со сливочным маслом — оно полностью убирает горечь.',
+    details:
+        'Сливочное масло и короткое приваривание с солью нейтрализуют горчинку капусты и раскрывают её сладковатый ореховый вкус даже для детей.',
+    sourceAuthor: '@yankin_ya (FJOgBkZ5c)',
+    relatedRecipeIds: ['rec_cauliflower_batter'],
+    isPlusPack: true,
+  ),
+  CulinarySecret(
+    id: 'sec_ukha_egg',
+    title: 'Секрет мягкой бархатистой ухи от бабушки',
+    topic: 'soups',
+    shortRule:
+        'Вмешайте в самом конце варки одно взболтанное сырое яйцо — оно смягчает резкий рыбный вкус и делает бульон нежным.',
+    details:
+        'Яйцо тонкой нитью сворачивается в горячем (не бурлящем) бульоне, собирает микрочастицы и округляет вкус рыбы и специй.',
+    sourceAuthor: '@z_polyakova (GqBo4SKjV)',
+    relatedRecipeIds: ['rec_chicken_noodle_soup', 'rec_world_soups_pack'],
+    isPlusPack: true,
+  ),
+  CulinarySecret(
+    id: 'sec_bread_bag',
+    title: 'Хрустящий домашний хлеб без камня и парогенератора',
+    topic: 'baking',
+    shortRule:
+        'Запекайте тесто в рукаве для запекания при 190 °C — пар удерживается внутри, а корочка получается тонкой и звонкой.',
+    details:
+        'Рукав создаёт эффект пекарской камеры с паром в первые 25 минут подъёма, а за 10 минут до конца пакет можно надрезать для усиления румяности.',
+    sourceAuthor: 'EB_f0PBXe',
+    relatedRecipeIds: ['rec_bread_baking_bag'],
+    isPlusPack: true,
+  ),
+  CulinarySecret(
+    id: 'sec_quiche_fork_and_prep',
+    title: 'Сухое дно киша и заготовки зелени/соусов в морозилке',
+    topic: 'prep',
+    shortRule:
+        'Наколите слоёное тесто вилкой до начинки, используйте охлаждённую начинку без лишнего сока; шпинатный соус и зелень удобно замораживать порциями.',
+    details:
+        'Чтобы низ открытого пирога не размок, корж перед заливкой накалывают и можно припорошить парой щепоток крахмала. Варёную гречку/рис, нарезанную ножницами зелень и томлёную говядину удобно раскладывать плоскими пакетами в морозилку.',
+    sourceAuthor: '@_ivan.gladkikh_mn + FTOxGgO2r',
+    relatedRecipeIds: ['rec_quiche_chicken_mushrooms', 'rec_pasta_spinach_tuna', 'rec_braised_beef_beer'],
+    isPlusPack: true,
+  ),
+];

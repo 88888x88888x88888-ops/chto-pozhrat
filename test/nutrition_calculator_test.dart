@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:chto_pozhrat/data/seed_products.dart';
 import 'package:chto_pozhrat/data/seed_recipes.dart';
@@ -69,5 +71,24 @@ void main() {
     );
     expect(recGrams, greaterThan(200));
     expect(recGrams, lessThanOrEqualTo(700));
+  });
+
+  test('Recipe imagePath roundtrips JSON and starter dish photos exist on disk', () {
+    const sample = Recipe(
+      id: 'photo_test',
+      title: 'Test Dish',
+      imagePath: 'asset:assets/dishes/borscht.jpg',
+    );
+    final decoded = Recipe.fromJson(sample.toJson());
+    expect(decoded.imagePath, 'asset:assets/dishes/borscht.jpg');
+
+    final withAssets =
+        kSeedRecipes.where((r) => r.imagePath.startsWith('asset:')).toList();
+    expect(withAssets.length, greaterThanOrEqualTo(10));
+    for (final rec in withAssets) {
+      expect(rec.imagePath.startsWith('asset:assets/dishes/'), isTrue);
+      final filePath = rec.imagePath.substring('asset:'.length);
+      expect(File(filePath).existsSync(), isTrue, reason: 'Missing $filePath');
+    }
   });
 }

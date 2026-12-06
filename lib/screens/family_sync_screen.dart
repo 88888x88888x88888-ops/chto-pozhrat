@@ -10,6 +10,7 @@ import '../services/store_repository.dart';
 import '../services/update_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/glass_card.dart';
+import '../widgets/supporter_dialog.dart';
 
 class FamilySyncScreen extends ConsumerStatefulWidget {
   const FamilySyncScreen({super.key});
@@ -266,6 +267,99 @@ class _FamilySyncScreenState extends ConsumerState<FamilySyncScreen> {
                         onTap: () => notifier.setActiveMember(m.id),
                       ),
                   ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          FrostedCard(
+            borderColor: AppColors.violet.withValues(alpha: 0.30),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  s.cookbookViewLabel,
+                  style: const TextStyle(
+                    color: AppColors.textTitle,
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  isRu
+                      ? 'Выберите удобную организацию фильтров в книге рецептов (также можно менять прямо на экране «Рецепты»):'
+                      : 'Choose how recipes are organized and filtered in your cookbook:',
+                  style: const TextStyle(color: AppColors.textMeta, fontSize: 12.5),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final v in CookbookViewMode.values)
+                      FilterChipPill(
+                        label: s.viewModeName(v),
+                        active: store.cookbookViewMode == v,
+                        onTap: () => notifier.setCookbookViewMode(v),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          FrostedCard(
+            borderColor: store.supporterUnlocked
+                ? AppColors.emerald.withValues(alpha: 0.38)
+                : AppColors.amber.withValues(alpha: 0.38),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        s.supporterTitle,
+                        style: const TextStyle(
+                          color: AppColors.textTitle,
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        store.supporterUnlocked
+                            ? (isRu
+                                ? (store.supporterKind == 'smile'
+                                    ? 'Открыто с улыбкой для всей семьи 😊'
+                                    : 'Спасибо за поддержку проекта! Все 42 рецепта, секреты и праздник открыты 💛')
+                                : 'Unlocked for your entire family ✨')
+                            : (isRu
+                                ? 'Свободный донат на любую сумму или открытие с улыбкой — открывает всю библиотеку сразу на всех устройствах семьи.'
+                                : 'Pay what you want or unlock freely with a smile for all family devices.'),
+                        style: const TextStyle(
+                            color: AppColors.textMeta, fontSize: 12.5, height: 1.4),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                ActionPillButton(
+                  label: store.supporterUnlocked
+                      ? (isRu ? 'Открыто ✓' : 'Unlocked ✓')
+                      : (isRu ? 'Подробнее' : 'Open'),
+                  accent: store.supporterUnlocked ? AppColors.emerald : AppColors.amber,
+                  filled: !store.supporterUnlocked,
+                  onTap: () => showDialog(
+                    context: context,
+                    builder: (_) => SupporterDialog(
+                      isRu: isRu,
+                      alreadyUnlocked: store.supporterUnlocked,
+                      currentKind: store.supporterKind,
+                      onUnlock: (k) => notifier.unlockSupporter(k),
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -548,6 +642,14 @@ class _FamilySyncScreenState extends ConsumerState<FamilySyncScreen> {
                       icon: Icons.open_in_new_rounded,
                       onTap: () => PlatformHelper.openExternalUrl(
                         'https://github.com/$kGithubRepo',
+                      ),
+                    ),
+                    ActionPillButton(
+                      label: isRu ? 'ЮMoney (поддержка)' : 'YooMoney (donate)',
+                      icon: Icons.favorite_outline_rounded,
+                      accent: AppColors.amber,
+                      onTap: () => PlatformHelper.openExternalUrl(
+                        kYooMoneyFundraiseUrl,
                       ),
                     ),
                   ],

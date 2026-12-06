@@ -84,8 +84,37 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
             for (final sp in kSeedProducts)
               if (!existingIds.contains(sp.id)) sp,
           ];
+          final seedRecipeById = {
+            for (final sr in kSeedRecipes) sr.id: sr,
+          };
+          final existingRecipeIds = loaded.recipes.map((e) => e.id).toSet();
+          final patchedRecipes = [
+            for (final r in loaded.recipes)
+              (() {
+                final seed = seedRecipeById[r.id];
+                if (seed == null) return r;
+                return r.copyWith(
+                  imagePath: r.imagePath.isEmpty && seed.imagePath.isNotEmpty
+                      ? seed.imagePath
+                      : r.imagePath,
+                  mainProtein: seed.mainProtein,
+                  allergens: r.allergens.isEmpty ? seed.allergens : r.allergens,
+                  canPrepAhead: r.canPrepAhead || seed.canPrepAhead,
+                  chefSecretIds:
+                      r.chefSecretIds.isEmpty ? seed.chefSecretIds : r.chefSecretIds,
+                  substitutions:
+                      r.substitutions.isEmpty ? seed.substitutions : r.substitutions,
+                  sourceAuthor:
+                      r.sourceAuthor.isEmpty ? seed.sourceAuthor : r.sourceAuthor,
+                  isPlusPack: seed.isPlusPack,
+                );
+              })(),
+            for (final sr in kSeedRecipes)
+              if (!existingRecipeIds.contains(sr.id)) sr,
+          ];
           state = loaded.copyWith(
             products: [...loaded.products, ...extraProducts],
+            recipes: patchedRecipes,
             members: loaded.members.isEmpty ? kSeedMembers : loaded.members,
           );
         }
@@ -547,6 +576,63 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
     final incoming = FamilyStoreState.fromJson(decoded);
     final merged = mergeFamilyStates(state, incoming);
     await _commit(merged, bumpSharedTs: true, triggerSync: true);
+  }
+
+  // ─── v1.1.0 Cookbook View, Supporter & Holiday Planner ───
+  Future<void> setCookbookViewMode(CookbookViewMode mode) => _commit(
+        state.copyWith(cookbookViewMode: mode),
+        bumpSharedTs: false,
+        triggerSync: false,
+      );
+
+  Future<void> unlockSupporter(String kind) {
+    final now = _nowMs();
+    return _commit(
+      state.copyWith(
+        supporterUnlocked: true,
+        supporterKind: kind,
+        supporterUpdatedAt: now,
+      ),
+    );
+  }
+
+  Future<void> markRecipeCooked(String recipeId) {
+    final now = _nowMs();
+    final nextList = [
+      for (final r in state.recipes)
+        if (r.id == recipeId)
+          r.copyWith(
+            cookedCount: r.cookedCount + 1,
+            lastCookedAt: now,
+            updatedAt: now,
+          )
+        else
+          r,
+    ];
+    return _commit(state.copyWith(recipes: nextList));
+  }
+
+  Future<void> updateHolidayPlan(HolidayPlan plan) {
+    final now = _nowMs();
+    return _commit(
+      state.copyWith(holidayPlan: plan.copyWith(updatedAt: now)),
+    );
+  }
+
+  Future<void> toggleHolidayTask(String taskId) {
+    final nextTasks = [
+      for (final t in state.holidayPlan.tasks)
+        if (t.id == taskId) t.copyWith(done: !t.done) else t,
+    ];
+    return updateHolidayPlan(state.holidayPlan.copyWith(tasks: nextTasks));
+  }
+
+  Future<void> assignHolidayTaskMember(String taskId, String memberId) {
+    final nextTasks = [
+      for (final t in state.holidayPlan.tasks)
+        if (t.id == taskId) t.copyWith(assigneeMemberId: memberId) else t,
+    ];
+    return updateHolidayPlan(state.holidayPlan.copyWith(tasks: nextTasks));
   }
 }
 

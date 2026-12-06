@@ -4,9 +4,11 @@ import 'package:uuid/uuid.dart';
 import '../l10n/app_strings.dart';
 import '../models/models.dart';
 import '../services/nutrition_calculator.dart';
+import '../services/platform_helper.dart';
 import '../services/recipe_parser.dart';
 import '../theme/app_theme.dart';
 import 'glass_card.dart';
+import 'recipe_photo.dart';
 
 class RecipeEditorSheet extends StatefulWidget {
   final List<ProductItem> products;
@@ -34,6 +36,7 @@ class _RecipeEditorSheetState extends State<RecipeEditorSheet> {
 
   late final TextEditingController _titleCtrl;
   late final TextEditingController _stepsCtrl;
+  late final TextEditingController _photoCtrl;
   final _prodSearchCtrl = TextEditingController();
   final _amountCtrl = TextEditingController(text: '200');
   final _pasteCtrl = TextEditingController();
@@ -54,6 +57,7 @@ class _RecipeEditorSheetState extends State<RecipeEditorSheet> {
     final r = widget.initialRecipe;
     _titleCtrl = TextEditingController(text: r?.title ?? '');
     _stepsCtrl = TextEditingController(text: r == null ? '' : r.steps.join('\n'));
+    _photoCtrl = TextEditingController(text: r?.imagePath ?? '');
     _category = r?.category ?? RecipeCategory.mains;
     _servings = r?.servings ?? 4;
     _prepMin = r?.prepMinutes ?? 10;
@@ -66,6 +70,7 @@ class _RecipeEditorSheetState extends State<RecipeEditorSheet> {
   void dispose() {
     _titleCtrl.dispose();
     _stepsCtrl.dispose();
+    _photoCtrl.dispose();
     _prodSearchCtrl.dispose();
     _amountCtrl.dispose();
     _pasteCtrl.dispose();
@@ -167,6 +172,7 @@ class _RecipeEditorSheetState extends State<RecipeEditorSheet> {
       cookMinutes: _cookMin,
       ingredients: _ingredients,
       steps: steps,
+      imagePath: _photoCtrl.text.trim(),
       isFavorite: widget.initialRecipe?.isFavorite ?? false,
       authorMemberId: widget.initialRecipe?.authorMemberId ?? widget.authorMemberId,
       createdAt: widget.initialRecipe?.createdAt ?? now,
@@ -267,6 +273,64 @@ class _RecipeEditorSheetState extends State<RecipeEditorSheet> {
                                   ? 'Например: Сырники в духовке'
                                   : 'e.g. Baked chicken bowls',
                             ),
+                          ),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              SizedBox(
+                                width: 128,
+                                child: RecipePhotoBanner(
+                                  imagePath: _photoCtrl.text.trim(),
+                                  category: _category,
+                                  height: 76,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 6,
+                                      children: [
+                                        ActionPillButton(
+                                          label: s.pickPhoto,
+                                          icon: Icons.photo_library_outlined,
+                                          accent: AppColors.cyan,
+                                          onTap: () async {
+                                            final path =
+                                                await PlatformHelper.pickAndCopyDishPhoto();
+                                            if (path != null && mounted) {
+                                              setState(() => _photoCtrl.text = path);
+                                            }
+                                          },
+                                        ),
+                                        if (_photoCtrl.text.trim().isNotEmpty)
+                                          ActionPillButton(
+                                            label: s.removePhoto,
+                                            accent: AppColors.rose,
+                                            onTap: () =>
+                                                setState(() => _photoCtrl.clear()),
+                                          ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 6),
+                                    TextField(
+                                      controller: _photoCtrl,
+                                      onChanged: (_) => setState(() {}),
+                                      style: const TextStyle(
+                                          color: AppColors.textBody, fontSize: 12),
+                                      decoration: InputDecoration(
+                                        isDense: true,
+                                        hintText: s.photoUrlHint,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
                           const SizedBox(height: 12),
                           Wrap(

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/services.dart';
+import 'package:path/path.dart' as p;
 
 class PlatformHelper {
   static const _channel = MethodChannel('ru.dimsotis.chto_pozhrat/platform');
@@ -26,6 +27,32 @@ class PlatformHelper {
       }
     }
     return Directory.systemTemp;
+  }
+
+  static Future<String?> pickAndCopyDishPhoto() async {
+    try {
+      final picked = await _channel.invokeMethod<String>('pickImage');
+      if (picked == null || picked.trim().isEmpty) return null;
+      final src = File(picked);
+      if (!await src.exists()) return null;
+
+      if (Platform.isAndroid) {
+        // MainActivity already copied the image into filesDir/photos
+        return src.path;
+      }
+
+      final appDir = await resolveAppDataDir();
+      final photosDir = Directory(p.join(appDir.path, 'photos'));
+      await photosDir.create(recursive: true);
+      final ext = p.extension(src.path).isEmpty ? '.jpg' : p.extension(src.path);
+      final dest = File(
+        p.join(photosDir.path, 'dish_${DateTime.now().millisecondsSinceEpoch}$ext'),
+      );
+      await src.copy(dest.path);
+      return dest.path;
+    } catch (_) {
+      return null;
+    }
   }
 
   static Future<void> openExternalUrl(String url) async {

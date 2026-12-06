@@ -32,7 +32,11 @@ class S {
   String get servingsWord => isRu ? 'порц.' : 'serv.';
 
   // Recipes & Smart Paste
-  String get newRecipe => isRu ? '+ Новый рецепт' : '+ New Recipe';
+  String get newRecipe => isRu ? 'Новый рецепт' : 'New Recipe';
+  String get pickPhoto => isRu ? 'Выбрать фото' : 'Choose photo';
+  String get removePhoto => isRu ? 'Убрать фото' : 'Remove';
+  String get photoUrlHint =>
+      isRu ? 'Или вставьте ссылку на фото (https://...)' : 'Or paste image URL (https://...)';
   String get builderTab => isRu ? 'Конструктор' : 'Builder';
   String get smartPasteTab => isRu ? 'Умная вставка' : 'Smart Paste';
   String get wantThisWeek => isRu ? 'Хочу' : 'Want';
@@ -158,5 +162,61 @@ class S {
         SyncMode.lanHub => isRu ? 'Главный хаб по Wi‑Fi (это устройство)' : 'Home Wi‑Fi Hub (this device)',
         SyncMode.lanClient => isRu ? 'Подключение к хабу по Wi‑Fi' : 'Connect to Home Wi‑Fi Hub',
         SyncMode.remoteServer => isRu ? 'Облачный / NAS сервер (4G + Wi‑Fi)' : 'NAS / Cloudflare Server (anywhere)',
+      };
+
+  // v1.1.0 Cookbook views, Secrets, Holiday mode & Supporter
+  String get recipesSubTab => isRu ? '📖 Рецепты' : '📖 Recipes';
+  String get secretsSubTab => isRu ? '💡 Секреты' : '💡 Secrets';
+  String get weekModeTab => isRu ? '📅 Меню недели' : '📅 Week Menu';
+  String get holidayModeTab => isRu ? '🎉 Праздничный стол' : '🎉 Holiday Feast';
+  String get cookbookViewLabel => isRu ? 'Вид книги рецептов' : 'Cookbook View Layout';
+  String get supporterTitle => isRu ? '✨ Семейный Плюс' : '✨ Family Plus';
+  String get cookedToday => isRu ? 'Приготовили сегодня' : 'Cooked today';
+  String get chefSecretsTitle => isRu ? 'Секреты шефа' : 'Chef Secrets';
+
+  String viewModeName(CookbookViewMode v) => switch (v) {
+        CookbookViewMode.hybrid => isRu ? 'Гибрид' : 'Hybrid',
+        CookbookViewMode.byCourse => isRu ? 'По курсам' : 'By Course',
+        CookbookViewMode.byProtein => isRu ? 'По белку' : 'By Protein',
+        CookbookViewMode.byScenario => isRu ? 'По сценарию' : 'By Scenario',
+      };
+
+  String proteinName(MainProtein p) => switch (p) {
+        MainProtein.chicken => isRu ? 'Курица' : 'Chicken',
+        MainProtein.turkey => isRu ? 'Индейка' : 'Turkey',
+        MainProtein.beef => isRu ? 'Говядина' : 'Beef',
+        MainProtein.pork => isRu ? 'Свинина' : 'Pork',
+        MainProtein.fish => isRu ? 'Рыба' : 'Fish',
+        MainProtein.dairy => isRu ? 'Яйца / Творог' : 'Eggs / Dairy',
+        MainProtein.veggie => isRu ? 'Овощи / Без мяса' : 'Veggie',
+      };
+
+  String allergenName(Allergen a) => switch (a) {
+        Allergen.nuts => isRu ? 'Орехи' : 'Nuts',
+        Allergen.dairy => isRu ? 'Молочка' : 'Dairy',
+        Allergen.gluten => isRu ? 'Глютен' : 'Gluten',
+        Allergen.eggs => isRu ? 'Яйца' : 'Eggs',
+        Allergen.fishSeafood => isRu ? 'Рыба и море' : 'Seafood',
+        Allergen.soy => isRu ? 'Соя' : 'Soy',
+      };
+
+  String scenarioName(String key) => switch (key) {
+        'quick_15' => isRu ? '⚡ Быстро ≤15 мин' : '⚡ Quick ≤15m',
+        'fit_pp' => isRu ? '🥗 ПП / Дефицит' : '🥗 Fit & Light',
+        'holiday' => isRu ? '🎉 Праздник' : '🎉 Holiday',
+        'prep_ahead' => isRu ? '❄️ На 2+ дня / Впрок' : '❄️ Prep Ahead',
+        'kids' => isRu ? '🧒 Детям' : '🧒 Kids',
+        _ => all,
+      };
+
+  String secretTopicName(String topic) => switch (topic) {
+        'baking' => isRu ? 'Выпечка и хлеб' : 'Baking & Bread',
+        'meat' => isRu ? 'Мясо и птица' : 'Meat & Poultry',
+        'soups' => isRu ? 'Супы' : 'Soups',
+        'breakfast' => isRu ? 'Завтраки' : 'Breakfasts',
+        'salads' => isRu ? 'Салаты и томаты' : 'Salads',
+        'sides' => isRu ? 'Гарниры и овощи' : 'Sides & Veggies',
+        'prep' => isRu ? 'Заготовки впрок' : 'Meal Prep',
+        _ => all,
       };
 }

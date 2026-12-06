@@ -45,7 +45,29 @@ FamilyStoreState mergeFamilyStates(
   final maxTs =
       local.updatedAt > remote.updatedAt ? local.updatedAt : remote.updatedAt;
 
+  final supporterUnlocked = local.supporterUnlocked || remote.supporterUnlocked;
+  final useRemoteSupporter = remote.supporterUpdatedAt > local.supporterUpdatedAt;
+  final supporterKind = supporterUnlocked
+      ? (useRemoteSupporter
+          ? remote.supporterKind
+          : (local.supporterKind.isNotEmpty
+              ? local.supporterKind
+              : remote.supporterKind))
+      : '';
+  final supporterUpdatedAt =
+      local.supporterUpdatedAt > remote.supporterUpdatedAt
+          ? local.supporterUpdatedAt
+          : remote.supporterUpdatedAt;
+
+  final holidayPlan = remote.holidayPlan.updatedAt > local.holidayPlan.updatedAt
+      ? remote.holidayPlan
+      : local.holidayPlan;
+
   return local.copyWith(
+    supporterUnlocked: supporterUnlocked,
+    supporterKind: supporterKind,
+    supporterUpdatedAt: supporterUpdatedAt,
+    holidayPlan: holidayPlan,
     products: mergeList(
       local.products,
       remote.products,

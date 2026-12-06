@@ -68,6 +68,32 @@ enum SyncMode {
   remoteServer,
 }
 
+enum CookbookViewMode {
+  hybrid,
+  byCourse,
+  byProtein,
+  byScenario,
+}
+
+enum MainProtein {
+  chicken,
+  turkey,
+  beef,
+  pork,
+  fish,
+  dairy,
+  veggie,
+}
+
+enum Allergen {
+  nuts,
+  dairy,
+  gluten,
+  eggs,
+  fishSeafood,
+  soy,
+}
+
 T _enumByName<T extends Enum>(List<T> values, Object? raw, T fallback) {
   if (raw is String) {
     for (final v in values) {
@@ -256,14 +282,25 @@ class Recipe {
   final String id;
   final String title;
   final RecipeCategory category;
+  final MainProtein mainProtein;
+  final List<Allergen> allergens;
   final List<String> tags;
   final int servings;
   final int prepMinutes;
   final int cookMinutes;
+  final int activeMinutes;
+  final bool canPrepAhead;
   final List<RecipeIngredient> ingredients;
   final List<String> steps;
+  final List<String> chefSecretIds;
+  final List<String> substitutions;
+  final String imagePath;
   final String note;
   final bool isFavorite;
+  final int cookedCount;
+  final int? lastCookedAt;
+  final String sourceAuthor;
+  final bool isPlusPack;
   final String authorMemberId;
   final int createdAt;
   final int updatedAt;
@@ -273,19 +310,30 @@ class Recipe {
     required this.id,
     required this.title,
     this.category = RecipeCategory.mains,
+    this.mainProtein = MainProtein.chicken,
+    this.allergens = const [],
     this.tags = const [],
     this.servings = 4,
     this.prepMinutes = 15,
     this.cookMinutes = 25,
+    int? activeMinutes,
+    this.canPrepAhead = false,
     this.ingredients = const [],
     this.steps = const [],
+    this.chefSecretIds = const [],
+    this.substitutions = const [],
+    this.imagePath = '',
     this.note = '',
     this.isFavorite = false,
+    this.cookedCount = 0,
+    this.lastCookedAt,
+    this.sourceAuthor = '',
+    this.isPlusPack = false,
     this.authorMemberId = 'mom',
     this.createdAt = 0,
     this.updatedAt = 0,
     this.deleted = false,
-  });
+  }) : activeMinutes = activeMinutes ?? prepMinutes;
 
   int get totalMinutes => prepMinutes + cookMinutes;
 
@@ -293,14 +341,25 @@ class Recipe {
     String? id,
     String? title,
     RecipeCategory? category,
+    MainProtein? mainProtein,
+    List<Allergen>? allergens,
     List<String>? tags,
     int? servings,
     int? prepMinutes,
     int? cookMinutes,
+    int? activeMinutes,
+    bool? canPrepAhead,
     List<RecipeIngredient>? ingredients,
     List<String>? steps,
+    List<String>? chefSecretIds,
+    List<String>? substitutions,
+    String? imagePath,
     String? note,
     bool? isFavorite,
+    int? cookedCount,
+    int? lastCookedAt,
+    String? sourceAuthor,
+    bool? isPlusPack,
     String? authorMemberId,
     int? createdAt,
     int? updatedAt,
@@ -310,14 +369,25 @@ class Recipe {
         id: id ?? this.id,
         title: title ?? this.title,
         category: category ?? this.category,
+        mainProtein: mainProtein ?? this.mainProtein,
+        allergens: allergens ?? this.allergens,
         tags: tags ?? this.tags,
         servings: servings ?? this.servings,
         prepMinutes: prepMinutes ?? this.prepMinutes,
         cookMinutes: cookMinutes ?? this.cookMinutes,
+        activeMinutes: activeMinutes ?? this.activeMinutes,
+        canPrepAhead: canPrepAhead ?? this.canPrepAhead,
         ingredients: ingredients ?? this.ingredients,
         steps: steps ?? this.steps,
+        chefSecretIds: chefSecretIds ?? this.chefSecretIds,
+        substitutions: substitutions ?? this.substitutions,
+        imagePath: imagePath ?? this.imagePath,
         note: note ?? this.note,
         isFavorite: isFavorite ?? this.isFavorite,
+        cookedCount: cookedCount ?? this.cookedCount,
+        lastCookedAt: lastCookedAt ?? this.lastCookedAt,
+        sourceAuthor: sourceAuthor ?? this.sourceAuthor,
+        isPlusPack: isPlusPack ?? this.isPlusPack,
         authorMemberId: authorMemberId ?? this.authorMemberId,
         createdAt: createdAt ?? this.createdAt,
         updatedAt: updatedAt ?? this.updatedAt,
@@ -328,40 +398,70 @@ class Recipe {
         'id': id,
         'title': title,
         'category': category.name,
+        'mainProtein': mainProtein.name,
+        'allergens': allergens.map((e) => e.name).toList(),
         'tags': tags,
         'servings': servings,
         'prepMinutes': prepMinutes,
         'cookMinutes': cookMinutes,
+        'activeMinutes': activeMinutes,
+        'canPrepAhead': canPrepAhead,
         'ingredients': ingredients.map((e) => e.toJson()).toList(),
         'steps': steps,
+        'chefSecretIds': chefSecretIds,
+        'substitutions': substitutions,
+        'imagePath': imagePath,
         'note': note,
         'isFavorite': isFavorite,
+        'cookedCount': cookedCount,
+        'lastCookedAt': lastCookedAt,
+        'sourceAuthor': sourceAuthor,
+        'isPlusPack': isPlusPack,
         'authorMemberId': authorMemberId,
         'createdAt': createdAt,
         'updatedAt': updatedAt,
         'deleted': deleted,
       };
 
-  factory Recipe.fromJson(Map<String, dynamic> m) => Recipe(
-        id: (m['id'] as String?) ?? '',
-        title: (m['title'] as String?) ?? '',
-        category: _enumByName(RecipeCategory.values, m['category'], RecipeCategory.mains),
-        tags: ((m['tags'] as List?) ?? const []).map((e) => '$e').toList(),
-        servings: ((m['servings'] as num?)?.toInt() ?? 4).clamp(1, 30),
-        prepMinutes: (m['prepMinutes'] as num?)?.toInt() ?? 10,
-        cookMinutes: (m['cookMinutes'] as num?)?.toInt() ?? 20,
-        ingredients: ((m['ingredients'] as List?) ?? const [])
-            .whereType<Map<String, dynamic>>()
-            .map(RecipeIngredient.fromJson)
-            .toList(),
-        steps: ((m['steps'] as List?) ?? const []).map((e) => '$e').toList(),
-        note: (m['note'] as String?) ?? '',
-        isFavorite: (m['isFavorite'] as bool?) ?? false,
-        authorMemberId: (m['authorMemberId'] as String?) ?? 'mom',
-        createdAt: (m['createdAt'] as num?)?.toInt() ?? 0,
-        updatedAt: (m['updatedAt'] as num?)?.toInt() ?? 0,
-        deleted: (m['deleted'] as bool?) ?? false,
-      );
+  factory Recipe.fromJson(Map<String, dynamic> m) {
+    final prep = (m['prepMinutes'] as num?)?.toInt() ?? 10;
+    return Recipe(
+      id: (m['id'] as String?) ?? '',
+      title: (m['title'] as String?) ?? '',
+      category: _enumByName(RecipeCategory.values, m['category'], RecipeCategory.mains),
+      mainProtein: _enumByName(MainProtein.values, m['mainProtein'], MainProtein.chicken),
+      allergens: ((m['allergens'] as List?) ?? const [])
+          .map((e) => _enumByName(Allergen.values, e, Allergen.dairy))
+          .toSet()
+          .toList(),
+      tags: ((m['tags'] as List?) ?? const []).map((e) => '$e').toList(),
+      servings: ((m['servings'] as num?)?.toInt() ?? 4).clamp(1, 30),
+      prepMinutes: prep,
+      cookMinutes: (m['cookMinutes'] as num?)?.toInt() ?? 20,
+      activeMinutes: (m['activeMinutes'] as num?)?.toInt() ?? prep,
+      canPrepAhead: (m['canPrepAhead'] as bool?) ?? false,
+      ingredients: ((m['ingredients'] as List?) ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map(RecipeIngredient.fromJson)
+          .toList(),
+      steps: ((m['steps'] as List?) ?? const []).map((e) => '$e').toList(),
+      chefSecretIds:
+          ((m['chefSecretIds'] as List?) ?? const []).map((e) => '$e').toList(),
+      substitutions:
+          ((m['substitutions'] as List?) ?? const []).map((e) => '$e').toList(),
+      imagePath: (m['imagePath'] as String?) ?? '',
+      note: (m['note'] as String?) ?? '',
+      isFavorite: (m['isFavorite'] as bool?) ?? false,
+      cookedCount: (m['cookedCount'] as num?)?.toInt() ?? 0,
+      lastCookedAt: (m['lastCookedAt'] as num?)?.toInt(),
+      sourceAuthor: (m['sourceAuthor'] as String?) ?? '',
+      isPlusPack: (m['isPlusPack'] as bool?) ?? false,
+      authorMemberId: (m['authorMemberId'] as String?) ?? 'mom',
+      createdAt: (m['createdAt'] as num?)?.toInt() ?? 0,
+      updatedAt: (m['updatedAt'] as num?)?.toInt() ?? 0,
+      deleted: (m['deleted'] as bool?) ?? false,
+    );
+  }
 }
 
 class FamilyMember {
@@ -823,6 +923,155 @@ class SyncConfig {
       );
 }
 
+class CulinarySecret {
+  final String id;
+  final String title;
+  final String topic;
+  final String shortRule;
+  final String details;
+  final String sourceAuthor;
+  final List<String> relatedRecipeIds;
+  final bool isPlusPack;
+
+  const CulinarySecret({
+    required this.id,
+    required this.title,
+    required this.topic,
+    required this.shortRule,
+    required this.details,
+    this.sourceAuthor = '',
+    this.relatedRecipeIds = const [],
+    this.isPlusPack = true,
+  });
+}
+
+class HolidayTask {
+  final String id;
+  final int dayOffset;
+  final String title;
+  final String assigneeMemberId;
+  final bool done;
+  final String? recipeId;
+
+  const HolidayTask({
+    required this.id,
+    required this.dayOffset,
+    required this.title,
+    this.assigneeMemberId = 'mom',
+    this.done = false,
+    this.recipeId,
+  });
+
+  HolidayTask copyWith({
+    String? id,
+    int? dayOffset,
+    String? title,
+    String? assigneeMemberId,
+    bool? done,
+    String? recipeId,
+  }) =>
+      HolidayTask(
+        id: id ?? this.id,
+        dayOffset: dayOffset ?? this.dayOffset,
+        title: title ?? this.title,
+        assigneeMemberId: assigneeMemberId ?? this.assigneeMemberId,
+        done: done ?? this.done,
+        recipeId: recipeId ?? this.recipeId,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'dayOffset': dayOffset,
+        'title': title,
+        'assigneeMemberId': assigneeMemberId,
+        'done': done,
+        'recipeId': recipeId,
+      };
+
+  factory HolidayTask.fromJson(Map<String, dynamic> m) => HolidayTask(
+        id: (m['id'] as String?) ?? '',
+        dayOffset: ((m['dayOffset'] as num?)?.toInt() ?? 0).clamp(-2, 0),
+        title: (m['title'] as String?) ?? '',
+        assigneeMemberId: (m['assigneeMemberId'] as String?) ?? 'mom',
+        done: (m['done'] as bool?) ?? false,
+        recipeId: m['recipeId'] as String?,
+      );
+}
+
+class HolidayPlan {
+  final String eventTitle;
+  final int adultsCount;
+  final int kidsCount;
+  final List<Allergen> excludedAllergens;
+  final bool budgetMode;
+  final List<String> selectedRecipeIds;
+  final List<HolidayTask> tasks;
+  final int updatedAt;
+
+  const HolidayPlan({
+    this.eventTitle = 'Праздничный стол',
+    this.adultsCount = 4,
+    this.kidsCount = 2,
+    this.excludedAllergens = const [],
+    this.budgetMode = false,
+    this.selectedRecipeIds = const [],
+    this.tasks = const [],
+    this.updatedAt = 0,
+  });
+
+  int get totalGuests => adultsCount + kidsCount;
+
+  HolidayPlan copyWith({
+    String? eventTitle,
+    int? adultsCount,
+    int? kidsCount,
+    List<Allergen>? excludedAllergens,
+    bool? budgetMode,
+    List<String>? selectedRecipeIds,
+    List<HolidayTask>? tasks,
+    int? updatedAt,
+  }) =>
+      HolidayPlan(
+        eventTitle: eventTitle ?? this.eventTitle,
+        adultsCount: adultsCount ?? this.adultsCount,
+        kidsCount: kidsCount ?? this.kidsCount,
+        excludedAllergens: excludedAllergens ?? this.excludedAllergens,
+        budgetMode: budgetMode ?? this.budgetMode,
+        selectedRecipeIds: selectedRecipeIds ?? this.selectedRecipeIds,
+        tasks: tasks ?? this.tasks,
+        updatedAt: updatedAt ?? this.updatedAt,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'eventTitle': eventTitle,
+        'adultsCount': adultsCount,
+        'kidsCount': kidsCount,
+        'excludedAllergens': excludedAllergens.map((e) => e.name).toList(),
+        'budgetMode': budgetMode,
+        'selectedRecipeIds': selectedRecipeIds,
+        'tasks': tasks.map((e) => e.toJson()).toList(),
+        'updatedAt': updatedAt,
+      };
+
+  factory HolidayPlan.fromJson(Map<String, dynamic> m) => HolidayPlan(
+        eventTitle: (m['eventTitle'] as String?) ?? 'Праздничный стол',
+        adultsCount: ((m['adultsCount'] as num?)?.toInt() ?? 4).clamp(1, 40),
+        kidsCount: ((m['kidsCount'] as num?)?.toInt() ?? 2).clamp(0, 30),
+        excludedAllergens: ((m['excludedAllergens'] as List?) ?? const [])
+            .map((e) => _enumByName(Allergen.values, e, Allergen.nuts))
+            .toSet()
+            .toList(),
+        budgetMode: (m['budgetMode'] as bool?) ?? false,
+        selectedRecipeIds:
+            ((m['selectedRecipeIds'] as List?) ?? const []).map((e) => '$e').toList(),
+        tasks: ((m['tasks'] as List?) ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(HolidayTask.fromJson)
+            .toList(),
+        updatedAt: (m['updatedAt'] as num?)?.toInt() ?? 0,
+      );
+}
+
 class FamilyStoreState {
   final int schemaVersion;
   final String lang;
@@ -830,6 +1079,11 @@ class FamilyStoreState {
   final String currentWeekKey;
   final bool hidePantryInShopping;
   final int lastUpdateCheckTs;
+  final CookbookViewMode cookbookViewMode;
+  final bool supporterUnlocked;
+  final String supporterKind;
+  final int supporterUpdatedAt;
+  final HolidayPlan holidayPlan;
   final List<ProductItem> products;
   final List<Recipe> recipes;
   final List<FamilyMember> members;
@@ -842,12 +1096,17 @@ class FamilyStoreState {
   final int updatedAt;
 
   const FamilyStoreState({
-    this.schemaVersion = 1,
+    this.schemaVersion = 2,
     this.lang = 'ru',
     this.activeMemberId = 'mom',
     this.currentWeekKey = '2026-W50',
     this.hidePantryInShopping = true,
     this.lastUpdateCheckTs = 0,
+    this.cookbookViewMode = CookbookViewMode.hybrid,
+    this.supporterUnlocked = false,
+    this.supporterKind = '',
+    this.supporterUpdatedAt = 0,
+    this.holidayPlan = const HolidayPlan(),
     this.products = const [],
     this.recipes = const [],
     this.members = const [],
@@ -867,6 +1126,11 @@ class FamilyStoreState {
     String? currentWeekKey,
     bool? hidePantryInShopping,
     int? lastUpdateCheckTs,
+    CookbookViewMode? cookbookViewMode,
+    bool? supporterUnlocked,
+    String? supporterKind,
+    int? supporterUpdatedAt,
+    HolidayPlan? holidayPlan,
     List<ProductItem>? products,
     List<Recipe>? recipes,
     List<FamilyMember>? members,
@@ -885,6 +1149,11 @@ class FamilyStoreState {
         currentWeekKey: currentWeekKey ?? this.currentWeekKey,
         hidePantryInShopping: hidePantryInShopping ?? this.hidePantryInShopping,
         lastUpdateCheckTs: lastUpdateCheckTs ?? this.lastUpdateCheckTs,
+        cookbookViewMode: cookbookViewMode ?? this.cookbookViewMode,
+        supporterUnlocked: supporterUnlocked ?? this.supporterUnlocked,
+        supporterKind: supporterKind ?? this.supporterKind,
+        supporterUpdatedAt: supporterUpdatedAt ?? this.supporterUpdatedAt,
+        holidayPlan: holidayPlan ?? this.holidayPlan,
         products: products ?? this.products,
         recipes: recipes ?? this.recipes,
         members: members ?? this.members,
@@ -901,6 +1170,10 @@ class FamilyStoreState {
   /// (excludes per-device local UI/transport settings).
   Map<String, dynamic> toSyncPayloadJson() => {
         'schemaVersion': schemaVersion,
+        'supporterUnlocked': supporterUnlocked,
+        'supporterKind': supporterKind,
+        'supporterUpdatedAt': supporterUpdatedAt,
+        'holidayPlan': holidayPlan.toJson(),
         'products': products.map((e) => e.toJson()).toList(),
         'recipes': recipes.map((e) => e.toJson()).toList(),
         'members': members.map((e) => e.toJson()).toList(),
@@ -920,6 +1193,7 @@ class FamilyStoreState {
         'currentWeekKey': currentWeekKey,
         'hidePantryInShopping': hidePantryInShopping,
         'lastUpdateCheckTs': lastUpdateCheckTs,
+        'cookbookViewMode': cookbookViewMode.name,
         'syncConfig': syncConfig.toJson(),
       };
 
@@ -935,12 +1209,23 @@ class FamilyStoreState {
       }
     }
     return FamilyStoreState(
-      schemaVersion: (m['schemaVersion'] as num?)?.toInt() ?? 1,
+      schemaVersion: (m['schemaVersion'] as num?)?.toInt() ?? 2,
       lang: (m['lang'] as String?) ?? 'ru',
       activeMemberId: (m['activeMemberId'] as String?) ?? 'mom',
       currentWeekKey: (m['currentWeekKey'] as String?) ?? '2026-W50',
       hidePantryInShopping: (m['hidePantryInShopping'] as bool?) ?? true,
       lastUpdateCheckTs: (m['lastUpdateCheckTs'] as num?)?.toInt() ?? 0,
+      cookbookViewMode: _enumByName(
+        CookbookViewMode.values,
+        m['cookbookViewMode'],
+        CookbookViewMode.hybrid,
+      ),
+      supporterUnlocked: (m['supporterUnlocked'] as bool?) ?? false,
+      supporterKind: (m['supporterKind'] as String?) ?? '',
+      supporterUpdatedAt: (m['supporterUpdatedAt'] as num?)?.toInt() ?? 0,
+      holidayPlan: m['holidayPlan'] is Map<String, dynamic>
+          ? HolidayPlan.fromJson(m['holidayPlan'] as Map<String, dynamic>)
+          : const HolidayPlan(),
       products: ((m['products'] as List?) ?? const [])
           .whereType<Map<String, dynamic>>()
           .map(ProductItem.fromJson)
