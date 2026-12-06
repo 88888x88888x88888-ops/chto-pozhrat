@@ -2261,6 +2261,41 @@ final List<Recipe> kSeedRecipes = [
     ],
     updatedAt: 2,
   ),
+  Recipe(
+    id: 'rec_psyllium_flatbread',
+    title: 'ПП-лепёшка на псиллиуме (в заморозку)',
+    imagePath: 'asset:assets/dishes/rec_psyllium_flatbread.jpg',
+    category: RecipeCategory.fitLight,
+    mainProtein: MainProtein.dairy,
+    allergens: const [Allergen.dairy, Allergen.gluten],
+    tags: const ['ПП / Похудение', 'Завтрак', 'Быстро', 'Заготовка', 'Из Threads'],
+    servings: 3,
+    prepMinutes: 12,
+    cookMinutes: 5,
+    activeMinutes: 7,
+    canPrepAhead: true,
+    sourceAuthor: '@viktoria_dob (EIgTQrtvZ)',
+    substitutions: const [
+      'Для минимума калорий (~38 ккал/шт) используйте греческий йогурт 1%; с обычным Teos 2% калорийность выше незначительно',
+      'Идея начинки с фото: творожный сыр, тунец/паштет, ломтики авокадо, соус терияки и микс кунжута',
+    ],
+    isPlusPack: false,
+    ingredients: [
+      _ing('pf1', 'yogurt_greek', 'Греческий йогурт (1–2%)', 150),
+      _ing('pf2', 'flour_wheat', 'Мука пшеничная', 15),
+      _ing('pf3', 'psyllium', 'Псиллиум', 12),
+      _ing('pf4', 'water', 'Вода (при необходимости)', 20, MeasureUnit.ml),
+      _ing('pf5', 'salt', 'Соль', 1, MeasureUnit.pinch),
+    ],
+    steps: const [
+      'Смешайте греческий йогурт, муку, псиллиум, соль и при необходимости немного воды до однородного теста.',
+      'Оставьте тесто на 10 минут, чтобы псиллиум хорошо набух.',
+      'Разделите массу на 3 части и тонко раскатайте каждую между листами пергамента или пищевой плёнки.',
+      'Уберите заготовки в морозилку (удобно делать сразу на неделю вперёд — завтрак собирается за 5 минут).',
+      'Обжаривайте лепёшки на сухой разогретой сковороде с двух сторон до лёгкой румяности и подавайте с любимой начинкой.',
+    ],
+    updatedAt: 16,
+  ),
 ];
 
 final List<FamilyMember> kSeedMembers = [

@@ -235,4 +235,5 @@ final List<ProductItem> kSeedProducts = [
   _p('sushki', 'Сушки / баранки (пресные или ванильные)', 'Russian sushki bread rings', ProductCategory.bakery, 330, 10.5, 1.5, 69.0, aliases: ['сушки', 'баранки', 'бублики']),
   _p('halva', 'Халва (подсолнечная / кунжутная)', 'Halva', ProductCategory.sweetsDrinks, 523, 12.7, 29.7, 50.6, aliases: ['халва', 'халва подсолнечная', 'халва тахинная']),
   _p('stewed_beef', 'Тушёнка говяжья (ГОСТ, 1 банка)', 'Canned stewed beef (tushonka)', ProductCategory.meat, 213, 16.8, 17.0, 0.0, aliases: ['тушенка', 'тушёнка', 'говядина тушеная', 'консервы мясные'], piece: 338),
+  _p('psyllium', 'Псиллиум (шелуха подорожника)', 'Psyllium husk', ProductCategory.grains, 180, 1.5, 0.5, 3.5, aliases: ['псиллиум', 'шелуха подорожника', 'клетчатка псиллиум'], tbsp: 6),
 ];
