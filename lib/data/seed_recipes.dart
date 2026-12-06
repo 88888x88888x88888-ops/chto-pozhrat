@@ -2655,6 +2655,43 @@ final List<Recipe> kSeedRecipes = [
     ],
     updatedAt: 25,
   ),
+  Recipe(
+    id: 'rec_curd_cookie_cutouts',
+    title: 'Творожное печенье из 2 пачек творога (фигурное, мягкое внутри)',
+    imagePath: 'asset:assets/dishes/rec_curd_cookie_cutouts.jpg',
+    category: RecipeCategory.baking,
+    mainProtein: MainProtein.dairy,
+    allergens: const [Allergen.dairy, Allergen.eggs, Allergen.gluten],
+    tags: const ['Детское', 'Выпечка', 'Семейное', 'Из Threads'],
+    servings: 10,
+    prepMinutes: 15,
+    cookMinutes: 18,
+    activeMinutes: 15,
+    canPrepAhead: true,
+    sourceAuthor: '@colorkitchenn (Gtypq1GVu)',
+    substitutions: const [
+      'Сливочное масло заранее доведите до комнатной температуры, а зернистый творог можно протереть или брать в брикетах для идеально нежной текстуры',
+      'По желанию посыпьте заготовки перед выпечкой сахаром с корицей; отличный простой рецепт, чтобы вырезать фигурки вместе с детьми',
+    ],
+    isPlusPack: false,
+    ingredients: [
+      _ing('cc1', 'tvorog_5', 'Творог (2 пачки)', 300),
+      _ing('cc2', 'butter', 'Масло сливочное (мягкое)', 150),
+      _ing('cc3', 'egg', 'Яйцо (1 целое + 1 желток)', 1.5, MeasureUnit.pcs),
+      _ing('cc4', 'flour_wheat', 'Мука пшеничная', 400),
+      _ing('cc5', 'sugar', 'Сахар', 100),
+      _ing('cc6', 'baking_powder', 'Разрыхлитель (8 г) и ваниль по вкусу', 2, MeasureUnit.tsp),
+      _ing('cc7', 'salt', 'Соль', 1, MeasureUnit.pinch),
+    ],
+    steps: const [
+      'Взбейте миксером размягчённое сливочное масло (150 г) с сахаром (100 г), щепоткой соли и ванилью до пышности.',
+      'Добавьте 1 целое яйцо, 1 желток и 300 г творога, снова взбейте миксером до однородной кремовой массы.',
+      'Смешайте в отдельной миске 400 г муки и 8 г разрыхлителя, всыпьте к творожно-масляной основе и замесите мягкое эластичное тесто.',
+      'Раскатайте тесто скалкой в ровный пласт толщиной около 5–7 мм и вырежьте фигурное печенье формочками (сердечки, звёздочки, кролики).',
+      'Выложите заготовки на противень с пергаментом и выпекайте при 180 °C около 15–18 минут до лёгкого золотистого румянца.',
+    ],
+    updatedAt: 26,
+  ),
 ];
 
 final List<FamilyMember> kSeedMembers = [
