@@ -12,6 +12,7 @@ import 'package:chto_pozhrat/services/cookbook_share_service.dart';
 import 'package:chto_pozhrat/services/store_repository.dart';
 import 'package:chto_pozhrat/services/surprise_menu_generator.dart';
 import 'package:chto_pozhrat/services/threads_importer.dart';
+import 'package:chto_pozhrat/widgets/recipe_editor_sheet.dart';
 import 'package:chto_pozhrat/widgets/supporter_dialog.dart';
 
 void main() {
@@ -229,5 +230,44 @@ void main() {
 
     expect(find.text('Вариант меню для семьи'), findsOneWidget);
     expect(find.text('Применить меню'), findsOneWidget);
+  });
+
+  testWidgets('RecipeEditorSheet quick-add chips use smart unit defaults and steppers work',
+      (tester) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RecipeEditorSheet(
+          products: kSeedProducts,
+          authorMemberId: 'mom',
+          isRu: true,
+          onSave: (_) {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('+ Лук репчатый'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('+ Морковь'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('+ Куриное филе'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('1 шт'), findsNWidgets(2));
+    expect(find.text('200 г'), findsOneWidget);
+    expect(find.text('200 шт'), findsNothing);
+    // 90g onion + 110g carrot + 200g chicken = 400g total -> 100g per serving (of 4)
+    expect(find.textContaining('Всё блюдо: 400 г'), findsOneWidget);
+    expect(find.textContaining('На 1 порцию (из 4): 100 г'), findsOneWidget);
+
+    // Stepper + increases first piece ingredient (onion) from 1 шт to 2 шт (+90g total)
+    await tester.tap(find.byIcon(Icons.add_rounded).at(1));
+    await tester.pumpAndSettle();
+    expect(find.text('2 шт'), findsOneWidget);
+    expect(find.textContaining('Всё блюдо: 490 г'), findsOneWidget);
   });
 }

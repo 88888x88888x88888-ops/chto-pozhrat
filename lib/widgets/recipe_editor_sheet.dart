@@ -58,6 +58,7 @@ class _RecipeEditorSheetState extends State<RecipeEditorSheet> {
   late List<RecipeIngredient> _ingredients;
   MeasureUnit _selectedUnit = MeasureUnit.g;
   ProductItem? _selectedProduct;
+  bool _amountEditedByUser = false;
   ParsedRecipeResult? _parsedPreview;
   ThreadsImportResult? _threadsPreview;
   bool _threadsBusy = false;
@@ -98,11 +99,123 @@ class _RecipeEditorSheetState extends State<RecipeEditorSheet> {
           if (!p.deleted) p.id: p,
       };
 
-  void _addProductIngredient(ProductItem p) {
-    final amt = double.tryParse(_amountCtrl.text.replaceAll(',', '.')) ??
-        (p.defaultUnit == MeasureUnit.pcs || p.defaultUnit == MeasureUnit.tbsp
-            ? 2
-            : 150);
+  double _defaultQuickAmount(ProductItem p) => switch (p.defaultUnit) {
+        MeasureUnit.pcs => p.id == 'egg' ? 2.0 : 1.0,
+        MeasureUnit.tbsp ||
+        MeasureUnit.tsp ||
+        MeasureUnit.cup ||
+        MeasureUnit.pinch =>
+          1.0,
+        MeasureUnit.ml || MeasureUnit.g => 200.0,
+      };
+
+  double _stepForUnit(MeasureUnit u, double current) => switch (u) {
+        MeasureUnit.g || MeasureUnit.ml => 50.0,
+        _ => (current - current.roundToDouble()).abs() > 0.01 ? 0.5 : 1.0,
+      };
+
+  String _fmtAmt(double v) =>
+      v == v.roundToDouble() ? v.round().toString() : v.toStringAsFixed(1);
+
+  void _stepIngredient(int idx, double delta) {
+    final ing = _ingredients[idx];
+    final minVal = (ing.unit == MeasureUnit.g || ing.unit == MeasureUnit.ml)
+        ? 10.0
+        : 0.5;
+    final nextVal = (ing.amount + delta).clamp(minVal, 10000.0);
+    setState(() {
+      _ingredients = [
+        for (var j = 0; j < _ingredients.length; j++)
+          if (j == idx) ing.copyWith(amount: nextVal) else _ingredients[j],
+      ];
+    });
+  }
+
+  Future<void> _editIngredientQtyDialog(int idx) async {
+    final ing = _ingredients[idx];
+    final s = S(widget.isRu);
+    final qtyCtrl = TextEditingController(text: _fmtAmt(ing.amount));
+    var unit = ing.unit;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          backgroundColor: AppColors.cardElevated,
+          title: Text(
+            ing.customName,
+            style: const TextStyle(color: AppColors.textTitle, fontSize: 16),
+          ),
+          content: Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: qtyCtrl,
+                  autofocus: true,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  style: const TextStyle(color: AppColors.textPrimary),
+                  decoration: InputDecoration(
+                    labelText: widget.isRu ? 'Количество' : 'Quantity',
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              SizedBox(
+                width: 104,
+                child: DropdownButtonFormField<MeasureUnit>(
+                  initialValue: unit,
+                  isExpanded: true,
+                  dropdownColor: AppColors.cardElevated,
+                  items: [
+                    for (final u in MeasureUnit.values)
+                      DropdownMenuItem(value: u, child: Text(s.unitShort(u))),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) setLocal(() => unit = v);
+                  },
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: Text(s.cancel),
+            ),
+            FilledButton(
+              onPressed: () {
+                final parsed = double.tryParse(qtyCtrl.text.replaceAll(',', '.'));
+                if (parsed != null && parsed > 0) {
+                  setState(() {
+                    _ingredients = [
+                      for (var j = 0; j < _ingredients.length; j++)
+                        if (j == idx)
+                          ing.copyWith(amount: parsed, unit: unit)
+                        else
+                          _ingredients[j],
+                    ];
+                  });
+                }
+                Navigator.of(ctx).pop();
+              },
+              child: Text(s.save),
+            ),
+          ],
+        ),
+      ),
+    );
+    qtyCtrl.dispose();
+  }
+
+  void _addProductIngredient(ProductItem p, {bool useSmartDefault = false}) {
+    final bool smart = useSmartDefault || !_amountEditedByUser;
+    final unit = smart ? p.defaultUnit : _selectedUnit;
+    final parsedAmt = double.tryParse(_amountCtrl.text.replaceAll(',', '.'));
+    final amt = smart
+        ? _defaultQuickAmount(p)
+        : (parsedAmt != null && parsedAmt > 0
+            ? parsedAmt
+            : _defaultQuickAmount(p));
     setState(() {
       _ingredients = [
         ..._ingredients,
@@ -111,11 +224,12 @@ class _RecipeEditorSheetState extends State<RecipeEditorSheet> {
           productId: p.id,
           customName: p.displayName(widget.isRu),
           amount: amt,
-          unit: p.defaultUnit == MeasureUnit.g ? _selectedUnit : p.defaultUnit,
+          unit: unit,
         ),
       ];
       _prodSearchCtrl.clear();
       _selectedProduct = null;
+      _amountEditedByUser = false;
     });
   }
 
@@ -144,6 +258,7 @@ class _RecipeEditorSheetState extends State<RecipeEditorSheet> {
         ),
       ];
       _prodSearchCtrl.clear();
+      _amountEditedByUser = false;
     });
   }
 
@@ -444,15 +559,20 @@ class _RecipeEditorSheetState extends State<RecipeEditorSheet> {
                             crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
                               SizedBox(
-                                width: 200,
+                                width: 230,
                                 child: DropdownButtonFormField<RecipeCategory>(
                                   initialValue: _category,
+                                  isExpanded: true,
                                   dropdownColor: AppColors.cardElevated,
                                   items: [
                                     for (final c in RecipeCategory.values)
                                       DropdownMenuItem(
                                         value: c,
-                                        child: Text(s.recipeCatName(c)),
+                                        child: Text(
+                                          s.recipeCatName(c),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
                                       ),
                                   ],
                                   onChanged: (v) {
@@ -503,7 +623,10 @@ class _RecipeEditorSheetState extends State<RecipeEditorSheet> {
                             children: [
                               for (final fp in freqProducts)
                                 InkWell(
-                                  onTap: () => _addProductIngredient(fp),
+                                  onTap: () => _addProductIngredient(
+                                    fp,
+                                    useSmartDefault: true,
+                                  ),
                                   borderRadius: BorderRadius.circular(999),
                                   child: Container(
                                     padding: const EdgeInsets.symmetric(
@@ -549,6 +672,7 @@ class _RecipeEditorSheetState extends State<RecipeEditorSheet> {
                                 width: 80,
                                 child: TextField(
                                   controller: _amountCtrl,
+                                  onChanged: (_) => _amountEditedByUser = true,
                                   keyboardType: const TextInputType.numberWithOptions(
                                       decimal: true),
                                   decoration: InputDecoration(
@@ -558,15 +682,20 @@ class _RecipeEditorSheetState extends State<RecipeEditorSheet> {
                               ),
                               const SizedBox(width: 8),
                               SizedBox(
-                                width: 88,
+                                width: 104,
                                 child: DropdownButtonFormField<MeasureUnit>(
                                   initialValue: _selectedUnit,
+                                  isExpanded: true,
                                   dropdownColor: AppColors.cardElevated,
                                   items: [
                                     for (final u in MeasureUnit.values)
                                       DropdownMenuItem(
                                         value: u,
-                                        child: Text(s.unitShort(u)),
+                                        child: Text(
+                                          s.unitShort(u),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
                                       ),
                                   ],
                                   onChanged: (v) {
@@ -601,18 +730,10 @@ class _RecipeEditorSheetState extends State<RecipeEditorSheet> {
                                         fontSize: 12,
                                       ),
                                     ),
-                                    onPressed: () {
-                                      setState(() {
-                                        _selectedProduct = sg;
-                                        _selectedUnit = sg.defaultUnit;
-                                        _amountCtrl.text =
-                                            sg.defaultUnit == MeasureUnit.pcs ||
-                                                    sg.defaultUnit == MeasureUnit.tbsp
-                                                ? '2'
-                                                : '200';
-                                      });
-                                      _addProductIngredient(sg);
-                                    },
+                                    onPressed: () => _addProductIngredient(
+                                      sg,
+                                      useSmartDefault: !_amountEditedByUser,
+                                    ),
                                   ),
                               ],
                             ),
@@ -652,13 +773,51 @@ class _RecipeEditorSheetState extends State<RecipeEditorSheet> {
                                       ),
                                     ),
                                   ),
-                                  Text(
-                                    '${_ingredients[i].amount} ${s.unitShort(_ingredients[i].unit)}',
-                                    style: const TextStyle(
-                                      color: AppColors.cyan,
-                                      fontWeight: FontWeight.w600,
-                                      fontFeatures: [FontFeature.tabularFigures()],
+                                  IconButton(
+                                    onPressed: () => _stepIngredient(
+                                      i,
+                                      -_stepForUnit(
+                                        _ingredients[i].unit,
+                                        _ingredients[i].amount,
+                                      ),
                                     ),
+                                    icon: const Icon(
+                                      Icons.remove_rounded,
+                                      size: 16,
+                                      color: AppColors.textMeta,
+                                    ),
+                                    visualDensity: VisualDensity.compact,
+                                  ),
+                                  InkWell(
+                                    onTap: () => _editIngredientQtyDialog(i),
+                                    borderRadius: BorderRadius.circular(8),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 6, vertical: 4),
+                                      child: Text(
+                                        '${_fmtAmt(_ingredients[i].amount)} ${s.unitShort(_ingredients[i].unit)}',
+                                        style: const TextStyle(
+                                          color: AppColors.cyan,
+                                          fontWeight: FontWeight.w600,
+                                          fontFeatures: [FontFeature.tabularFigures()],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  IconButton(
+                                    onPressed: () => _stepIngredient(
+                                      i,
+                                      _stepForUnit(
+                                        _ingredients[i].unit,
+                                        _ingredients[i].amount,
+                                      ),
+                                    ),
+                                    icon: const Icon(
+                                      Icons.add_rounded,
+                                      size: 16,
+                                      color: AppColors.textMeta,
+                                    ),
+                                    visualDensity: VisualDensity.compact,
                                   ),
                                   IconButton(
                                     onPressed: () => setState(() {
@@ -683,7 +842,9 @@ class _RecipeEditorSheetState extends State<RecipeEditorSheet> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  '${s.perServing} (${liveNut.perServing.grams.round()} ${s.unitShort(MeasureUnit.g)}):',
+                                  widget.isRu
+                                      ? 'Всё блюдо: ${liveNut.total.grams.round()} г · ${s.perServing} (из $_servings): ${liveNut.perServing.grams.round()} г'
+                                      : 'Whole dish: ${liveNut.total.grams.round()} g · ${s.perServing} (of $_servings): ${liveNut.perServing.grams.round()} g',
                                   style: const TextStyle(
                                     color: AppColors.textMeta,
                                     fontSize: 12,
