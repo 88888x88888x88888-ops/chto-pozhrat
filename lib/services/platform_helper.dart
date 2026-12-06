@@ -1,12 +1,105 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 
 class PlatformHelper {
   static const _channel = MethodChannel('ru.dimsotis.chto_pozhrat/platform');
+  static final Map<String, String> _photoIdCacheIndex = <String, String>{};
+  static final RegExp _syncPhotoIdRx =
+      RegExp(r'/api/photos/([a-f0-9]{32})$', caseSensitive: false);
+
+  static String? extractSyncPhotoId(String url) {
+    final m = _syncPhotoIdRx.firstMatch(url.trim());
+    return m?.group(1)?.toLowerCase();
+  }
+
+  static String mimeTypeForBytesOrPath(Uint8List bytes, String pathOrUrl) {
+    final ext = _detectImageExtension(bytes, '', pathOrUrl);
+    if (ext == '.png') return 'image/png';
+    if (ext == '.webp') return 'image/webp';
+    return 'image/jpeg';
+  }
+
+  static String? cachedPhotoPathSync(String url) {
+    final photoId = extractSyncPhotoId(url);
+    if (photoId == null) return null;
+    final path = _photoIdCacheIndex[photoId];
+    if (path == null || path.isEmpty) return null;
+    return File(path).existsSync() ? path : null;
+  }
+
+  static Future<void> warmPhotoCacheIndex() async {
+    try {
+      final appDir = await resolveAppDataDir();
+      final photosDir = Directory(p.join(appDir.path, 'photos'));
+      if (!await photosDir.exists()) return;
+      final rx = RegExp(r'^cache_([a-f0-9]{32})\.', caseSensitive: false);
+      await for (final ent in photosDir.list()) {
+        if (ent is File) {
+          final name = p.basename(ent.path);
+          final m = rx.firstMatch(name);
+          if (m != null) {
+            _photoIdCacheIndex[m.group(1)!.toLowerCase()] = ent.path;
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
+  static Future<String?> cachePhotoBytes(
+    String photoId,
+    Uint8List bytes,
+    String contentType,
+  ) async {
+    final cleanId = photoId.trim().toLowerCase();
+    if (cleanId.isEmpty || bytes.isEmpty) return null;
+    try {
+      final ext = _detectImageExtension(bytes, contentType.toLowerCase(), '');
+      final appDir = await resolveAppDataDir();
+      final photosDir = Directory(p.join(appDir.path, 'photos'));
+      await photosDir.create(recursive: true);
+      final dest = File(p.join(photosDir.path, 'cache_$cleanId$ext'));
+      if (!await dest.exists()) {
+        await dest.writeAsBytes(bytes, flush: true);
+      }
+      _photoIdCacheIndex[cleanId] = dest.path;
+      return dest.path;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<String?> ensureRemotePhotoCached(String url) async {
+    final trimmed = url.trim();
+    final photoId = extractSyncPhotoId(trimmed);
+    if (photoId == null) return null;
+    final existing = cachedPhotoPathSync(trimmed);
+    if (existing != null) return existing;
+    try {
+      final dio = Dio(
+        BaseOptions(
+          connectTimeout: const Duration(seconds: 10),
+          receiveTimeout: const Duration(seconds: 15),
+          followRedirects: true,
+          responseType: ResponseType.bytes,
+          headers: const {
+            'User-Agent': 'chto-pozhrat/1.3.2',
+          },
+        ),
+      );
+      final resp = await dio.get<List<int>>(trimmed);
+      final raw = resp.data;
+      if (raw == null || raw.isEmpty) return null;
+      final ct = (resp.headers.value('content-type') ?? '').toLowerCase();
+      return await cachePhotoBytes(photoId, Uint8List.fromList(raw), ct);
+    } catch (_) {
+      return null;
+    }
+  }
 
   static Future<Directory> resolveAppDataDir() async {
     if (Platform.isAndroid) {
@@ -244,16 +337,19 @@ class PlatformHelper {
     try {
       final bytes = base64Decode(trimmed.substring(commaIdx + 1));
       if (bytes.isEmpty) return null;
+      final hash = sha256.convert(bytes).toString().substring(0, 16);
       final appDir = await resolveAppDataDir();
       final photosDir = Directory(p.join(appDir.path, 'photos'));
       await photosDir.create(recursive: true);
       final dest = File(
         p.join(
           photosDir.path,
-          '${prefix}_${DateTime.now().millisecondsSinceEpoch}_${bytes.length}$ext',
+          '${prefix}_$hash$ext',
         ),
       );
-      await dest.writeAsBytes(bytes, flush: true);
+      if (!await dest.exists()) {
+        await dest.writeAsBytes(bytes, flush: true);
+      }
       return dest.path;
     } catch (_) {
       return null;

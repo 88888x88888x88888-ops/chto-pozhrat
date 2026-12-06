@@ -1,6 +1,10 @@
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:chto_pozhrat/models/models.dart';
 import 'package:chto_pozhrat/services/store_repository.dart';
 import 'package:chto_pozhrat/services/sync_service.dart';
@@ -254,5 +258,74 @@ void main() {
       nowMs: 1234,
     );
     expect(identical(unchanged, rolled), isTrue);
+  });
+
+  test('LanSyncServer and SyncClient upload, deduplicate, and serve recipe photos', () async {
+    final tempDir = await Directory.systemTemp.createTemp('chto_photo_sync_');
+    final sampleJpg = Uint8List.fromList([0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3, 4, 5, 6]);
+    final expectedId = sha256.convert(sampleJpg).toString().substring(0, 32);
+    final localFile = File(p.join(tempDir.path, 'dish_a.jpg'));
+    await localFile.writeAsBytes(sampleJpg, flush: true);
+
+    const familyCode = 'ABCD-1234-EFGH';
+    final server = LanSyncServer(
+      readState: () => const FamilyStoreState(),
+      onMerge: (incoming) async => incoming,
+      readFamilyCode: () => familyCode,
+      resolvePhotosDir: () async => tempDir,
+    );
+    final port = await server.start(0);
+    final httpClient = HttpClient();
+
+    try {
+      final client = SyncClient();
+      final cachedIds = <String>[];
+      final initialRecipes = [
+        Recipe(id: 'r_local', title: 'Блюдо', imagePath: localFile.path, updatedAt: 10),
+        const Recipe(id: 'r_asset', title: 'Борщ', imagePath: 'asset:assets/dishes/borscht.jpg', updatedAt: 10),
+      ];
+
+      final firstPass = await client.syncLocalPhotosToEndpoint(
+        baseUrl: 'http://127.0.0.1:$port',
+        familyCode: familyCode,
+        recipes: initialRecipes,
+        nowMs: 500,
+        onCacheLocal: (photoId, bytes, ct) async {
+          cachedIds.add('$photoId:$ct:${bytes.length}');
+        },
+      );
+
+      final expectedUrl = 'http://127.0.0.1:$port/api/photos/$expectedId';
+      expect(firstPass[0].imagePath, equals(expectedUrl));
+      expect(firstPass[0].updatedAt, equals(500));
+      expect(firstPass[1].imagePath, equals('asset:assets/dishes/borscht.jpg'));
+      expect(cachedIds, equals(['$expectedId:image/jpeg:${sampleJpg.length}']));
+
+      // Verify GET /api/photos/<id> returns exact bytes and content-type
+      final req = await httpClient.getUrl(Uri.parse(expectedUrl));
+      final resp = await req.close();
+      expect(resp.statusCode, equals(200));
+      expect(resp.headers.contentType?.mimeType, equals('image/jpeg'));
+      final fetchedBytes = await resp.fold<List<int>>([], (a, b) => [...a, ...b]);
+      expect(Uint8List.fromList(fetchedBytes), equals(sampleJpg));
+
+      // Verify /api/photos/exists reports uploaded photo ID
+      final existsReq =
+          await httpClient.postUrl(Uri.parse('http://127.0.0.1:$port/api/photos/exists'));
+      existsReq.headers.set('Content-Type', 'application/json');
+      existsReq.headers.set('X-Family-Token', hashFamilyCode(familyCode));
+      existsReq.write(jsonEncode({'ids': [expectedId, '0' * 32]}));
+      final existsResp = await existsReq.close();
+      expect(existsResp.statusCode, equals(200));
+      final existsJson =
+          jsonDecode(await utf8.decoder.bind(existsResp).join()) as Map<String, dynamic>;
+      expect(existsJson['existing'], equals([expectedId]));
+    } finally {
+      httpClient.close(force: true);
+      await server.stop();
+      if (await tempDir.exists()) {
+        await tempDir.delete(recursive: true);
+      }
+    }
   });
 }

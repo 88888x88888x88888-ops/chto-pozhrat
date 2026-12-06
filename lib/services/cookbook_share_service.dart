@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import '../models/models.dart';
 
@@ -108,6 +109,112 @@ class CookbookShareService {
       exportedAt: DateTime.now().millisecondsSinceEpoch,
       recipes: cleanRecipes,
       customProducts: customProducts,
+    );
+  }
+
+  static String _mimeForPhoto(Uint8List bytes, String pathHint) {
+    if (bytes.length >= 4 &&
+        bytes[0] == 0x89 &&
+        bytes[1] == 0x50 &&
+        bytes[2] == 0x4E &&
+        bytes[3] == 0x47) {
+      return 'image/png';
+    }
+    if (bytes.length >= 12 &&
+        bytes[0] == 0x52 &&
+        bytes[1] == 0x49 &&
+        bytes[2] == 0x46 &&
+        bytes[3] == 0x46 &&
+        bytes[8] == 0x57 &&
+        bytes[9] == 0x45 &&
+        bytes[10] == 0x42 &&
+        bytes[11] == 0x50) {
+      return 'image/webp';
+    }
+    final lower = pathHint.toLowerCase();
+    if (lower.endsWith('.png')) return 'image/png';
+    if (lower.endsWith('.webp')) return 'image/webp';
+    return 'image/jpeg';
+  }
+
+  static Future<CookbookPack> buildPackWithPhotos({
+    required String bookTitle,
+    required String authorName,
+    required List<Recipe> selectedRecipes,
+    required List<ProductItem> allProducts,
+    required Set<String> seedProductIds,
+    Future<Uint8List?> Function(String assetPath)? loadAssetBytes,
+    String? Function(String url)? resolveCachedPhotoForUrl,
+  }) async {
+    final resolvedRecipes = <Recipe>[];
+    for (final r in selectedRecipes) {
+      if (r.deleted) continue;
+      final img = r.imagePath.trim();
+      var packedImg = img;
+
+      if (img.startsWith('data:image/')) {
+        packedImg = img;
+      } else if (img.startsWith('asset:')) {
+        if (loadAssetBytes != null) {
+          final assetPath = img.substring('asset:'.length);
+          try {
+            final bytes = await loadAssetBytes(assetPath);
+            if (bytes != null && bytes.isNotEmpty) {
+              final mime = _mimeForPhoto(bytes, assetPath);
+              packedImg = 'data:$mime;base64,${base64Encode(bytes)}';
+            }
+          } catch (_) {}
+        }
+      } else if (img.startsWith('http://') || img.startsWith('https://')) {
+        final cached = resolveCachedPhotoForUrl?.call(img);
+        if (cached != null && cached.isNotEmpty) {
+          final f = File(cached);
+          if (await f.exists()) {
+            try {
+              final bytes = await f.readAsBytes();
+              if (bytes.isNotEmpty) {
+                final mime = _mimeForPhoto(bytes, cached);
+                packedImg = 'data:$mime;base64,${base64Encode(bytes)}';
+              }
+            } catch (_) {}
+          }
+        }
+      } else if (img.isNotEmpty) {
+        final f = File(img);
+        if (await f.exists()) {
+          try {
+            final bytes = await f.readAsBytes();
+            if (bytes.isNotEmpty) {
+              final mime = _mimeForPhoto(bytes, img);
+              packedImg = 'data:$mime;base64,${base64Encode(bytes)}';
+            } else {
+              packedImg = '';
+            }
+          } catch (_) {
+            packedImg = '';
+          }
+        } else {
+          packedImg = '';
+        }
+      }
+
+      resolvedRecipes.add(
+        r.copyWith(
+          imagePath: packedImg,
+          isPlusPack: false,
+          cookedCount: 0,
+          lastCookedAt: null,
+        ),
+      );
+    }
+
+    return buildPack(
+      bookTitle: bookTitle,
+      authorName: authorName,
+      selectedRecipes: resolvedRecipes,
+      allProducts: allProducts,
+      seedProductIds: seedProductIds,
+      includeDataPhotos: true,
     );
   }
 

@@ -1,4 +1,6 @@
 const MAX_BODY_BYTES = 4 * 1024 * 1024;
+const MAX_PHOTO_RAW_BYTES = 1024 * 1024;
+const ALLOWED_IMAGE_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
 const CORS_HEADERS = {
   'Content-Type': 'application/json; charset=utf-8',
@@ -15,6 +17,29 @@ function jsonResponse(payload, status = 200, extraHeaders = {}) {
   });
 }
 
+function validateToken(request) {
+  const rawToken = (request.headers.get('x-family-token') || '').trim().toLowerCase();
+  return /^[a-f0-9]{32,64}$/.test(rawToken) ? rawToken : null;
+}
+
+function base64ToBytes(b64) {
+  const clean = String(b64 || '').replace(/\s+/g, '');
+  const binary = atob(clean);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return { clean, bytes };
+}
+
+async function sha256Hex32(bytes) {
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return [...new Uint8Array(digest)]
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('')
+    .slice(0, 32);
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -28,13 +53,128 @@ export default {
         ok: true,
         app: 'chto-pozhrat-cf-sync',
         storage: 'd1',
-        version: '1.3.1',
+        version: '1.3.2',
+        photos: true,
+      });
+    }
+
+    if (request.method === 'POST' && url.pathname === '/api/photos/exists') {
+      const rawToken = validateToken(request);
+      if (!rawToken) {
+        return jsonResponse({ ok: false, error: 'Invalid X-Family-Token' }, 401);
+      }
+
+      let body;
+      try {
+        body = await request.json();
+      } catch {
+        return jsonResponse({ ok: false, error: 'Invalid JSON payload' }, 400);
+      }
+
+      const rawIds = Array.isArray(body?.ids) ? body.ids : [];
+      const ids = [];
+      const seen = new Set();
+      for (const id of rawIds) {
+        const clean = String(id || '').trim().toLowerCase();
+        if (/^[a-f0-9]{32}$/.test(clean) && !seen.has(clean)) {
+          seen.add(clean);
+          ids.push(clean);
+          if (ids.length >= 100) break;
+        }
+      }
+
+      if (ids.length === 0) {
+        return jsonResponse({ ok: true, existing: [] });
+      }
+
+      const placeholders = ids.map(() => '?').join(', ');
+      const res = await env.FAMILY_SYNC_DB.prepare(
+        `SELECT photo_id FROM family_photos WHERE photo_id IN (${placeholders})`
+      )
+        .bind(...ids)
+        .all();
+
+      const existing = (res?.results || []).map((r) => r.photo_id);
+      return jsonResponse({ ok: true, existing });
+    }
+
+    if (request.method === 'POST' && url.pathname === '/api/photos') {
+      const rawToken = validateToken(request);
+      if (!rawToken) {
+        return jsonResponse({ ok: false, error: 'Invalid X-Family-Token' }, 401);
+      }
+
+      const contentLength = Number(request.headers.get('content-length') || 0);
+      if (contentLength > MAX_BODY_BYTES) {
+        return jsonResponse({ ok: false, error: 'Payload too large' }, 413);
+      }
+
+      let body;
+      try {
+        body = await request.json();
+      } catch {
+        return jsonResponse({ ok: false, error: 'Invalid JSON payload' }, 400);
+      }
+
+      const contentType = String(body?.contentType || '').trim().toLowerCase();
+      if (!ALLOWED_IMAGE_MIMES.has(contentType)) {
+        return jsonResponse({ ok: false, error: 'Unsupported image contentType' }, 400);
+      }
+
+      let decoded;
+      try {
+        decoded = base64ToBytes(body?.dataBase64);
+      } catch {
+        return jsonResponse({ ok: false, error: 'Invalid base64 image data' }, 400);
+      }
+
+      if (decoded.bytes.length === 0 || decoded.bytes.length > MAX_PHOTO_RAW_BYTES) {
+        return jsonResponse({ ok: false, error: 'Photo exceeds 1 MB limit or is empty' }, 413);
+      }
+
+      const photoId = await sha256Hex32(decoded.bytes);
+      await env.FAMILY_SYNC_DB.prepare(
+        'INSERT OR IGNORE INTO family_photos (photo_id, content_type, data_b64, size_bytes, created_at) ' +
+          'VALUES (?, ?, ?, ?, ?)'
+      )
+        .bind(photoId, contentType, decoded.clean, decoded.bytes.length, Date.now())
+        .run();
+
+      return jsonResponse({
+        ok: true,
+        photoId,
+        url: `${url.origin}/api/photos/${photoId}`,
+      });
+    }
+
+    const photoMatch =
+      request.method === 'GET' ? /^\/api\/photos\/([a-f0-9]{32})$/.exec(url.pathname) : null;
+    if (photoMatch) {
+      const photoId = photoMatch[1].toLowerCase();
+      const row = await env.FAMILY_SYNC_DB.prepare(
+        'SELECT content_type, data_b64 FROM family_photos WHERE photo_id = ?'
+      )
+        .bind(photoId)
+        .first();
+
+      if (!row?.data_b64) {
+        return jsonResponse({ ok: false, error: 'Photo not found' }, 404);
+      }
+
+      const { bytes } = base64ToBytes(row.data_b64);
+      return new Response(bytes, {
+        status: 200,
+        headers: {
+          'Content-Type': row.content_type || 'image/jpeg',
+          'Cache-Control': 'public, max-age=31536000, immutable',
+          'Access-Control-Allow-Origin': '*',
+        },
       });
     }
 
     if (request.method === 'POST' && url.pathname === '/api/sync/merge') {
-      const rawToken = (request.headers.get('x-family-token') || '').trim().toLowerCase();
-      if (!/^[a-f0-9]{32,64}$/.test(rawToken)) {
+      const rawToken = validateToken(request);
+      if (!rawToken) {
         return jsonResponse({ ok: false, error: 'Invalid X-Family-Token' }, 401);
       }
 

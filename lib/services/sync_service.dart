@@ -1,10 +1,13 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
+import 'package:path/path.dart' as p;
 
 import '../models/models.dart';
+import 'platform_helper.dart';
 
 /// Deterministic, commutative LWW merge across two device FamilyStoreState snapshots.
 /// Local UI preferences (lang, activeMemberId, currentWeekKey, syncConfig) stay local.
@@ -126,6 +129,13 @@ FamilyStoreState mergeFamilyStates(
 String hashFamilyCode(String familyCode) =>
     sha256.convert(utf8.encode('chto_pozhrat::$familyCode')).toString();
 
+const int kMaxSyncPhotoRawBytes = 1024 * 1024;
+const Set<String> _kAllowedSyncPhotoMimes = {
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+};
+
 /// Built-in local Wi-Fi HTTP sync server so desktop or a designated phone
 /// can act as the home Family Sync Hub with zero external cloud.
 class LanSyncServer {
@@ -136,14 +146,65 @@ class LanSyncServer {
   final FamilyStoreState Function() _readState;
   final Future<FamilyStoreState> Function(FamilyStoreState incoming) _onMerge;
   final String Function() _readFamilyCode;
+  final Future<Directory> Function()? _resolvePhotosDir;
 
   LanSyncServer({
     required FamilyStoreState Function() readState,
     required Future<FamilyStoreState> Function(FamilyStoreState incoming) onMerge,
     required String Function() readFamilyCode,
+    Future<Directory> Function()? resolvePhotosDir,
   })  : _readState = readState,
         _onMerge = onMerge,
-        _readFamilyCode = readFamilyCode;
+        _readFamilyCode = readFamilyCode,
+        _resolvePhotosDir = resolvePhotosDir;
+
+  Future<Directory> _sharedPhotosDir() async {
+    final base = _resolvePhotosDir != null
+        ? await _resolvePhotosDir()
+        : Directory.systemTemp;
+    final dir = Directory(p.join(base.path, 'shared'));
+    await dir.create(recursive: true);
+    return dir;
+  }
+
+  Future<({File file, String mime})?> _findSharedPhoto(
+    Directory sharedDir,
+    String photoId,
+  ) async {
+    for (final ext in const ['.jpg', '.png', '.webp']) {
+      final f = File(p.join(sharedDir.path, '$photoId$ext'));
+      if (await f.exists()) {
+        final mime = ext == '.png'
+            ? 'image/png'
+            : ext == '.webp'
+                ? 'image/webp'
+                : 'image/jpeg';
+        return (file: f, mime: mime);
+      }
+    }
+    return null;
+  }
+
+  Future<bool> _requireAuth(HttpRequest req) async {
+    final configuredCode = _readFamilyCode().trim();
+    if (configuredCode.isEmpty) {
+      req.response.statusCode = 401;
+      req.response.write(
+        jsonEncode({'ok': false, 'error': 'Family code not configured'}),
+      );
+      await req.response.close();
+      return false;
+    }
+    final expectedHash = hashFamilyCode(configuredCode);
+    final authHeader = (req.headers.value('x-family-token') ?? '').trim();
+    if (authHeader != expectedHash) {
+      req.response.statusCode = 401;
+      req.response.write(jsonEncode({'ok': false, 'error': 'Invalid family code'}));
+      await req.response.close();
+      return false;
+    }
+    return true;
+  }
 
   Future<int> start(int preferredPort) async {
     await stop();
@@ -179,24 +240,120 @@ class LanSyncServer {
         return;
       }
 
-      if (req.method == 'POST' && req.uri.path == '/api/sync/merge') {
-        final configuredCode = _readFamilyCode().trim();
-        if (configuredCode.isEmpty) {
-          req.response.statusCode = 401;
+      final photoMatch = req.method == 'GET'
+          ? RegExp(r'^/api/photos/([a-f0-9]{32})$', caseSensitive: false)
+              .firstMatch(req.uri.path)
+          : null;
+      if (photoMatch != null) {
+        final photoId = photoMatch.group(1)!.toLowerCase();
+        final sharedDir = await _sharedPhotosDir();
+        final hit = await _findSharedPhoto(sharedDir, photoId);
+        if (hit == null) {
+          req.response.statusCode = 404;
+          req.response.write(jsonEncode({'ok': false, 'error': 'Photo not found'}));
+          await req.response.close();
+          return;
+        }
+        final bytes = await hit.file.readAsBytes();
+        req.response.statusCode = 200;
+        req.response.headers.set('Content-Type', hit.mime);
+        req.response.headers
+            .set('Cache-Control', 'public, max-age=31536000, immutable');
+        req.response.add(bytes);
+        await req.response.close();
+        return;
+      }
+
+      if (req.method == 'POST' && req.uri.path == '/api/photos/exists') {
+        if (!await _requireAuth(req)) return;
+        final bodyStr = await utf8.decoder.bind(req).join();
+        final decoded = jsonDecode(bodyStr);
+        final rawIds = (decoded is Map ? decoded['ids'] : null) as List? ?? const [];
+        final sharedDir = await _sharedPhotosDir();
+        final existing = <String>[];
+        final seen = <String>{};
+        final idRx = RegExp(r'^[a-f0-9]{32}$', caseSensitive: false);
+        for (final raw in rawIds) {
+          final clean = '$raw'.trim().toLowerCase();
+          if (!idRx.hasMatch(clean) || !seen.add(clean)) continue;
+          if (await _findSharedPhoto(sharedDir, clean) != null) {
+            existing.add(clean);
+          }
+          if (existing.length >= 100) break;
+        }
+        req.response.statusCode = 200;
+        req.response.write(jsonEncode({'ok': true, 'existing': existing}));
+        await req.response.close();
+        return;
+      }
+
+      if (req.method == 'POST' && req.uri.path == '/api/photos') {
+        if (!await _requireAuth(req)) return;
+        final bodyStr = await utf8.decoder.bind(req).join();
+        final decoded = jsonDecode(bodyStr);
+        if (decoded is! Map<String, dynamic>) {
+          req.response.statusCode = 400;
+          req.response.write(jsonEncode({'ok': false, 'error': 'Invalid JSON'}));
+          await req.response.close();
+          return;
+        }
+        final contentType =
+            ('${decoded['contentType'] ?? ''}').trim().toLowerCase();
+        if (!_kAllowedSyncPhotoMimes.contains(contentType)) {
+          req.response.statusCode = 400;
           req.response.write(
-            jsonEncode({'ok': false, 'error': 'Family code not configured'}),
+            jsonEncode({'ok': false, 'error': 'Unsupported contentType'}),
           );
           await req.response.close();
           return;
         }
-        final expectedHash = hashFamilyCode(configuredCode);
-        final authHeader = (req.headers.value('x-family-token') ?? '').trim();
-        if (authHeader != expectedHash) {
-          req.response.statusCode = 401;
-          req.response.write(jsonEncode({'ok': false, 'error': 'Invalid family code'}));
+        final cleanB64 =
+            ('${decoded['dataBase64'] ?? ''}').replaceAll(RegExp(r'\s+'), '');
+        final Uint8List bytes;
+        try {
+          bytes = base64Decode(cleanB64);
+        } catch (_) {
+          req.response.statusCode = 400;
+          req.response.write(jsonEncode({'ok': false, 'error': 'Invalid base64'}));
           await req.response.close();
           return;
         }
+        if (bytes.isEmpty || bytes.length > kMaxSyncPhotoRawBytes) {
+          req.response.statusCode = 413;
+          req.response.write(
+            jsonEncode({'ok': false, 'error': 'Photo exceeds 1 MB limit'}),
+          );
+          await req.response.close();
+          return;
+        }
+        final photoId = sha256.convert(bytes).toString().substring(0, 32);
+        final ext = contentType == 'image/png'
+            ? '.png'
+            : contentType == 'image/webp'
+                ? '.webp'
+                : '.jpg';
+        final sharedDir = await _sharedPhotosDir();
+        final outFile = File(p.join(sharedDir.path, '$photoId$ext'));
+        if (!await outFile.exists()) {
+          await outFile.writeAsBytes(bytes, flush: true);
+        }
+        final host = req.headers.value('host')?.trim();
+        final origin =
+            (host != null && host.isNotEmpty) ? 'http://$host' : 'http://127.0.0.1:$port';
+        req.response.statusCode = 200;
+        req.response.write(
+          jsonEncode({
+            'ok': true,
+            'photoId': photoId,
+            'url': '$origin/api/photos/$photoId',
+          }),
+        );
+        await req.response.close();
+        return;
+      }
+
+      if (req.method == 'POST' && req.uri.path == '/api/sync/merge') {
+        if (!await _requireAuth(req)) return;
 
         final bodyStr = await utf8.decoder.bind(req).join();
         final decoded = jsonDecode(bodyStr);
@@ -349,6 +506,128 @@ class SyncClient {
                 },
               ),
             );
+
+  Future<List<Recipe>> syncLocalPhotosToEndpoint({
+    required String baseUrl,
+    required String familyCode,
+    required List<Recipe> recipes,
+    required int nowMs,
+    Future<void> Function(String photoId, Uint8List bytes, String contentType)?
+        onCacheLocal,
+  }) async {
+    final code = familyCode.trim();
+    if (code.isEmpty) return recipes;
+    var cleanUrl = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    if (cleanUrl.isEmpty) return recipes;
+    if (!cleanUrl.startsWith('http://') && !cleanUrl.startsWith('https://')) {
+      cleanUrl = 'http://$cleanUrl';
+    }
+
+    final candidates = <String,
+        ({String photoId, Uint8List bytes, String contentType})>{};
+    for (final r in recipes) {
+      if (r.deleted) continue;
+      final img = r.imagePath.trim();
+      if (img.isEmpty ||
+          img.startsWith('asset:') ||
+          img.startsWith('http://') ||
+          img.startsWith('https://') ||
+          img.startsWith('data:image/')) {
+        continue;
+      }
+      if (candidates.containsKey(img)) continue;
+      final f = File(img);
+      if (!f.existsSync()) continue;
+      try {
+        final bytes = await f.readAsBytes();
+        if (bytes.isEmpty || bytes.length > kMaxSyncPhotoRawBytes) continue;
+        final photoId = sha256.convert(bytes).toString().substring(0, 32);
+        final contentType = PlatformHelper.mimeTypeForBytesOrPath(bytes, img);
+        candidates[img] =
+            (photoId: photoId, bytes: bytes, contentType: contentType);
+      } catch (_) {}
+    }
+
+    if (candidates.isEmpty) return recipes;
+
+    final token = hashFamilyCode(code);
+    final uniqueIds = {
+      for (final c in candidates.values) c.photoId,
+    }.toList();
+    final existingOnServer = <String>{};
+
+    for (var i = 0; i < uniqueIds.length; i += 80) {
+      final chunk = uniqueIds.sublist(
+        i,
+        i + 80 > uniqueIds.length ? uniqueIds.length : i + 80,
+      );
+      try {
+        final resp = await _dio.post<Map<String, dynamic>>(
+          '$cleanUrl/api/photos/exists',
+          data: {'ids': chunk},
+          options: Options(
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Family-Token': token,
+            },
+          ),
+        );
+        final list = (resp.data?['existing'] as List?) ?? const [];
+        for (final id in list) {
+          existingOnServer.add('$id'.toLowerCase());
+        }
+      } catch (_) {
+        // Ignore connectivity errors here; main state sync handles reporting
+        return recipes;
+      }
+    }
+
+    final uploadedIds = <String>{...existingOnServer};
+    final pathToUrl = <String, String>{};
+    final alreadyAttemptedUpload = <String>{};
+
+    for (final entry in candidates.entries) {
+      final item = entry.value;
+      if (!uploadedIds.contains(item.photoId) &&
+          alreadyAttemptedUpload.add(item.photoId)) {
+        try {
+          final resp = await _dio.post<Map<String, dynamic>>(
+            '$cleanUrl/api/photos',
+            data: {
+              'contentType': item.contentType,
+              'dataBase64': base64Encode(item.bytes),
+            },
+            options: Options(
+              headers: {
+                'Content-Type': 'application/json',
+                'X-Family-Token': token,
+              },
+            ),
+          );
+          if (resp.data?['ok'] == true) {
+            uploadedIds.add(item.photoId);
+          }
+        } catch (_) {}
+      }
+
+      if (uploadedIds.contains(item.photoId)) {
+        await onCacheLocal?.call(item.photoId, item.bytes, item.contentType);
+        pathToUrl[entry.key] = '$cleanUrl/api/photos/${item.photoId}';
+      }
+    }
+
+    if (pathToUrl.isEmpty) return recipes;
+    return [
+      for (final r in recipes)
+        if (!r.deleted && pathToUrl.containsKey(r.imagePath.trim()))
+          r.copyWith(
+            imagePath: pathToUrl[r.imagePath.trim()]!,
+            updatedAt: nowMs,
+          )
+        else
+          r,
+    ];
+  }
 
   Future<FamilyStoreState> syncWithEndpoint({
     required String baseUrl,

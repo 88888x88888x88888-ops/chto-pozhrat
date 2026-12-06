@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../models/models.dart';
+import '../services/platform_helper.dart';
 import '../theme/app_theme.dart';
 
 class RecipePhotoBanner extends StatelessWidget {
@@ -37,14 +38,26 @@ class RecipePhotoBanner extends StatelessWidget {
         errorBuilder: (_, __, ___) => _PlaceholderArt(category: category, height: height),
       );
     } else if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
-      hasPhoto = true;
-      child = Image.network(
-        trimmed,
-        fit: BoxFit.cover,
-        width: double.infinity,
-        height: height,
-        errorBuilder: (_, __, ___) => _PlaceholderArt(category: category, height: height),
-      );
+      final cachedPath = PlatformHelper.cachedPhotoPathSync(trimmed);
+      if (cachedPath != null) {
+        hasPhoto = true;
+        child = Image.file(
+          File(cachedPath),
+          fit: BoxFit.cover,
+          width: double.infinity,
+          height: height,
+          errorBuilder: (_, __, ___) => _PlaceholderArt(category: category, height: height),
+        );
+      } else {
+        hasPhoto = true;
+        child = Image.network(
+          trimmed,
+          fit: BoxFit.cover,
+          width: double.infinity,
+          height: height,
+          errorBuilder: (_, __, ___) => _PlaceholderArt(category: category, height: height),
+        );
+      }
     } else if (trimmed.startsWith('data:image/')) {
       final commaIdx = trimmed.indexOf(',');
       if (commaIdx > 0 && commaIdx < trimmed.length - 1) {

@@ -141,6 +141,10 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
       readState: () => state,
       onMerge: _handleIncomingLanMerge,
       readFamilyCode: () => state.syncConfig.familyCode,
+      resolvePhotosDir: () async {
+        final appDir = await PlatformHelper.resolveAppDataDir();
+        return Directory(p.join(appDir.path, 'photos'));
+      },
     );
   }
 
@@ -151,6 +155,7 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
     if (_initialized) return;
     _initialized = true;
     if (_skipDiskIo) return;
+    await PlatformHelper.warmPhotoCacheIndex();
     try {
       final dir = await PlatformHelper.resolveAppDataDir();
       _stateFile = File(p.join(dir.path, 'chto_pozhrat_state.json'));
@@ -767,6 +772,23 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
     syncBusy = true;
     state = state.copyWith();
     try {
+      if (!_skipDiskIo) {
+        final uploadedRecipes = await _syncClient.syncLocalPhotosToEndpoint(
+          baseUrl: endpoint,
+          familyCode: cfg.familyCode,
+          recipes: state.recipes,
+          nowMs: _nowMs(),
+          onCacheLocal: (photoId, bytes, contentType) =>
+              PlatformHelper.cachePhotoBytes(photoId, bytes, contentType),
+        );
+        if (!identical(uploadedRecipes, state.recipes)) {
+          state = state.copyWith(
+            recipes: uploadedRecipes,
+            updatedAt: _nowMs(),
+          );
+          await _persist();
+        }
+      }
       final merged = await _syncClient.syncWithEndpoint(
         baseUrl: endpoint,
         familyCode: cfg.familyCode,
@@ -776,6 +798,9 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
         syncConfig: cfg.copyWith(lastSyncAt: _nowMs(), lastSyncError: ''),
       );
       await _persist();
+      if (!_skipDiskIo) {
+        unawaited(_cacheSyncedRemotePhotos(state.recipes));
+      }
     } catch (e) {
       final rawErr = e.toString();
       final cleanErr = rawErr.startsWith('Bad state: ')
@@ -992,6 +1017,36 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
     return cloned.length;
   }
 
+  Future<void> _cacheSyncedRemotePhotos(List<Recipe> recipes) async {
+    var cachedAny = false;
+    final checked = <String>{};
+    for (final r in recipes) {
+      if (r.deleted) continue;
+      final img = r.imagePath.trim();
+      if (!img.startsWith('http://') && !img.startsWith('https://')) continue;
+      if (PlatformHelper.extractSyncPhotoId(img) == null) continue;
+      if (!checked.add(img)) continue;
+      if (PlatformHelper.cachedPhotoPathSync(img) != null) continue;
+      final saved = await PlatformHelper.ensureRemotePhotoCached(img);
+      if (saved != null) cachedAny = true;
+    }
+    if (cachedAny && mounted) {
+      state = state.copyWith();
+    }
+  }
+
+  bool _hasUsablePhoto(String path) {
+    final trimmed = path.trim();
+    if (trimmed.isEmpty) return false;
+    if (trimmed.startsWith('asset:') ||
+        trimmed.startsWith('http://') ||
+        trimmed.startsWith('https://') ||
+        trimmed.startsWith('data:image/')) {
+      return true;
+    }
+    return File(trimmed).existsSync();
+  }
+
   Future<int> importCookbookPack(
     CookbookPack pack, {
     Set<String>? selectedRecipeIds,
@@ -1008,18 +1063,27 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
           cp.copyWith(updatedAt: now, deleted: false),
     ];
 
-    final existingRecipeIds = {for (final r in state.recipes) r.id};
+    final allRecipeIds = {for (final r in state.recipes) r.id};
+    final activeById = <String, Recipe>{};
+    final activeByTitle = <String, Recipe>{};
+    for (final r in state.recipes) {
+      if (r.deleted) continue;
+      activeById[r.id] = r;
+      final normTitle = r.title.trim().toLowerCase();
+      if (normTitle.isNotEmpty) {
+        activeByTitle.putIfAbsent(normTitle, () => r);
+      }
+    }
+
     final toImport = [
       for (final r in pack.recipes)
         if (selectedRecipeIds == null || selectedRecipeIds.contains(r.id)) r,
     ];
-    final importedRecipes = <Recipe>[];
+    final nextRecipes = [...state.recipes];
+    final newlyAdded = <Recipe>[];
+    var changedCount = 0;
+
     for (final r in toImport) {
-      var targetId = r.id;
-      if (targetId.isEmpty || existingRecipeIds.contains(targetId)) {
-        targetId = 'rec_${_uuid.v4().substring(0, 8)}';
-      }
-      existingRecipeIds.add(targetId);
       var resolvedImagePath = r.imagePath;
       if (!_skipDiskIo && resolvedImagePath.startsWith('data:image/')) {
         final saved = await PlatformHelper.saveDataUriPhoto(
@@ -1030,30 +1094,61 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
           resolvedImagePath = saved;
         }
       }
-      importedRecipes.add(
-        r.copyWith(
-          id: targetId,
-          imagePath: resolvedImagePath,
-          isPlusPack: false,
-          deleted: false,
-          createdAt: r.createdAt == 0 ? now : r.createdAt,
-          updatedAt: now,
-        ),
+
+      final normTitle = r.title.trim().toLowerCase();
+      final existing = activeById[r.id] ?? activeByTitle[normTitle];
+      if (existing != null) {
+        if (!_hasUsablePhoto(existing.imagePath) &&
+            resolvedImagePath.trim().isNotEmpty) {
+          final idx = nextRecipes.indexWhere((x) => x.id == existing.id);
+          if (idx >= 0) {
+            final upgraded = existing.copyWith(
+              imagePath: resolvedImagePath,
+              updatedAt: now,
+            );
+            nextRecipes[idx] = upgraded;
+            activeById[upgraded.id] = upgraded;
+            if (normTitle.isNotEmpty) {
+              activeByTitle[normTitle] = upgraded;
+            }
+            changedCount++;
+          }
+        }
+        continue;
+      }
+
+      var targetId = r.id;
+      if (targetId.isEmpty || allRecipeIds.contains(targetId)) {
+        targetId = 'rec_${_uuid.v4().substring(0, 8)}';
+      }
+      allRecipeIds.add(targetId);
+      final created = r.copyWith(
+        id: targetId,
+        imagePath: resolvedImagePath,
+        isPlusPack: false,
+        deleted: false,
+        createdAt: r.createdAt == 0 ? now : r.createdAt,
+        updatedAt: now,
       );
+      newlyAdded.add(created);
+      activeById[targetId] = created;
+      if (normTitle.isNotEmpty) {
+        activeByTitle[normTitle] = created;
+      }
+      changedCount++;
     }
 
-    if (importedRecipes.isEmpty &&
-        mergedProducts.length == state.products.length) {
+    if (changedCount == 0 && mergedProducts.length == state.products.length) {
       return 0;
     }
 
     await _commit(
       state.copyWith(
         products: mergedProducts,
-        recipes: [...importedRecipes, ...state.recipes],
+        recipes: [...newlyAdded, ...nextRecipes],
       ),
     );
-    return importedRecipes.length;
+    return changedCount;
   }
 }
 

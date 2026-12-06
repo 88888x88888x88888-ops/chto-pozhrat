@@ -123,8 +123,25 @@ class _CookbookShareDialogState extends State<CookbookShareDialog> {
 
   Future<void> _saveJsonFile() async {
     final isRu = widget.store.lang == 'ru';
-    if (_selectedExportRecipes.isEmpty) return;
-    final pack = _buildCurrentPack();
+    final selected = _selectedExportRecipes;
+    if (selected.isEmpty) return;
+    final seedIds = {for (final p in kSeedProducts) p.id};
+    final pack = await CookbookShareService.buildPackWithPhotos(
+      bookTitle: _bookTitleCtrl.text,
+      authorName: _authorCtrl.text,
+      selectedRecipes: selected,
+      allProducts: widget.store.products,
+      seedProductIds: seedIds,
+      loadAssetBytes: (assetPath) async {
+        try {
+          final bd = await rootBundle.load(assetPath);
+          return bd.buffer.asUint8List(bd.offsetInBytes, bd.lengthInBytes);
+        } catch (_) {
+          return null;
+        }
+      },
+      resolveCachedPhotoForUrl: PlatformHelper.cachedPhotoPathSync,
+    );
     final raw = CookbookShareService.encodeJson(pack);
     final savedPath = await PlatformHelper.saveCookbookJsonFile(
       raw,

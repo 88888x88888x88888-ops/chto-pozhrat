@@ -1,9 +1,11 @@
+import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 
 import 'package:chto_pozhrat/data/seed_products.dart';
 import 'package:chto_pozhrat/data/seed_recipes.dart';
@@ -638,5 +640,106 @@ void main() {
       notifier.state.recipes.firstWhere((r) => r.title == 'Тестовое блюдо с фото').imagePath,
       equals(pngDataUri),
     );
+  });
+
+  test('CookbookShareService.buildPackWithPhotos embeds local, asset, and cached photos',
+      () async {
+    final tempDir = await Directory.systemTemp.createTemp('chto_export_photos_');
+    try {
+      final localJpg = File(p.join(tempDir.path, 'dish.jpg'));
+      await localJpg.writeAsBytes([0xFF, 0xD8, 0xFF, 0xE0, 10, 20], flush: true);
+      final cachedJpg = File(p.join(tempDir.path, 'cached.jpg'));
+      await cachedJpg.writeAsBytes([0xFF, 0xD8, 0xFF, 0xE0, 30, 40], flush: true);
+
+      final pngStub = Uint8List.fromList([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A]);
+      final pack = await CookbookShareService.buildPackWithPhotos(
+        bookTitle: 'Книга с фото',
+        authorName: 'Папа',
+        selectedRecipes: [
+          Recipe(id: 'r1', title: 'Из файла', imagePath: localJpg.path),
+          const Recipe(
+            id: 'r2',
+            title: 'Из ассета',
+            imagePath: 'asset:assets/dishes/borscht.jpg',
+          ),
+          const Recipe(
+            id: 'r3',
+            title: 'Из кэша синка',
+            imagePath: 'https://example.workers.dev/api/photos/0123456789abcdef0123456789abcdef',
+          ),
+          const Recipe(
+            id: 'r4',
+            title: 'Внешняя ссылка',
+            imagePath: 'https://example.com/pic.jpg',
+          ),
+        ],
+        allProducts: kSeedProducts,
+        seedProductIds: {for (final p in kSeedProducts) p.id},
+        loadAssetBytes: (_) async => pngStub,
+        resolveCachedPhotoForUrl: (url) =>
+            url.contains('0123456789abcdef') ? cachedJpg.path : null,
+      );
+
+      expect(pack.recipes[0].imagePath, startsWith('data:image/jpeg;base64,'));
+      expect(pack.recipes[1].imagePath, startsWith('data:image/png;base64,'));
+      expect(pack.recipes[2].imagePath, startsWith('data:image/jpeg;base64,'));
+      expect(pack.recipes[3].imagePath, equals('https://example.com/pic.jpg'));
+    } finally {
+      if (await tempDir.exists()) {
+        await tempDir.delete(recursive: true);
+      }
+    }
+  });
+
+  test('FamilyStoreNotifier.importCookbookPack deduplicates recipes and upgrades missing photos',
+      () async {
+    final notifier = FamilyStoreNotifier(
+      skipDiskIo: true,
+      initialRecipes: const [
+        Recipe(id: 'r_existing', title: 'Мамин борщ', imagePath: '', updatedAt: 10),
+      ],
+    );
+
+    final pack = CookbookPack(
+      bookTitle: 'Импорт',
+      exportedAt: 100,
+      recipes: const [
+        Recipe(
+          id: 'r_from_other_phone',
+          title: '  мамин   БОРЩ ',
+          imagePath: 'https://chto-pozhrat-sync.dim-sotis.workers.dev/api/photos/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+        ),
+        Recipe(
+          id: 'r_new_dish',
+          title: 'Сырники',
+          imagePath: 'https://example.com/syrniki.jpg',
+        ),
+      ],
+    );
+
+    // Note: normTitle collapses outer whitespace/case cleanly
+    final exactTitlePack = CookbookPack(
+      bookTitle: pack.bookTitle,
+      exportedAt: pack.exportedAt,
+      recipes: [
+        pack.recipes[0].copyWith(title: ' мамин БОРЩ '),
+        pack.recipes[1],
+      ],
+    );
+
+    final changed1 = await notifier.importCookbookPack(exactTitlePack);
+    expect(changed1, equals(2));
+    expect(notifier.state.recipes.length, equals(2));
+    expect(
+      notifier.state.recipes.firstWhere((r) => r.id == 'r_existing').imagePath,
+      equals(
+        'https://chto-pozhrat-sync.dim-sotis.workers.dev/api/photos/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      ),
+    );
+
+    // Second import of the same cookbook creates 0 changes and 0 duplicates
+    final changed2 = await notifier.importCookbookPack(exactTitlePack);
+    expect(changed2, equals(0));
+    expect(notifier.state.recipes.length, equals(2));
   });
 }
