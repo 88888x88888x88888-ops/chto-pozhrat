@@ -83,8 +83,9 @@ class _WeeklyPlanScreenState extends ConsumerState<WeeklyPlanScreen> {
       builder: (_) => _SurpriseMenuDialog(
         store: store,
         prodMap: prodMap,
-        onApply: (proposal, replaceExisting) => notifier.applySurpriseProposal(
-          proposal,
+        onApply: (proposals, replaceExisting) =>
+            notifier.applyMultiWeekProposals(
+          proposals,
           replaceExisting: replaceExisting,
         ),
       ),
@@ -798,7 +799,9 @@ class _WeeklyPlanScreenState extends ConsumerState<WeeklyPlanScreen> {
       children: [
         EyebrowPageHeader(
           eyebrow: _modeTab == 0
-              ? (isRu ? 'ПЛАНИРОВЩИК НЕДЕЛИ · ${store.currentWeekKey}' : 'WEEKLY PLANNER · ${store.currentWeekKey}')
+              ? (isRu
+                  ? 'ПЛАНИРОВЩИК НЕДЕЛИ · ${formatWeekRange(store.currentWeekKey)} (${store.currentWeekKey})'
+                  : 'WEEKLY PLANNER · ${formatWeekRange(store.currentWeekKey)} (${store.currentWeekKey})')
               : (isRu ? 'ПРАЗДНИЧНЫЙ ТАЙМЛАЙН · 3 ДНЯ' : 'HOLIDAY TIMELINE · 3 DAYS'),
           title: _modeTab == 0 ? s.navPlanner : s.holidayModeTab,
           subtitle: _modeTab == 0
@@ -836,13 +839,18 @@ class _WeeklyPlanScreenState extends ConsumerState<WeeklyPlanScreen> {
                         icon: const Icon(Icons.chevron_left_rounded, size: 18),
                         visualDensity: VisualDensity.compact,
                       ),
-                      Text(
-                        store.currentWeekKey,
-                        style: const TextStyle(
-                          color: AppColors.textPrimary,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          fontFeatures: [FontFeature.tabularFigures()],
+                      Tooltip(
+                        message: store.currentWeekKey,
+                        child: Text(
+                          formatWeekRange(store.currentWeekKey),
+                          maxLines: 1,
+                          softWrap: false,
+                          style: const TextStyle(
+                            color: AppColors.textPrimary,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            fontFeatures: [FontFeature.tabularFigures()],
+                          ),
                         ),
                       ),
                       IconButton(
@@ -927,6 +935,8 @@ class _WeeklyPlanScreenState extends ConsumerState<WeeklyPlanScreen> {
         if (_modeTab == 1)
           _buildHolidayPlanner(context, store, notifier, s, recipeMap, prodMap)
         else ...[
+          _buildMultiWeekStrip(context, store, notifier, isRu),
+          const SizedBox(height: 12),
           FrostedCard(
             padding: const EdgeInsets.all(14),
             borderColor: AppColors.amber.withValues(alpha: 0.30),
@@ -1083,6 +1093,150 @@ class _WeeklyPlanScreenState extends ConsumerState<WeeklyPlanScreen> {
             }),
         ],
       ],
+    );
+  }
+
+  Widget _buildMultiWeekStrip(
+    BuildContext context,
+    FamilyStoreState store,
+    FamilyStoreNotifier notifier,
+    bool isRu,
+  ) {
+    final todayWeek = isoWeekKey(DateTime.now());
+    final todayWindow = upcomingWeekKeys(todayWeek, 4);
+    final stripKeys = todayWindow.contains(store.currentWeekKey)
+        ? todayWindow
+        : upcomingWeekKeys(store.currentWeekKey, 4);
+
+    final activeCurrentCount = store.mealSlots
+        .where((s) => !s.deleted && s.weekKey == store.currentWeekKey)
+        .length;
+
+    return FrostedCard(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          for (var i = 0; i < stripKeys.length; i++)
+            Builder(builder: (_) {
+              final wk = stripKeys[i];
+              final isSelected = wk == store.currentWeekKey;
+              final dishCount = store.mealSlots
+                  .where((s) => !s.deleted && s.weekKey == wk)
+                  .length;
+              final relOffset = todayWindow.indexOf(wk);
+              final label = switch (relOffset) {
+                0 => isRu ? 'Эта нед.' : 'This wk',
+                1 => isRu ? '+1 нед.' : '+1 wk',
+                2 => isRu ? '+2 нед.' : '+2 wks',
+                3 => isRu ? '+3 нед.' : '+3 wks',
+                _ => wk,
+              };
+              return InkWell(
+                key: ValueKey('week_pill_$wk'),
+                onTap: () => notifier.setWeekKey(wk),
+                borderRadius: BorderRadius.circular(10),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 11,
+                    vertical: 7,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isSelected
+                        ? AppColors.cyan.withValues(alpha: 0.16)
+                        : const Color(0x0DFFFFFF),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: isSelected
+                          ? AppColors.cyan.withValues(alpha: 0.65)
+                          : AppColors.hairline,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            formatWeekRange(wk),
+                            maxLines: 1,
+                            softWrap: false,
+                            style: TextStyle(
+                              color: isSelected
+                                  ? AppColors.textTitle
+                                  : AppColors.textPrimary,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              fontFeatures: const [FontFeature.tabularFigures()],
+                            ),
+                          ),
+                          Text(
+                            label,
+                            maxLines: 1,
+                            softWrap: false,
+                            style: const TextStyle(
+                              color: AppColors.textMuted,
+                              fontSize: 10.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: dishCount > 0
+                              ? AppColors.emerald.withValues(alpha: 0.15)
+                              : const Color(0x10FFFFFF),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          dishCount > 0
+                              ? (isRu ? '$dishCount бл.' : '$dishCount')
+                              : (isRu ? 'Пусто' : 'Empty'),
+                          maxLines: 1,
+                          softWrap: false,
+                          style: TextStyle(
+                            color: dishCount > 0
+                                ? AppColors.emerald
+                                : AppColors.textMuted,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }),
+          if (activeCurrentCount > 0)
+            ActionPillButton(
+              label: isRu ? '📋 На след. неделю' : '📋 Copy to next week',
+              accent: AppColors.cyan,
+              onTap: () async {
+                final copied = await notifier.copyWeekToNext();
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      isRu
+                          ? 'Скопировано $copied блюд на следующую неделю'
+                          : 'Copied $copied dishes to next week',
+                    ),
+                  ),
+                );
+              },
+            ),
+        ],
+      ),
     );
   }
 }
@@ -1635,7 +1789,7 @@ class _SurpriseMenuDialog extends StatefulWidget {
   final FamilyStoreState store;
   final Map<String, ProductItem> prodMap;
   final Future<void> Function(
-    SurpriseMenuProposal proposal,
+    Map<String, SurpriseMenuProposal> proposalsByWeek,
     bool replaceExisting,
   ) onApply;
 
@@ -1650,7 +1804,10 @@ class _SurpriseMenuDialog extends StatefulWidget {
 }
 
 class _SurpriseMenuDialogState extends State<_SurpriseMenuDialog> {
-  late SurpriseMenuProposal _proposal;
+  late Map<String, SurpriseMenuProposal> _proposals;
+  late List<String> _weekKeys;
+  int _weeksCount = 1;
+  int _previewWeekIndex = 0;
   bool _replaceExisting = true;
 
   @override
@@ -1661,13 +1818,17 @@ class _SurpriseMenuDialogState extends State<_SurpriseMenuDialog> {
 
   void _spin() {
     setState(() {
-      _proposal = SurpriseMenuGenerator.generate(
+      _weekKeys = upcomingWeekKeys(widget.store.currentWeekKey, _weeksCount);
+      _proposals = SurpriseMenuGenerator.generateMultiWeek(
         recipes: widget.store.recipes,
         votes: widget.store.votes,
-        weekKey: widget.store.currentWeekKey,
+        weekKeys: _weekKeys,
         baseServings: widget.store.effectiveBaseServings,
         prodMap: widget.prodMap,
       );
+      if (_previewWeekIndex >= _weekKeys.length) {
+        _previewWeekIndex = 0;
+      }
     });
   }
 
@@ -1675,8 +1836,16 @@ class _SurpriseMenuDialogState extends State<_SurpriseMenuDialog> {
   Widget build(BuildContext context) {
     final isRu = widget.store.lang == 'ru';
     final s = S(isRu);
+    final activeWk = _weekKeys[_previewWeekIndex];
+    final proposal = _proposals[activeWk] ??
+        const SurpriseMenuProposal(
+          items: [],
+          taglineRu: '',
+          taglineEn: '',
+          avgKcalPerDay: 0,
+        );
     final byDay = <int, List<SurpriseSlotItem>>{};
-    for (final item in _proposal.items) {
+    for (final item in proposal.items) {
       byDay.putIfAbsent(item.dayIndex, () => []).add(item);
     }
 
@@ -1688,7 +1857,7 @@ class _SurpriseMenuDialogState extends State<_SurpriseMenuDialog> {
         side: BorderSide(color: AppColors.violet.withValues(alpha: 0.45)),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 720, maxHeight: 720),
+        constraints: const BoxConstraints(maxWidth: 740, maxHeight: 740),
         child: Column(
           children: [
             Padding(
@@ -1709,7 +1878,7 @@ class _SurpriseMenuDialogState extends State<_SurpriseMenuDialog> {
                           ),
                         ),
                         Text(
-                          isRu ? _proposal.taglineRu : _proposal.taglineEn,
+                          isRu ? proposal.taglineRu : proposal.taglineEn,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -1730,50 +1899,84 @@ class _SurpriseMenuDialogState extends State<_SurpriseMenuDialog> {
             const Divider(height: 1),
             Padding(
               padding: const EdgeInsets.fromLTRB(18, 10, 18, 6),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.center,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  FilterChipPill(
-                    label: isRu ? 'Заменить всю неделю' : 'Replace whole week',
-                    active: _replaceExisting,
-                    onTap: () => setState(() => _replaceExisting = true),
-                  ),
-                  FilterChipPill(
-                    label: isRu ? 'Только пустые слоты' : 'Fill empty only',
-                    active: !_replaceExisting,
-                    onTap: () => setState(() => _replaceExisting = false),
-                  ),
-                  if (_proposal.avgKcalPerDay > 0)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: AppColors.cyan.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(
-                            color: AppColors.cyan.withValues(alpha: 0.35)),
-                      ),
-                      child: Text(
-                        '~${_proposal.avgKcalPerDay} ${s.kcal}/${isRu ? 'день на 1 порц.' : 'day/serv.'}',
-                        maxLines: 1,
-                        softWrap: false,
-                        style: const TextStyle(
-                          color: AppColors.cyan,
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      for (final w in [1, 2, 3, 4])
+                        FilterChipPill(
+                          key: ValueKey('surprise_weeks_$w'),
+                          label: isRu
+                              ? (w == 1 ? '1 неделя' : '$w нед.')
+                              : (w == 1 ? '1 week' : '$w wks'),
+                          active: _weeksCount == w,
+                          onTap: () {
+                            if (_weeksCount == w) return;
+                            _weeksCount = w;
+                            _spin();
+                          },
                         ),
+                      const SizedBox(width: 4),
+                      FilterChipPill(
+                        label: isRu ? 'Заменить целиком' : 'Replace weeks',
+                        active: _replaceExisting,
+                        onTap: () => setState(() => _replaceExisting = true),
                       ),
+                      FilterChipPill(
+                        label: isRu ? 'Только пустые слоты' : 'Fill empty only',
+                        active: !_replaceExisting,
+                        onTap: () => setState(() => _replaceExisting = false),
+                      ),
+                      if (proposal.avgKcalPerDay > 0)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: AppColors.cyan.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                                color: AppColors.cyan.withValues(alpha: 0.35)),
+                          ),
+                          child: Text(
+                            '~${proposal.avgKcalPerDay} ${s.kcal}/${isRu ? 'день на 1 порц.' : 'day/serv.'}',
+                            maxLines: 1,
+                            softWrap: false,
+                            style: const TextStyle(
+                              color: AppColors.cyan,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  if (_weeksCount > 1) ...[
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (var i = 0; i < _weekKeys.length; i++)
+                          FilterChipPill(
+                            label: '${i + 1}: ${formatWeekRange(_weekKeys[i])}',
+                            active: _previewWeekIndex == i,
+                            onTap: () => setState(() => _previewWeekIndex = i),
+                          ),
+                      ],
                     ),
+                  ],
                 ],
               ),
             ),
             Expanded(
-              child: _proposal.items.isEmpty
+              child: proposal.items.isEmpty
                   ? Center(
                       child: Text(
-                        isRu ? _proposal.taglineRu : _proposal.taglineEn,
+                        isRu ? proposal.taglineRu : proposal.taglineEn,
                         style: const TextStyle(color: AppColors.textMeta),
                       ),
                     )
@@ -1879,14 +2082,18 @@ class _SurpriseMenuDialogState extends State<_SurpriseMenuDialog> {
                   ),
                   const SizedBox(width: 8),
                   ActionPillButton(
-                    label: isRu ? 'Применить меню' : 'Apply Menu',
+                    label: _weeksCount == 1
+                        ? (isRu ? 'Применить меню' : 'Apply Menu')
+                        : (isRu
+                            ? 'Применить на $_weeksCount нед.'
+                            : 'Apply $_weeksCount wks'),
                     icon: Icons.check_rounded,
                     accent: AppColors.emerald,
                     filled: true,
-                    onTap: _proposal.items.isEmpty
+                    onTap: proposal.items.isEmpty
                         ? () {}
                         : () {
-                            widget.onApply(_proposal, _replaceExisting);
+                            widget.onApply(_proposals, _replaceExisting);
                             Navigator.of(context).pop();
                           },
                   ),

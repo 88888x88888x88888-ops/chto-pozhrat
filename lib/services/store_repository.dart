@@ -42,6 +42,22 @@ DateTime weekStartFromKey(String weekKey) {
   return week1Monday.add(Duration(days: (week - 1) * 7));
 }
 
+String formatWeekRange(String weekKey) {
+  final mon = weekStartFromKey(weekKey);
+  final sun = mon.add(const Duration(days: 6));
+  String fmt(DateTime d) =>
+      '${d.day.toString().padLeft(2, '0')}.${d.month.toString().padLeft(2, '0')}';
+  return '${fmt(mon)} – ${fmt(sun)}';
+}
+
+List<String> upcomingWeekKeys(String startWeekKey, int count) {
+  final baseMon = weekStartFromKey(startWeekKey);
+  return [
+    for (var i = 0; i < count; i++)
+      isoWeekKey(baseMon.add(Duration(days: i * 7))),
+  ];
+}
+
 class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
   static const _uuid = Uuid();
   late final LanSyncServer _lanServer;
@@ -266,8 +282,15 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
   Future<void> shiftWeek(int deltaWeeks) {
     final curStart = weekStartFromKey(state.currentWeekKey);
     final nextKey = isoWeekKey(curStart.add(Duration(days: deltaWeeks * 7)));
+    return setWeekKey(nextKey);
+  }
+
+  Future<void> setWeekKey(String weekKey) {
+    if (weekKey.trim().isEmpty || weekKey == state.currentWeekKey) {
+      return Future.value();
+    }
     return _commit(
-      state.copyWith(currentWeekKey: nextKey),
+      state.copyWith(currentWeekKey: weekKey),
       bumpSharedTs: false,
       triggerSync: false,
     );
@@ -727,61 +750,137 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
 
   Future<void> applySurpriseProposal(
     SurpriseMenuProposal proposal, {
+    String? targetWeekKey,
+    bool replaceExisting = true,
+  }) =>
+      applyMultiWeekProposals(
+        {targetWeekKey ?? state.currentWeekKey: proposal},
+        replaceExisting: replaceExisting,
+      );
+
+  /// Atomically applies multi-week generated menu proposals for each week key.
+  Future<void> applyMultiWeekProposals(
+    Map<String, SurpriseMenuProposal> proposalsByWeek, {
     bool replaceExisting = true,
   }) async {
-    if (proposal.items.isEmpty) return;
+    if (proposalsByWeek.isEmpty) return;
+    final nonEmptyWeeks = <String, SurpriseMenuProposal>{
+      for (final e in proposalsByWeek.entries)
+        if (e.value.items.isNotEmpty) e.key: e.value,
+    };
+    if (nonEmptyWeeks.isEmpty) return;
+
     final now = _nowMs();
-    final week = state.currentWeekKey;
+    final targetWeeks = nonEmptyWeeks.keys.toSet();
 
     final updatedSlots = [
       for (final s in state.mealSlots)
-        if (replaceExisting && !s.deleted && s.weekKey == week)
+        if (replaceExisting && !s.deleted && targetWeeks.contains(s.weekKey))
           s.copyWith(deleted: true, updatedAt: now)
         else
           s,
     ];
 
-    final occupied = <(int, MealType)>{
+    final occupied = <(String, int, MealType)>{
       for (final s in updatedSlots)
-        if (!s.deleted && s.weekKey == week) (s.dayIndex, s.mealType),
+        if (!s.deleted && targetWeeks.contains(s.weekKey))
+          (s.weekKey, s.dayIndex, s.mealType),
     };
 
-    final parentIdsByGroup = <String, String>{};
     final added = <MealSlot>[];
-
-    for (final item in proposal.items) {
-      if (!replaceExisting &&
-          occupied.contains((item.dayIndex, item.mealType))) {
-        continue;
+    for (final entry in nonEmptyWeeks.entries) {
+      final week = entry.key;
+      final parentIdsByGroup = <String, String>{};
+      for (final item in entry.value.items) {
+        if (!replaceExisting &&
+            occupied.contains((week, item.dayIndex, item.mealType))) {
+          continue;
+        }
+        final id = 'slot_${_uuid.v4().substring(0, 8)}';
+        final groupKey = '${item.recipe.id}__${item.mealType.name}';
+        var note = '';
+        if (!item.isLeftover && item.cookForDays > 1) {
+          parentIdsByGroup[groupKey] = id;
+        } else if (item.isLeftover) {
+          final pid = parentIdsByGroup[groupKey];
+          if (pid != null) note = 'leftover:$pid';
+        }
+        added.add(
+          MealSlot(
+            id: id,
+            weekKey: week,
+            dayIndex: item.dayIndex,
+            mealType: item.mealType,
+            recipeId: item.recipe.id,
+            servings: item.servings.clamp(1, 60),
+            cookForDays: item.cookForDays.clamp(1, 4),
+            isLeftover: item.isLeftover,
+            note: note,
+            updatedAt: now,
+          ),
+        );
       }
-      final id = 'slot_${_uuid.v4().substring(0, 8)}';
-      final groupKey = '${item.recipe.id}__${item.mealType.name}';
-      var note = '';
-      if (!item.isLeftover && item.cookForDays > 1) {
-        parentIdsByGroup[groupKey] = id;
-      } else if (item.isLeftover) {
-        final pid = parentIdsByGroup[groupKey];
-        if (pid != null) note = 'leftover:$pid';
-      }
-      added.add(
-        MealSlot(
-          id: id,
-          weekKey: week,
-          dayIndex: item.dayIndex,
-          mealType: item.mealType,
-          recipeId: item.recipe.id,
-          servings: item.servings.clamp(1, 60),
-          cookForDays: item.cookForDays.clamp(1, 4),
-          isLeftover: item.isLeftover,
-          note: note,
-          updatedAt: now,
-        ),
-      );
     }
 
     if (added.isNotEmpty || replaceExisting) {
       await _commit(state.copyWith(mealSlots: [...updatedSlots, ...added]));
     }
+  }
+
+  /// Clones all planned slots from [fromWeekKey] (default currentWeekKey) into
+  /// the following week while remapping 2-day leftover parent references.
+  Future<int> copyWeekToNext({
+    String? fromWeekKey,
+    bool replaceTarget = true,
+  }) async {
+    final srcKey = fromWeekKey ?? state.currentWeekKey;
+    final srcSlots = state.mealSlots
+        .where((s) => !s.deleted && s.weekKey == srcKey)
+        .toList();
+    if (srcSlots.isEmpty) return 0;
+
+    final dstKey = isoWeekKey(
+      weekStartFromKey(srcKey).add(const Duration(days: 7)),
+    );
+    final now = _nowMs();
+
+    final baseSlots = [
+      for (final s in state.mealSlots)
+        if (replaceTarget && !s.deleted && s.weekKey == dstKey)
+          s.copyWith(deleted: true, updatedAt: now)
+        else
+          s,
+    ];
+
+    final idMap = <String, String>{
+      for (final s in srcSlots) s.id: 'slot_${_uuid.v4().substring(0, 8)}',
+    };
+
+    final cloned = <MealSlot>[
+      for (final s in srcSlots)
+        () {
+          var nextNote = s.note;
+          if (nextNote.startsWith('leftover:')) {
+            final oldParentId = nextNote.substring('leftover:'.length);
+            final newParentId = idMap[oldParentId];
+            nextNote = newParentId != null ? 'leftover:$newParentId' : '';
+          }
+          return s.copyWith(
+            id: idMap[s.id],
+            weekKey: dstKey,
+            note: nextNote,
+            updatedAt: now,
+          );
+        }(),
+    ];
+
+    await _commit(
+      state.copyWith(
+        mealSlots: [...baseSlots, ...cloned],
+        currentWeekKey: dstKey,
+      ),
+    );
+    return cloned.length;
   }
 
   Future<int> importCookbookPack(

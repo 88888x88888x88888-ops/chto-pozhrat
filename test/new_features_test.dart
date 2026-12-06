@@ -395,4 +395,90 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Ингредиенты'), findsNothing);
   });
+
+  test('SurpriseMenuGenerator.generateMultiWeek and copyWeekToNext preserve multi-week plans',
+      () async {
+    final weeks = upcomingWeekKeys('2026-W50', 3);
+    expect(weeks.length, equals(3));
+
+    final multi = SurpriseMenuGenerator.generateMultiWeek(
+      recipes: kSeedRecipes,
+      votes: const [],
+      weekKeys: weeks,
+      baseServings: 4,
+      random: Random(17),
+    );
+    expect(multi.keys.toList(), equals(weeks));
+    for (final wk in weeks) {
+      expect(multi[wk]!.items.length, equals(21));
+    }
+    final w1Dinners = multi[weeks[0]]!
+        .items
+        .where((i) => i.mealType == MealType.dinner)
+        .map((i) => i.recipe.id)
+        .toList();
+    final w2Dinners = multi[weeks[1]]!
+        .items
+        .where((i) => i.mealType == MealType.dinner)
+        .map((i) => i.recipe.id)
+        .toList();
+    expect(w1Dinners.join(','), isNot(equals(w2Dinners.join(','))));
+
+    final notifier = FamilyStoreNotifier();
+    await notifier.applyMultiWeekProposals(multi, replaceExisting: true);
+    for (final wk in weeks) {
+      final count = notifier.state.mealSlots
+          .where((s) => !s.deleted && s.weekKey == wk)
+          .length;
+      expect(count, equals(21));
+    }
+
+    // Copy week 1 into a fresh future week 4 and confirm leftover parent IDs remap
+    await notifier.setWeekKey(weeks[0]);
+    final clonedCount = await notifier.copyWeekToNext();
+    expect(clonedCount, equals(21));
+    final w2Slots = notifier.state.mealSlots
+        .where((s) => !s.deleted && s.weekKey == weeks[1])
+        .toList();
+    final w2Ids = {for (final s in w2Slots) s.id};
+    final leftovers = w2Slots.where((s) => s.isLeftover && s.note.startsWith('leftover:'));
+    expect(leftovers, isNotEmpty);
+    for (final lo in leftovers) {
+      expect(w2Ids.contains(lo.note.substring('leftover:'.length)), isTrue);
+    }
+  });
+
+  testWidgets('WeeklyPlanScreen applies 2-week Surprise Menu and switches via week strip',
+      (tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    await tester.pumpWidget(const ProviderScope(child: ChtoPozhratApp()));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 7));
+
+    await tester.tap(find.text('Меню недели').first);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('🎲 Удиви меня').first);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('surprise_weeks_2')));
+    await tester.pumpAndSettle();
+    expect(find.text('Применить на 2 нед.'), findsOneWidget);
+
+    await tester.tap(find.text('Применить на 2 нед.'));
+    await tester.pumpAndSettle();
+
+    // Switch to the second week via the multi-week pill strip
+    final nextWk = upcomingWeekKeys(isoWeekKey(DateTime.now()), 2)[1];
+    final nextPill = find.byKey(ValueKey('week_pill_$nextWk'));
+    expect(nextPill, findsOneWidget);
+    await tester.tap(nextPill);
+    await tester.pumpAndSettle();
+
+    // Verify next week has populated dishes that can be opened
+    expect(find.byIcon(Icons.menu_book_outlined), findsWidgets);
+  });
 }

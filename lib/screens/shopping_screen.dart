@@ -176,12 +176,46 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
       padding: const EdgeInsets.fromLTRB(22, 18, 22, 28),
       children: [
         EyebrowPageHeader(
-          eyebrow: '${store.currentWeekKey} · $remainingCount / ${items.length} ${isRu ? 'ОСТАЛОСЬ КУПИТЬ' : 'REMAINING'}',
+          eyebrow: '${formatWeekRange(store.currentWeekKey)} (${store.currentWeekKey}) · $remainingCount / ${items.length} ${isRu ? 'ОСТАЛОСЬ КУПИТЬ' : 'REMAINING'}',
           title: s.shoppingTitle,
           trailing: Wrap(
             spacing: 8,
             runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
+              Container(
+                decoration: BoxDecoration(
+                  color: const Color(0x0EFFFFFF),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      onPressed: () => notifier.shiftWeek(-1),
+                      icon: const Icon(Icons.chevron_left_rounded, size: 18),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    Text(
+                      formatWeekRange(store.currentWeekKey),
+                      maxLines: 1,
+                      softWrap: false,
+                      style: const TextStyle(
+                        color: AppColors.textPrimary,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => notifier.shiftWeek(1),
+                      icon: const Icon(Icons.chevron_right_rounded, size: 18),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ],
+                ),
+              ),
               ActionPillButton(
                 label: s.addManualItem,
                 icon: Icons.add_rounded,
@@ -193,7 +227,7 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
                 filled: true,
                 onTap: () async {
                   final lines = <String>[
-                    '🛒 ${s.appTitle} (${store.currentWeekKey}):',
+                    '🛒 ${s.appTitle} (${formatWeekRange(store.currentWeekKey)} · ${store.currentWeekKey}):',
                     for (final it in items.where((i) => !i.isChecked))
                       '☐ ${it.name} — ${it.formattedAmount(isRu)}',
                   ];

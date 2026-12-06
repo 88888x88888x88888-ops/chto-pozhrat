@@ -58,6 +58,7 @@ class SurpriseMenuGenerator {
     required String weekKey,
     required int baseServings,
     Map<String, ProductItem> prodMap = const {},
+    Set<String> avoidRecentRecipeIds = const {},
     Random? random,
   }) {
     final rng = random ?? Random();
@@ -84,7 +85,8 @@ class SurpriseMenuGenerator {
           (
             recipe: r,
             score: (voteCounts[r.id] ?? 0) * 1.4 +
-                (r.isFavorite ? 0.9 : 0.0) +
+                (r.isFavorite ? 0.9 : 0.0) -
+                (avoidRecentRecipeIds.contains(r.id) ? 2.2 : 0.0) +
                 rng.nextDouble() * 3.0,
           ),
       ]..sort((a, b) => b.score.compareTo(a.score));
@@ -248,6 +250,39 @@ class SurpriseMenuGenerator {
       taglineEn: _taglinesEn[tagIdx],
       avgKcalPerDay: avgDaily,
     );
+  }
+
+  /// Generates coordinated menus across multiple consecutive [weekKeys],
+  /// down-ranking dishes just selected in the preceding week for variety.
+  static Map<String, SurpriseMenuProposal> generateMultiWeek({
+    required List<Recipe> recipes,
+    required List<WeeklyVote> votes,
+    required List<String> weekKeys,
+    required int baseServings,
+    Map<String, ProductItem> prodMap = const {},
+    Random? random,
+  }) {
+    final rng = random ?? Random();
+    final out = <String, SurpriseMenuProposal>{};
+    var prevIds = <String>{};
+
+    for (final wk in weekKeys) {
+      final proposal = generate(
+        recipes: recipes,
+        votes: votes,
+        weekKey: wk,
+        baseServings: baseServings,
+        prodMap: prodMap,
+        avoidRecentRecipeIds: prevIds,
+        random: rng,
+      );
+      out[wk] = proposal;
+      prevIds = {
+        for (final item in proposal.items)
+          if (item.mealType != MealType.breakfast) item.recipe.id,
+      };
+    }
+    return out;
   }
 
   static Recipe _pickNonRepeating(
