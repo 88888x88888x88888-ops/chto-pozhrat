@@ -15,7 +15,7 @@
 1. **Оболочка для вашей книги рецептов (а не навязанный сборник):**
    - Мы раздаём лёгкую оболочку-конструктор (внутри только **5 стартовых примеров**, чтобы сразу потрогать интерфейс) — каждая семья собирает собственную книгу рецептов под свои вкусы и привычки.
    - **Где брать рецепты:** рецепты легко находить в **Threads** и других открытых источниках — добавлять вручную в конструкторе, вставлять текстом с фото из буфера обмена или загружать напрямую из веток Threads.
-   - **Обмен книгами рецептов:** готовыми подборками и книгами (`.chtobook.json` с фото или компактным кодом `CHTOBOOK1:`) можно делиться и обмениваться с другими семьями в **Threads** — в специальной ветке про нашу книгу рецептов *(<!-- THREADS_COOKBOOK_THREAD_URL -->ссылка на ветку Threads будет добавлена позже)*.
+   - **Обмен книгами рецептов:** готовыми подборками и книгами (`.chtobook.json` с фото или компактным кодом `CHTOBOOK1:`) можно делиться и обмениваться с другими семьями в **Threads** — в [специальной ветке про нашу книгу рецептов](https://www.threads.com/share/EOHjN1z5F).
    - Встроенный справочник **170+ продуктов** с готовыми КБЖУ на 100 г, средним весом (`1 шт / 1 ст.л. / 1 стакан`) и русскими синонимами.
 2. **Настоящий Frosted Translucent Glass UI (Windows 10/11 + Android):**
    - Нативное акриловое размытие рабочего стола (`DWMWA_SYSTEMBACKDROP_TYPE` / Acrylic), безрамочное окно с интегрированной шапкой и высоким контрастом текста.
@@ -62,7 +62,7 @@ flutter build apk --release
 
 ### Key Features (v1.3.0)
 
-- **Cookbook Shell — Built Around Your Family's Own Recipes:** Instead of forcing a pre-packaged static cookbook, the app ships as a lightweight shell with **5 starter examples**. Find recipes in **Threads** and other open sources (add via builder, text+photo paste, or Threads thread import) and **exchange full cookbooks (`.chtobook.json` packs with photos or compact `CHTOBOOK1:` codes) in our dedicated Threads thread** *(<!-- THREADS_COOKBOOK_THREAD_URL -->Threads thread link will be added later)*.
+- **Cookbook Shell — Built Around Your Family's Own Recipes:** Instead of forcing a pre-packaged static cookbook, the app ships as a lightweight shell with **5 starter examples**. Find recipes in **Threads** and other open sources (add via builder, text+photo paste, or Threads thread import) and **exchange full cookbooks (`.chtobook.json` packs with photos or compact `CHTOBOOK1:` codes) in our [dedicated Threads thread](https://www.threads.com/share/EOHjN1z5F)**.
 - **170+ Product Nutrition Catalog:** Built-in Russian/English nutrition database with common unit weights and automatic KBJU calculation per serving and per 100g.
 - **Family Voting, Multi-Week Planner & Holiday Feast Mode:** Vote *"Want 👍"* on dishes (weekly votes automatically clear once the week ends) while permanently marking staples as **❤️ Favorite dish**, plan multiple weeks ahead, use *"Surprise me"* auto-fill, or split holiday prep across `-2 / -1 / Day 0` with member delegation and cheaper ingredient swaps.
 - **Aisle-Grouped Shopping List:** Aggregates ingredients across chosen weeks/days or holiday menus, converts units, hides pantry staples, and supports manual items.
