@@ -341,7 +341,45 @@ final List<Recipe> kSeedRecipes = [
   // 32 CURATED RECIPES FROM 39 THREADS URLs (Free Core + Plus Pack)
   // ═══════════════════════════════════════════════════════════════
 
-  // --- 1. ЗАВТРАКИ И БЫСТРАЯ ВЫПЕЧКА (6) ---
+  // --- 1. ЗАВТРАКИ И БЫСТРАЯ ВЫПЕЧКА (7) ---
+  Recipe(
+    id: 'rec_curd_oladyi_blender',
+    title: 'Нежные творожные оладьи (через блендер)',
+    category: RecipeCategory.breakfast,
+    mainProtein: MainProtein.dairy,
+    allergens: const [Allergen.dairy, Allergen.eggs, Allergen.gluten],
+    tags: const ['Завтрак', 'Детям', 'Быстро', 'Из Threads'],
+    servings: 3,
+    prepMinutes: 10,
+    cookMinutes: 10,
+    activeMinutes: 12,
+    chefSecretIds: const ['sec_fluffy_oladyi'],
+    substitutions: const [
+      'ПП-вариант без масла: печь в вафельнице с мягким творогом 4%',
+      'Для идеально ровной формы отсаживайте тесто из кондитерского мешка',
+    ],
+    sourceAuthor: '@pyzakovv (Ke9WFgrY3)',
+    isPlusPack: false,
+    ingredients: [
+      _ing('co1', 'tvorog_5', 'Творог 5%', 150),
+      _ing('co2', 'egg', 'Яйца куриные С0', 2, MeasureUnit.pcs),
+      _ing('co3', 'sour_cream_15', 'Сметана 15%', 2, MeasureUnit.tbsp),
+      _ing('co4', 'sugar', 'Сахар', 1, MeasureUnit.tbsp),
+      _ing('co5', 'flour_wheat', 'Мука пшеничная', 120),
+      _ing('co6', 'baking_powder', 'Сода', 0.5, MeasureUnit.tsp),
+      _ing('co7', 'oil_sunflower', 'Масло для жарки', 1, MeasureUnit.tbsp),
+      _ing('co8', 'honey', 'Мёд (для подачи)', 1, MeasureUnit.tbsp),
+      _ing('co9', 'salt', 'Соль', 1, MeasureUnit.pinch),
+    ],
+    steps: const [
+      'Соедините творог, яйца, сметану, сахар и щепотку соли; пробейте блендером 1 минуту до гладкой шелковистой массы.',
+      'Добавьте соду и муку, перемешайте венчиком до однородности и дайте тесту постоять 5–10 минут.',
+      'Выкладывайте на разогретую сковороду (можно через кондитерский мешок для ровной формы) и жарьте строго на медленном огне под крышкой по ~2 минуты с каждой стороны.',
+      'Подавайте тёплыми со сметаной и мёдом.',
+    ],
+    isFavorite: true,
+    updatedAt: 4,
+  ),
   Recipe(
     id: 'rec_oatmeal_tomato_risotto',
     title: 'Ризотто из овсянки с помидорами и яйцом всмятку',
