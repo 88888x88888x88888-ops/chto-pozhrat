@@ -17,6 +17,10 @@ namespace {
 #define DWMWA_USE_IMMERSIVE_DARK_MODE 20
 #endif
 
+#ifndef DWMWA_WINDOW_CORNER_PREFERENCE
+#define DWMWA_WINDOW_CORNER_PREFERENCE 33
+#endif
+
 constexpr const wchar_t kWindowClassName[] = L"FLUTTER_RUNNER_WIN32_WINDOW";
 
 /// Registry key for app theme preference.
@@ -137,7 +141,7 @@ bool Win32Window::Create(const std::wstring& title,
 
   HWND window = CreateWindow(
       window_class, title.c_str(),
-      WS_OVERLAPPEDWINDOW,
+      WS_POPUP | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU,
       Scale(origin.x, scale_factor), Scale(origin.y, scale_factor),
       Scale(size.width, scale_factor), Scale(size.height, scale_factor),
       nullptr, nullptr, GetModuleHandle(nullptr), this);
@@ -231,8 +235,19 @@ Win32Window::MessageHandler(HWND hwnd,
 
     case WM_GETMINMAXINFO: {
       auto* mmi = reinterpret_cast<MINMAXINFO*>(lparam);
-      const UINT dpi = FlutterDesktopGetDpiForMonitor(
-          ::MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST));
+      HMONITOR mon = ::MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+      MONITORINFO mi{};
+      mi.cbSize = sizeof(mi);
+      if (::GetMonitorInfoW(mon, &mi)) {
+        mmi->ptMaxPosition.x = mi.rcWork.left - mi.rcMonitor.left;
+        mmi->ptMaxPosition.y = mi.rcWork.top - mi.rcMonitor.top;
+        mmi->ptMaxSize.x = mi.rcWork.right - mi.rcWork.left;
+        mmi->ptMaxSize.y = mi.rcWork.bottom - mi.rcWork.top;
+        if (::EqualRect(&mi.rcWork, &mi.rcMonitor)) {
+          mmi->ptMaxSize.y -= 1;
+        }
+      }
+      const UINT dpi = FlutterDesktopGetDpiForMonitor(mon);
       const double scale = dpi / 96.0;
       mmi->ptMinTrackSize.x = Scale(860, scale);
       mmi->ptMinTrackSize.y = Scale(560, scale);
@@ -258,6 +273,10 @@ Win32Window::MessageHandler(HWND hwnd,
       return 0;
     }
     case WM_SIZE: {
+      DWORD corner = (wparam == SIZE_MAXIMIZED) ? 1 /* DWMWCP_DONOTROUND */
+                                                : 2 /* DWMWCP_ROUND */;
+      ::DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, &corner,
+                              sizeof(corner));
       RECT rect = GetClientArea();
       if (child_content_ != nullptr) {
         // Size and position the child window.

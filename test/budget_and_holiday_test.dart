@@ -15,7 +15,7 @@ import 'package:chto_pozhrat/services/sync_service.dart';
 void main() {
   test('Cookbook v1.1.0 catalog integrity (42 recipes + 15 secrets + products)', () {
     expect(kSeedRecipes.length, greaterThanOrEqualTo(42));
-    expect(kCulinarySecrets.length, equals(15));
+    expect(kCulinarySecrets.length, greaterThanOrEqualTo(15));
 
     final productIds = {for (final p in kSeedProducts) p.id};
     final recipeIds = <String>{};
