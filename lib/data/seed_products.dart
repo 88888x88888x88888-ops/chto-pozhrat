@@ -232,4 +232,5 @@ final List<ProductItem> kSeedProducts = [
   _p('cooking_beer', 'Пиво / сидр для тушения', 'Cooking beer / cider', ProductCategory.sweetsDrinks, 42, 0.3, 0.0, 4.0, aliases: ['пиво темное', 'сидр'], unit: MeasureUnit.ml),
   _p('cherry_tomatoes', 'Томаты черри', 'Cherry tomatoes', ProductCategory.vegetables, 18, 0.9, 0.2, 3.9, aliases: ['черри', 'помидоры черри']),
   _p('sun_dried_tomatoes', 'Вяленые томаты', 'Sun-dried tomatoes', ProductCategory.vegetables, 258, 14.1, 3.0, 43.5, aliases: ['вяленые помидоры', 'томаты вяленые', 'вяленые томаты в масле']),
+  _p('sushki', 'Сушки / баранки (пресные или ванильные)', 'Russian sushki bread rings', ProductCategory.bakery, 330, 10.5, 1.5, 69.0, aliases: ['сушки', 'баранки', 'бублики']),
 ];
