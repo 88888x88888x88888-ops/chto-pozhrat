@@ -23,9 +23,11 @@ class RecipePhotoBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final trimmed = imagePath.trim();
     Widget child;
+    var hasPhoto = false;
 
     if (trimmed.startsWith('asset:')) {
       final assetName = trimmed.substring('asset:'.length);
+      hasPhoto = true;
       child = Image.asset(
         assetName,
         fit: BoxFit.cover,
@@ -34,6 +36,7 @@ class RecipePhotoBanner extends StatelessWidget {
         errorBuilder: (_, __, ___) => _PlaceholderArt(category: category, height: height),
       );
     } else if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+      hasPhoto = true;
       child = Image.network(
         trimmed,
         fit: BoxFit.cover,
@@ -44,6 +47,7 @@ class RecipePhotoBanner extends StatelessWidget {
     } else if (trimmed.isNotEmpty) {
       final f = File(trimmed);
       if (f.existsSync()) {
+        hasPhoto = true;
         child = Image.file(
           f,
           fit: BoxFit.cover,
@@ -67,19 +71,20 @@ class RecipePhotoBanner extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             child,
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Colors.transparent,
-                    Color(0x3805070D),
-                    Color(0x9A05070D),
-                  ],
+            if (hasPhoto)
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.transparent,
+                      Color(0x28080D16),
+                      Color(0x8A080D16),
+                    ],
+                  ),
                 ),
               ),
-            ),
           ],
         ),
       ),
@@ -95,35 +100,45 @@ class _PlaceholderArt extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (accent, icon) = switch (category) {
-      RecipeCategory.breakfast => (AppColors.amber, Icons.breakfast_dining_rounded),
-      RecipeCategory.soups => (AppColors.rose, Icons.soup_kitchen_rounded),
-      RecipeCategory.mains => (AppColors.cyan, Icons.dinner_dining_rounded),
-      RecipeCategory.sides => (AppColors.emerald, Icons.rice_bowl_rounded),
-      RecipeCategory.salads => (AppColors.emerald, Icons.eco_rounded),
-      RecipeCategory.baking => (AppColors.amber, Icons.bakery_dining_rounded),
-      RecipeCategory.fitLight => (AppColors.cyan, Icons.monitor_heart_outlined),
-      RecipeCategory.kids => (AppColors.violet, Icons.child_care_rounded),
-      RecipeCategory.drinks => (AppColors.violet, Icons.local_cafe_rounded),
+    final icon = switch (category) {
+      RecipeCategory.breakfast => Icons.breakfast_dining_outlined,
+      RecipeCategory.soups => Icons.soup_kitchen_outlined,
+      RecipeCategory.mains => Icons.dinner_dining_outlined,
+      RecipeCategory.sides => Icons.rice_bowl_outlined,
+      RecipeCategory.salads => Icons.eco_outlined,
+      RecipeCategory.baking => Icons.bakery_dining_outlined,
+      RecipeCategory.fitLight => Icons.monitor_heart_outlined,
+      RecipeCategory.kids => Icons.child_care_outlined,
+      RecipeCategory.drinks => Icons.local_cafe_outlined,
     };
 
     return Container(
       height: height,
-      decoration: BoxDecoration(
+      decoration: const BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            accent.withValues(alpha: 0.22),
-            AppColors.canvasDeep,
+            Color(0x16FFFFFF),
+            Color(0x08FFFFFF),
           ],
         ),
+        border: Border(bottom: BorderSide(color: AppColors.hairline)),
       ),
       child: Center(
-        child: Icon(
-          icon,
-          size: height >= 180 ? 54 : 36,
-          color: accent.withValues(alpha: 0.72),
+        child: Container(
+          width: height >= 180 ? 74 : 50,
+          height: height >= 180 ? 74 : 50,
+          decoration: BoxDecoration(
+            color: const Color(0x0FFFFFFF),
+            shape: BoxShape.circle,
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Icon(
+            icon,
+            size: height >= 180 ? 34 : 24,
+            color: AppColors.textMeta,
+          ),
         ),
       ),
     );

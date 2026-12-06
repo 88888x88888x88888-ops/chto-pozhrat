@@ -72,4 +72,32 @@ class PlatformHelper {
       } catch (_) {}
     }
   }
+
+  static Future<void> windowStartDrag() async {
+    if (!Platform.isWindows) return;
+    try {
+      await _channel.invokeMethod('windowStartDrag');
+    } catch (_) {}
+  }
+
+  static Future<void> windowMinimize() async {
+    if (!Platform.isWindows) return;
+    try {
+      await _channel.invokeMethod('windowMinimize');
+    } catch (_) {}
+  }
+
+  static Future<void> windowToggleMaximize() async {
+    if (!Platform.isWindows) return;
+    try {
+      await _channel.invokeMethod('windowToggleMaximize');
+    } catch (_) {}
+  }
+
+  static Future<void> windowClose() async {
+    if (!Platform.isWindows) return;
+    try {
+      await _channel.invokeMethod('windowClose');
+    } catch (_) {}
+  }
 }

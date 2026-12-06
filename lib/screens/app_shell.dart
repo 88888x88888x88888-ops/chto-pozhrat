@@ -1,8 +1,12 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/app_strings.dart';
 import '../models/models.dart';
+import '../services/platform_helper.dart';
 import '../services/store_repository.dart';
 import '../services/update_service.dart';
 import '../theme/app_theme.dart';
@@ -53,245 +57,341 @@ class _AppShellState extends ConsumerState<AppShell> {
     };
 
     final syncActive = store.syncConfig.mode != SyncMode.offline;
+    final isWindowsDesktop = !kIsWeb && Platform.isWindows;
 
     return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [AppColors.canvasBg, AppColors.canvasDeep],
-        ),
-      ),
+      decoration: isWindowsDesktop
+          ? BoxDecoration(
+              color: AppColors.desktopGlassVeil,
+              border: Border.all(color: const Color(0x1EFFFFFF)),
+            )
+          : const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [AppColors.mobileBgTop, AppColors.mobileBgBottom],
+              ),
+            ),
       child: Scaffold(
         backgroundColor: Colors.transparent,
         body: SafeArea(
-          child: wide
-              ? Row(
-                  children: [
-                    // Desktop 2-pane Frosted Glass sidebar
-                    Container(
-                      width: 234,
-                      decoration: const BoxDecoration(
-                        color: AppColors.sidebarBg,
-                        border: Border(right: BorderSide(color: AppColors.hairline)),
-                      ),
-                      padding: const EdgeInsets.fromLTRB(14, 16, 14, 14),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+          child: Column(
+            children: [
+              if (isWindowsDesktop)
+                _FramelessTitleBar(title: s.appTitle, version: kAppVersion),
+              Expanded(
+                child: wide
+                    ? Row(
                         children: [
-                          Row(
-                            children: [
-                              Container(
-                                width: 32,
-                                height: 32,
-                                decoration: BoxDecoration(
-                                  color: AppColors.cyan.withValues(alpha: 0.14),
-                                  borderRadius: BorderRadius.circular(9),
-                                  border: Border.all(
-                                    color: AppColors.cyan.withValues(alpha: 0.35),
-                                  ),
-                                ),
-                                child: const Icon(
-                                  Icons.restaurant_menu_rounded,
-                                  color: AppColors.cyan,
-                                  size: 18,
-                                ),
+                          // Desktop 2-pane Frosted Glass sidebar matching reference
+                          Container(
+                            width: 224,
+                            decoration: const BoxDecoration(
+                              color: AppColors.sidebarBg,
+                              border: Border(
+                                right: BorderSide(color: AppColors.hairline),
                               ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
+                            ),
+                            padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                if (!isWindowsDesktop) ...[
+                                  Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.restaurant_menu_rounded,
+                                        color: AppColors.textTitle,
+                                        size: 18,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          s.appTitle,
+                                          maxLines: 1,
+                                          softWrap: false,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            color: AppColors.textTitle,
+                                            fontSize: 15,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 12),
+                                ],
+                                // Active family member switcher
+                                _MemberPickerPill(
+                                  members: visibleMembers,
+                                  active: activeMember,
+                                  onSelect: (id) => notifier.setActiveMember(id),
+                                ),
+                                const SizedBox(height: 14),
+                                for (var i = 0; i < navItems.length; i++)
+                                  _SidebarNavItem(
+                                    icon: navItems[i].icon,
+                                    label: navItems[i].label,
+                                    active: _tabIndex == i,
+                                    onTap: () => setState(() => _tabIndex = i),
+                                  ),
+                                const Spacer(),
+                                Row(
                                   children: [
-                                    Text(
+                                    Container(
+                                      width: 7,
+                                      height: 7,
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        color: syncActive
+                                            ? AppColors.emerald
+                                            : AppColors.textMuted,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 7),
+                                    Expanded(
+                                      child: Text(
+                                        syncActive ? 'Sync ON' : 'Offline',
+                                        maxLines: 1,
+                                        softWrap: false,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          color: AppColors.textMuted,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    ),
+                                    _LangSegmentedPill(
+                                      isRu: isRu,
+                                      onToggle: (nextRu) =>
+                                          notifier.setLang(nextRu ? 'ru' : 'en'),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                          Expanded(child: page),
+                        ],
+                      )
+                    : Column(
+                        children: [
+                          // Compact Android/narrow top bar
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 14, vertical: 10),
+                            decoration: const BoxDecoration(
+                              color: AppColors.sidebarBg,
+                              border: Border(
+                                bottom: BorderSide(color: AppColors.hairline),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                if (!isWindowsDesktop) ...[
+                                  const Icon(
+                                    Icons.restaurant_menu_rounded,
+                                    color: AppColors.textTitle,
+                                    size: 18,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
                                       s.appTitle,
                                       maxLines: 1,
                                       softWrap: false,
                                       overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(
                                         color: AppColors.textTitle,
-                                        fontSize: 15,
+                                        fontSize: 16,
                                         fontWeight: FontWeight.w700,
                                       ),
                                     ),
-                                    const Text(
-                                      'v$kAppVersion',
-                                      style: TextStyle(
-                                        color: AppColors.textMuted,
-                                        fontSize: 11,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 14),
-                          // Active family member switcher
-                          _MemberPickerPill(
-                            members: store.members.where((x) => !x.deleted).toList(),
-                            active: activeMember,
-                            onSelect: (id) => notifier.setActiveMember(id),
-                          ),
-                          const SizedBox(height: 14),
-                          for (var i = 0; i < navItems.length; i++)
-                            _SidebarNavItem(
-                              icon: navItems[i].icon,
-                              label: navItems[i].label,
-                              active: _tabIndex == i,
-                              onTap: () => setState(() => _tabIndex = i),
-                            ),
-                          const Spacer(),
-                          Row(
-                            children: [
-                              Container(
-                                width: 7,
-                                height: 7,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: syncActive
-                                      ? AppColors.emerald
-                                      : AppColors.textMuted,
-                                ),
-                              ),
-                              const SizedBox(width: 7),
-                              Expanded(
-                                child: Text(
-                                  syncActive ? 'Sync ON' : 'Offline',
-                                  maxLines: 1,
-                                  softWrap: false,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: AppColors.textMuted,
-                                    fontSize: 12,
                                   ),
+                                ] else
+                                  const Spacer(),
+                                _MemberPickerPill(
+                                  members: visibleMembers,
+                                  active: activeMember,
+                                  compact: true,
+                                  onSelect: (id) => notifier.setActiveMember(id),
                                 ),
-                              ),
-                              _LangSegmentedPill(
-                                isRu: isRu,
-                                onToggle: (nextRu) =>
-                                    notifier.setLang(nextRu ? 'ru' : 'en'),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    Expanded(child: page),
-                  ],
-                )
-              : Column(
-                  children: [
-                    // Compact Android/mobile top bar
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 10),
-                      decoration: const BoxDecoration(
-                        color: AppColors.sidebarBg,
-                        border: Border(
-                          bottom: BorderSide(color: AppColors.hairline),
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.restaurant_menu_rounded,
-                            color: AppColors.cyan,
-                            size: 19,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              s.appTitle,
-                              maxLines: 1,
-                              softWrap: false,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: AppColors.textTitle,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                              ),
+                                const SizedBox(width: 8),
+                                _LangSegmentedPill(
+                                  isRu: isRu,
+                                  onToggle: (nextRu) =>
+                                      notifier.setLang(nextRu ? 'ru' : 'en'),
+                                ),
+                              ],
                             ),
                           ),
-                          _MemberPickerPill(
-                            members: store.members.where((x) => !x.deleted).toList(),
-                            active: activeMember,
-                            compact: true,
-                            onSelect: (id) => notifier.setActiveMember(id),
-                          ),
-                          const SizedBox(width: 8),
-                          _LangSegmentedPill(
-                            isRu: isRu,
-                            onToggle: (nextRu) =>
-                                notifier.setLang(nextRu ? 'ru' : 'en'),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Expanded(child: page),
-                    // Compact Android bottom navigation
-                    Container(
-                      decoration: const BoxDecoration(
-                        color: AppColors.sidebarBg,
-                        border: Border(
-                          top: BorderSide(color: AppColors.hairline),
-                        ),
-                      ),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 6, vertical: 6),
-                      child: Row(
-                        children: [
-                          for (var i = 0; i < navItems.length; i++)
-                            Expanded(
-                              child: InkWell(
-                                onTap: () => setState(() => _tabIndex = i),
-                                borderRadius: BorderRadius.circular(10),
-                                child: Container(
-                                  padding:
-                                      const EdgeInsets.symmetric(vertical: 6),
-                                  decoration: BoxDecoration(
-                                    color: _tabIndex == i
-                                        ? const Color(0x1CFFFFFF)
-                                        : Colors.transparent,
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        navItems[i].icon,
-                                        size: 20,
-                                        color: _tabIndex == i
-                                            ? AppColors.cyan
-                                            : AppColors.textMeta,
-                                      ),
-                                      const SizedBox(height: 3),
-                                      FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        child: Text(
-                                          navItems[i].label,
-                                          maxLines: 1,
-                                          softWrap: false,
-                                          style: TextStyle(
-                                            color: _tabIndex == i
-                                                ? AppColors.textTitle
-                                                : AppColors.textMuted,
-                                            fontSize: 10.5,
-                                            fontWeight: _tabIndex == i
-                                                ? FontWeight.w600
-                                                : FontWeight.w400,
-                                          ),
+                          Expanded(child: page),
+                          Container(
+                            decoration: const BoxDecoration(
+                              color: AppColors.sidebarBg,
+                              border: Border(
+                                top: BorderSide(color: AppColors.hairline),
+                              ),
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 6, vertical: 6),
+                            child: Row(
+                              children: [
+                                for (var i = 0; i < navItems.length; i++)
+                                  Expanded(
+                                    child: InkWell(
+                                      onTap: () => setState(() => _tabIndex = i),
+                                      borderRadius: BorderRadius.circular(10),
+                                      child: Container(
+                                        padding:
+                                            const EdgeInsets.symmetric(vertical: 6),
+                                        decoration: BoxDecoration(
+                                          color: _tabIndex == i
+                                              ? const Color(0x1CFFFFFF)
+                                              : Colors.transparent,
+                                          borderRadius: BorderRadius.circular(10),
+                                        ),
+                                        child: Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              navItems[i].icon,
+                                              size: 20,
+                                              color: _tabIndex == i
+                                                  ? AppColors.textTitle
+                                                  : AppColors.textMeta,
+                                            ),
+                                            const SizedBox(height: 3),
+                                            FittedBox(
+                                              fit: BoxFit.scaleDown,
+                                              child: Text(
+                                                navItems[i].label,
+                                                maxLines: 1,
+                                                softWrap: false,
+                                                style: TextStyle(
+                                                  color: _tabIndex == i
+                                                      ? AppColors.textTitle
+                                                      : AppColors.textMuted,
+                                                  fontSize: 10.5,
+                                                  fontWeight: _tabIndex == i
+                                                      ? FontWeight.w600
+                                                      : FontWeight.w400,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
                                         ),
                                       ),
-                                    ],
+                                    ),
                                   ),
-                                ),
-                              ),
+                              ],
                             ),
+                          ),
                         ],
                       ),
-                    ),
-                  ],
-                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FramelessTitleBar extends StatelessWidget {
+  final String title;
+  final String version;
+
+  const _FramelessTitleBar({required this.title, required this.version});
+
+  @override
+  Widget build(BuildContext context) {
+    Widget winBtn({
+      required IconData icon,
+      required VoidCallback onTap,
+      bool isClose = false,
+    }) =>
+        InkWell(
+          onTap: onTap,
+          hoverColor: isClose
+              ? AppColors.rose.withValues(alpha: 0.25)
+              : const Color(0x18FFFFFF),
+          borderRadius: BorderRadius.circular(6),
+          child: SizedBox(
+            width: 34,
+            height: 28,
+            child: Icon(
+              icon,
+              size: 16,
+              color: AppColors.textMeta,
+            ),
+          ),
+        );
+
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onPanStart: (_) => PlatformHelper.windowStartDrag(),
+      onDoubleTap: PlatformHelper.windowToggleMaximize,
+      child: Container(
+        height: 44,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        decoration: const BoxDecoration(
+          border: Border(bottom: BorderSide(color: AppColors.hairline)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 22,
+              height: 22,
+              decoration: BoxDecoration(
+                color: const Color(0x14FFFFFF),
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: const Icon(
+                Icons.restaurant_menu_rounded,
+                size: 13,
+                color: AppColors.textTitle,
+              ),
+            ),
+            const SizedBox(width: 9),
+            Text(
+              title,
+              maxLines: 1,
+              softWrap: false,
+              style: const TextStyle(
+                color: AppColors.textTitle,
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              version,
+              maxLines: 1,
+              softWrap: false,
+              style: const TextStyle(
+                color: AppColors.textMuted,
+                fontSize: 12,
+                fontFamily: 'Consolas',
+              ),
+            ),
+            const Spacer(),
+            winBtn(
+              icon: Icons.remove_rounded,
+              onTap: PlatformHelper.windowMinimize,
+            ),
+            winBtn(
+              icon: Icons.crop_square_rounded,
+              onTap: PlatformHelper.windowToggleMaximize,
+            ),
+            winBtn(
+              icon: Icons.close_rounded,
+              isClose: true,
+              onTap: PlatformHelper.windowClose,
+            ),
+          ],
         ),
       ),
     );

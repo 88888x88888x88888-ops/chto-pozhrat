@@ -5,6 +5,7 @@ class FrostedCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
   final Color? borderColor;
+  final Color? backgroundColor;
   final double borderRadius;
 
   const FrostedCard({
@@ -12,6 +13,7 @@ class FrostedCard extends StatelessWidget {
     required this.child,
     this.padding = const EdgeInsets.all(16),
     this.borderColor,
+    this.backgroundColor,
     this.borderRadius = 14,
   });
 
@@ -20,11 +22,83 @@ class FrostedCard extends StatelessWidget {
     return Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: AppColors.cardBg,
+        color: backgroundColor ?? AppColors.cardBg,
         borderRadius: BorderRadius.circular(borderRadius),
         border: Border.all(color: borderColor ?? AppColors.border),
       ),
       child: child,
+    );
+  }
+}
+
+class EyebrowPageHeader extends StatelessWidget {
+  final String eyebrow;
+  final String title;
+  final String? subtitle;
+  final Widget? trailing;
+
+  const EyebrowPageHeader({
+    super.key,
+    required this.eyebrow,
+    required this.title,
+    this.subtitle,
+    this.trailing,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 12,
+          runSpacing: 10,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          alignment: WrapAlignment.spaceBetween,
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  eyebrow.toUpperCase(),
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: AppColors.textMuted,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 1.1,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  title,
+                  style: const TextStyle(
+                    color: AppColors.textTitle,
+                    fontSize: 25,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.3,
+                  ),
+                ),
+                if (subtitle != null && subtitle!.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle!,
+                    style: const TextStyle(
+                      color: AppColors.textMeta,
+                      fontSize: 12.5,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            if (trailing != null) trailing!,
+          ],
+        ),
+        const SizedBox(height: 12),
+        const Divider(height: 1, color: AppColors.hairline),
+      ],
     );
   }
 }
@@ -47,7 +121,17 @@ class ActionPillButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = accent ?? AppColors.cyan;
+    final useSemanticFill = filled &&
+        accent != null &&
+        (accent == AppColors.emerald ||
+            accent == AppColors.rose ||
+            accent == AppColors.amber);
+    final fillBg =
+        useSemanticFill ? accent! : const Color(0xFFF1F5F9);
+    final fillFg =
+        useSemanticFill ? const Color(0xFF06130E) : const Color(0xFF0B101A);
+    final iconColor = accent ?? AppColors.textMeta;
+
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -56,10 +140,10 @@ class ActionPillButton extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
           decoration: BoxDecoration(
-            color: filled ? c : c.withValues(alpha: 0.12),
+            color: filled ? fillBg : const Color(0x0FFFFFFF),
             borderRadius: BorderRadius.circular(999),
             border: Border.all(
-              color: filled ? c : c.withValues(alpha: 0.35),
+              color: filled ? fillBg : AppColors.border,
             ),
           ),
           child: Row(
@@ -69,7 +153,7 @@ class ActionPillButton extends StatelessWidget {
                 Icon(
                   icon,
                   size: 15,
-                  color: filled ? const Color(0xFF06131E) : c,
+                  color: filled ? fillFg : iconColor,
                 ),
                 const SizedBox(width: 6),
               ],
@@ -79,7 +163,7 @@ class ActionPillButton extends StatelessWidget {
                 softWrap: false,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  color: filled ? const Color(0xFF06131E) : AppColors.textPrimary,
+                  color: filled ? fillFg : AppColors.textPrimary,
                   fontSize: 12.5,
                   fontWeight: FontWeight.w600,
                 ),
@@ -114,10 +198,10 @@ class FilterChipPill extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         decoration: BoxDecoration(
-          color: active ? const Color(0xFFF1F5F9) : const Color(0x12FFFFFF),
+          color: active ? const Color(0xFFF1F5F9) : const Color(0x0CFFFFFF),
           borderRadius: BorderRadius.circular(999),
           border: Border.all(
-            color: active ? Colors.white : AppColors.border,
+            color: active ? const Color(0xFFF1F5F9) : AppColors.border,
           ),
         ),
         child: Text(
@@ -154,34 +238,49 @@ class MacroBadgeRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget chip(String text, Color color) => Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+    Widget chip(String text, {Color? dotColor}) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
           decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.13),
+            color: const Color(0x0DFFFFFF),
             borderRadius: BorderRadius.circular(7),
-            border: Border.all(color: color.withValues(alpha: 0.30)),
+            border: Border.all(color: AppColors.hairline),
           ),
-          child: Text(
-            text,
-            maxLines: 1,
-            softWrap: false,
-            style: TextStyle(
-              color: color,
-              fontSize: 11.5,
-              fontWeight: FontWeight.w600,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (dotColor != null) ...[
+                Container(
+                  width: 5,
+                  height: 5,
+                  decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
+                ),
+                const SizedBox(width: 5),
+              ],
+              Text(
+                text,
+                maxLines: 1,
+                softWrap: false,
+                style: const TextStyle(
+                  color: AppColors.textBody,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: [FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
           ),
         );
+
+    final pL = isRu ? 'Б' : 'P';
+    final fL = isRu ? 'Ж' : 'F';
+    final cL = isRu ? 'У' : 'C';
 
     return Wrap(
       spacing: 6,
       runSpacing: 6,
       children: [
-        chip('${kcal.round()} ${isRu ? 'ккал' : 'kcal'}', AppColors.cyan),
-        chip('${isRu ? 'Б' : 'P'} ${protein.round()}', AppColors.emerald),
-        chip('${isRu ? 'Ж' : 'F'} ${fat.round()}', AppColors.amber),
-        chip('${isRu ? 'У' : 'C'} ${carbs.round()}', AppColors.violet),
+        chip('${kcal.round()} ${isRu ? 'ккал' : 'kcal'}', dotColor: AppColors.cyan),
+        chip('$pL ${protein.round()} · $fL ${fat.round()} · $cL ${carbs.round()}'),
       ],
     );
   }

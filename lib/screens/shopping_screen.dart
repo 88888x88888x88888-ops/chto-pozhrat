@@ -139,63 +139,40 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
     }
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 28),
+      padding: const EdgeInsets.fromLTRB(22, 18, 22, 28),
       children: [
-        Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          alignment: WrapAlignment.spaceBetween,
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  s.shoppingTitle,
-                  style: const TextStyle(
-                    color: AppColors.textTitle,
-                    fontSize: 22,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                Text(
-                  '${store.currentWeekKey} · $remainingCount / ${items.length} ${isRu ? 'осталось купить' : 'remaining'}',
-                  style: const TextStyle(color: AppColors.textMeta, fontSize: 12.5),
-                ),
-              ],
-            ),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                ActionPillButton(
-                  label: s.addManualItem,
-                  icon: Icons.add_rounded,
-                  accent: AppColors.cyan,
-                  onTap: () => _openAddManual(context, notifier, isRu),
-                ),
-                ActionPillButton(
-                  label: s.copyForChat,
-                  icon: Icons.copy_rounded,
-                  accent: AppColors.emerald,
-                  filled: true,
-                  onTap: () async {
-                    final lines = <String>[
-                      '🛒 ${s.appTitle} (${store.currentWeekKey}):',
-                      for (final it in items.where((i) => !i.isChecked))
-                        '☐ ${it.name} — ${it.formattedAmount(isRu)}',
-                    ];
-                    await Clipboard.setData(ClipboardData(text: lines.join('\n')));
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(s.copiedMsg)),
-                      );
-                    }
-                  },
-                ),
-              ],
-            ),
-          ],
+        EyebrowPageHeader(
+          eyebrow: '${store.currentWeekKey} · $remainingCount / ${items.length} ${isRu ? 'ОСТАЛОСЬ КУПИТЬ' : 'REMAINING'}',
+          title: s.shoppingTitle,
+          trailing: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              ActionPillButton(
+                label: s.addManualItem,
+                icon: Icons.add_rounded,
+                onTap: () => _openAddManual(context, notifier, isRu),
+              ),
+              ActionPillButton(
+                label: s.copyForChat,
+                icon: Icons.copy_rounded,
+                filled: true,
+                onTap: () async {
+                  final lines = <String>[
+                    '🛒 ${s.appTitle} (${store.currentWeekKey}):',
+                    for (final it in items.where((i) => !i.isChecked))
+                      '☐ ${it.name} — ${it.formattedAmount(isRu)}',
+                  ];
+                  await Clipboard.setData(ClipboardData(text: lines.join('\n')));
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(s.copiedMsg)),
+                    );
+                  }
+                },
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 12),
         Wrap(

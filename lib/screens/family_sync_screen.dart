@@ -276,17 +276,13 @@ class _FamilySyncScreenState extends ConsumerState<FamilySyncScreen> {
     }
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 28),
+      padding: const EdgeInsets.fromLTRB(22, 18, 22, 28),
       children: [
-        Text(
-          s.navFamily,
-          style: const TextStyle(
-            color: AppColors.textTitle,
-            fontSize: 22,
-            fontWeight: FontWeight.w700,
-          ),
+        EyebrowPageHeader(
+          eyebrow: isRu ? 'НАСТРОЙКИ И СИНХРОНИЗАЦИЯ' : 'SETTINGS & FAMILY SYNC',
+          title: s.navFamily,
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
         Wrap(
           spacing: 8,
           runSpacing: 8,
@@ -570,7 +566,6 @@ class _FamilySyncScreenState extends ConsumerState<FamilySyncScreen> {
           ),
           const SizedBox(height: 14),
           FrostedCard(
-            borderColor: AppColors.violet.withValues(alpha: 0.30),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -663,7 +658,6 @@ class _FamilySyncScreenState extends ConsumerState<FamilySyncScreen> {
           ),
           const SizedBox(height: 14),
           FrostedCard(
-            borderColor: AppColors.cyan.withValues(alpha: 0.30),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

@@ -235,51 +235,29 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen> {
     ];
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 28),
+      padding: const EdgeInsets.fromLTRB(22, 18, 22, 28),
       children: [
-        Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          alignment: WrapAlignment.spaceBetween,
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  s.navKbju,
-                  style: const TextStyle(
-                    color: AppColors.textTitle,
-                    fontSize: 22,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                Text(
-                  '${s.dailyTarget}: ${targets.kcal} ${s.kcal} · BMR ${targets.bmr} · ${s.goalName(activeMember.goal)}',
-                  style: const TextStyle(color: AppColors.textMeta, fontSize: 12.5),
-                ),
-              ],
-            ),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                ActionPillButton(
-                  label: s.editProfileGoal,
-                  icon: Icons.tune_rounded,
-                  accent: AppColors.cyan,
-                  onTap: () => _editGoalDialog(context, activeMember, notifier, isRu),
-                ),
-                ActionPillButton(
-                  label: s.logWeight,
-                  icon: Icons.monitor_weight_outlined,
-                  accent: AppColors.emerald,
-                  filled: true,
-                  onTap: () => _logWeightDialog(context, activeMember, notifier, isRu),
-                ),
-              ],
-            ),
-          ],
+        EyebrowPageHeader(
+          eyebrow: '${s.dailyTarget.toUpperCase()} · ${targets.kcal} ${s.kcal} · BMR ${targets.bmr}',
+          title: s.navKbju,
+          subtitle: s.goalName(activeMember.goal),
+          trailing: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              ActionPillButton(
+                label: s.editProfileGoal,
+                icon: Icons.tune_rounded,
+                onTap: () => _editGoalDialog(context, activeMember, notifier, isRu),
+              ),
+              ActionPillButton(
+                label: s.logWeight,
+                icon: Icons.monitor_weight_outlined,
+                filled: true,
+                onTap: () => _logWeightDialog(context, activeMember, notifier, isRu),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 12),
         // Member switcher + day selector

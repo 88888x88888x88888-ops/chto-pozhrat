@@ -1,7 +1,7 @@
 name: chto_pozhrat
 description: "Что пожрать? — семейная книга рецептов, планировщик меню, КБЖУ и список покупок (Windows + Android)."
 publish_to: 'none'
-version: 1.1.0+2
+version: 1.2.0+3
 
 environment:
   sdk: ^3.4.0

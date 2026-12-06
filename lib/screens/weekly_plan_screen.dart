@@ -750,148 +750,128 @@ class _WeeklyPlanScreenState extends ConsumerState<WeeklyPlanScreen> {
     final weekStart = weekStartFromKey(store.currentWeekKey);
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 28),
+      padding: const EdgeInsets.fromLTRB(22, 18, 22, 28),
       children: [
-        Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          alignment: WrapAlignment.spaceBetween,
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _modeTab == 0 ? s.navPlanner : s.holidayModeTab,
-                  style: const TextStyle(
-                    color: AppColors.textTitle,
-                    fontSize: 22,
-                    fontWeight: FontWeight.w700,
+        EyebrowPageHeader(
+          eyebrow: _modeTab == 0
+              ? (isRu ? 'ПЛАНИРОВЩИК НЕДЕЛИ · ${store.currentWeekKey}' : 'WEEKLY PLANNER · ${store.currentWeekKey}')
+              : (isRu ? 'ПРАЗДНИЧНЫЙ ТАЙМЛАЙН · 3 ДНЯ' : 'HOLIDAY TIMELINE · 3 DAYS'),
+          title: _modeTab == 0 ? s.navPlanner : s.holidayModeTab,
+          subtitle: _modeTab == 0
+              ? s.plannerModeNote
+              : (isRu
+                  ? 'Распределите готовку на 3 дня, поручите шаги папе и детям и не стойте в день праздника у плиты.'
+                  : 'Split cooking across 3 days, delegate tasks, and enjoy the party.'),
+          trailing: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              FilterChipPill(
+                label: s.weekModeTab,
+                active: _modeTab == 0,
+                onTap: () => setState(() => _modeTab = 0),
+              ),
+              FilterChipPill(
+                label: s.holidayModeTab,
+                active: _modeTab == 1,
+                onTap: () => setState(() => _modeTab = 1),
+              ),
+              if (_modeTab == 0) ...[
+                Container(
+                  decoration: BoxDecoration(
+                    color: const Color(0x0EFFFFFF),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: AppColors.border),
                   ),
-                ),
-                Text(
-                  _modeTab == 0
-                      ? s.plannerModeNote
-                      : (isRu
-                          ? 'Распределите готовку на 3 дня, поручите шаги папе и детям и не стойте в день праздника у плиты.'
-                          : 'Split cooking across 3 days, delegate tasks, and enjoy the party.'),
-                  style: const TextStyle(color: AppColors.textMeta, fontSize: 12.5),
-                ),
-              ],
-            ),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                FilterChipPill(
-                  label: s.weekModeTab,
-                  active: _modeTab == 0,
-                  onTap: () => setState(() => _modeTab = 0),
-                ),
-                FilterChipPill(
-                  label: s.holidayModeTab,
-                  active: _modeTab == 1,
-                  onTap: () => setState(() => _modeTab = 1),
-                ),
-                if (_modeTab == 0) ...[
-                  Container(
-                    decoration: BoxDecoration(
-                      color: const Color(0x12FFFFFF),
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(color: AppColors.border),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          onPressed: () => notifier.shiftWeek(-1),
-                          icon: const Icon(Icons.chevron_left_rounded, size: 18),
-                          visualDensity: VisualDensity.compact,
-                        ),
-                        Text(
-                          store.currentWeekKey,
-                          style: const TextStyle(
-                            color: AppColors.textPrimary,
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                            fontFeatures: [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                        IconButton(
-                          onPressed: () => notifier.shiftWeek(1),
-                          icon: const Icon(Icons.chevron_right_rounded, size: 18),
-                          visualDensity: VisualDensity.compact,
-                        ),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    decoration: BoxDecoration(
-                      color: const Color(0x12FFFFFF),
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(
-                        color: store.extraGuestServings > 0
-                            ? AppColors.amber.withValues(alpha: 0.45)
-                            : AppColors.border,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        onPressed: () => notifier.shiftWeek(-1),
+                        icon: const Icon(Icons.chevron_left_rounded, size: 18),
+                        visualDensity: VisualDensity.compact,
                       ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.only(left: 10),
-                          child: Text(
-                            store.extraGuestServings > 0
-                                ? '${isRu ? 'Семья' : 'Fam'} ${store.familyBaseServings} + ${isRu ? 'гости' : 'guests'} ${store.extraGuestServings}'
-                                : '${isRu ? 'Семья' : 'Family'}: ${store.familyBaseServings} + ${isRu ? 'гости' : 'guests'}',
-                            maxLines: 1,
-                            softWrap: false,
-                            style: TextStyle(
-                              color: store.extraGuestServings > 0
-                                  ? AppColors.amber
-                                  : AppColors.textBody,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
+                      Text(
+                        store.currentWeekKey,
+                        style: const TextStyle(
+                          color: AppColors.textPrimary,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          fontFeatures: [FontFeature.tabularFigures()],
                         ),
-                        IconButton(
-                          onPressed: store.extraGuestServings > 0
-                              ? () => notifier.setExtraGuestServings(
-                                    store.extraGuestServings - 1,
-                                  )
-                              : null,
-                          icon: const Icon(Icons.remove_rounded, size: 16),
-                          visualDensity: VisualDensity.compact,
-                        ),
-                        IconButton(
-                          onPressed: () => notifier.setExtraGuestServings(
-                            store.extraGuestServings + 1,
-                          ),
-                          icon: const Icon(Icons.add_rounded, size: 16),
-                          visualDensity: VisualDensity.compact,
-                        ),
-                      ],
+                      ),
+                      IconButton(
+                        onPressed: () => notifier.shiftWeek(1),
+                        icon: const Icon(Icons.chevron_right_rounded, size: 18),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  decoration: BoxDecoration(
+                    color: const Color(0x0EFFFFFF),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: store.extraGuestServings > 0
+                          ? AppColors.amber.withValues(alpha: 0.45)
+                          : AppColors.border,
                     ),
                   ),
-                  ActionPillButton(
-                    label: s.autoFillWeek,
-                    icon: Icons.auto_awesome_rounded,
-                    accent: AppColors.violet,
-                    onTap: () => notifier.autoFillWeekFromVotes(),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(left: 10),
+                        child: Text(
+                          store.extraGuestServings > 0
+                              ? '${isRu ? 'Семья' : 'Fam'} ${store.familyBaseServings} + ${isRu ? 'гости' : 'guests'} ${store.extraGuestServings}'
+                              : '${isRu ? 'Семья' : 'Family'}: ${store.familyBaseServings} + ${isRu ? 'гости' : 'guests'}',
+                          maxLines: 1,
+                          softWrap: false,
+                          style: TextStyle(
+                            color: store.extraGuestServings > 0
+                                ? AppColors.amber
+                                : AppColors.textBody,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: store.extraGuestServings > 0
+                            ? () => notifier.setExtraGuestServings(
+                                  store.extraGuestServings - 1,
+                                )
+                            : null,
+                        icon: const Icon(Icons.remove_rounded, size: 16),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      IconButton(
+                        onPressed: () => notifier.setExtraGuestServings(
+                          store.extraGuestServings + 1,
+                        ),
+                        icon: const Icon(Icons.add_rounded, size: 16),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    ],
                   ),
-                  ActionPillButton(
-                    label: s.goToShopping,
-                    icon: Icons.shopping_cart_checkout_rounded,
-                    accent: AppColors.emerald,
-                    filled: true,
-                    onTap: widget.onOpenShopping,
-                  ),
-                ],
+                ),
+                ActionPillButton(
+                  label: s.autoFillWeek,
+                  icon: Icons.auto_awesome_rounded,
+                  onTap: () => notifier.autoFillWeekFromVotes(),
+                ),
+                ActionPillButton(
+                  label: s.goToShopping,
+                  icon: Icons.shopping_cart_checkout_rounded,
+                  filled: true,
+                  onTap: widget.onOpenShopping,
+                ),
               ],
-            ),
-          ],
+            ],
+          ),
         ),
         const SizedBox(height: 14),
         if (_modeTab == 1)

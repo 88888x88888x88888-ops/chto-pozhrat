@@ -1,6 +1,7 @@
 #include "flutter_window.h"
 
 #include <commdlg.h>
+#include <dwmapi.h>
 #include <flutter/standard_method_codec.h>
 
 #include <optional>
@@ -9,6 +10,54 @@
 #include "flutter/generated_plugin_registrant.h"
 
 namespace {
+struct ACCENT_POLICY {
+  int AccentState;
+  int AccentFlags;
+  unsigned int GradientColor;
+  int AnimationId;
+};
+
+struct WINDOWCOMPOSITIONATTRIBDATA {
+  int Attrib;
+  void* pvData;
+  size_t cbData;
+};
+
+void EnableFrostedGlassBackdrop(HWND hwnd) {
+  MARGINS margins = {-1, -1, -1, -1};
+  ::DwmExtendFrameIntoClientArea(hwnd, &margins);
+
+  bool acrylicApplied = false;
+  if (HMODULE dwm = ::LoadLibraryW(L"dwmapi.dll")) {
+    using DwmSetAttrFn = HRESULT(WINAPI*)(HWND, DWORD, LPCVOID, DWORD);
+    if (auto fn = reinterpret_cast<DwmSetAttrFn>(
+            ::GetProcAddress(dwm, "DwmSetWindowAttribute"))) {
+      BOOL dark = TRUE;
+      fn(hwnd, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &dark, sizeof(dark));
+
+      DWORD corner = 2 /* DWMWCP_ROUND */;
+      fn(hwnd, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &corner, sizeof(corner));
+
+      DWORD backdrop = 3 /* DWMSBT_TRANSIENTWINDOW (Acrylic) */;
+      HRESULT hr = fn(hwnd, 38 /* DWMWA_SYSTEMBACKDROP_TYPE */, &backdrop, sizeof(backdrop));
+      acrylicApplied = SUCCEEDED(hr);
+    }
+    ::FreeLibrary(dwm);
+  }
+
+  if (!acrylicApplied) {
+    if (HMODULE user32 = ::GetModuleHandleW(L"user32.dll")) {
+      using SetCompFn = BOOL(WINAPI*)(HWND, WINDOWCOMPOSITIONATTRIBDATA*);
+      if (auto setComp = reinterpret_cast<SetCompFn>(
+              ::GetProcAddress(user32, "SetWindowCompositionAttribute"))) {
+        ACCENT_POLICY accent = {4 /* ACCENT_ENABLE_ACRYLICBLURBEHIND */, 0, 0xC81A110C, 0};
+        WINDOWCOMPOSITIONATTRIBDATA data = {19 /* WCA_ACCENT_POLICY */, &accent, sizeof(accent)};
+        setComp(hwnd, &data);
+      }
+    }
+  }
+}
+
 std::optional<std::string> PickImageDialogUtf8(HWND owner) {
   wchar_t file_buf[MAX_PATH] = {};
   OPENFILENAMEW ofn = {};
@@ -68,23 +117,35 @@ bool FlutterWindow::OnCreate() {
           } else {
             result->Success();
           }
+        } else if (call.method_name() == "windowStartDrag") {
+          ::ReleaseCapture();
+          ::SendMessageW(GetHandle(), WM_NCLBUTTONDOWN, HTCAPTION, 0);
+          result->Success();
+        } else if (call.method_name() == "windowMinimize") {
+          ::ShowWindow(GetHandle(), SW_MINIMIZE);
+          result->Success();
+        } else if (call.method_name() == "windowToggleMaximize") {
+          ::ShowWindow(
+              GetHandle(),
+              ::IsZoomed(GetHandle()) ? SW_RESTORE : SW_MAXIMIZE);
+          result->Success();
+        } else if (call.method_name() == "windowClose") {
+          ::PostMessageW(GetHandle(), WM_CLOSE, 0, 0);
+          result->Success();
         } else {
           result->NotImplemented();
         }
       });
 
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
-
-  // Enable dark immersive titlebar on Windows 10/11.
-  if (HMODULE dwm = ::LoadLibraryW(L"dwmapi.dll")) {
-    using DwmSetAttrFn = HRESULT(WINAPI*)(HWND, DWORD, LPCVOID, DWORD);
-    if (auto fn = reinterpret_cast<DwmSetAttrFn>(
-            ::GetProcAddress(dwm, "DwmSetWindowAttribute"))) {
-      BOOL dark = TRUE;
-      fn(GetHandle(), 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &dark, sizeof(dark));
-    }
-    ::FreeLibrary(dwm);
-  }
+  EnableFrostedGlassBackdrop(GetHandle());
+  ::SetWindowPos(GetHandle(), nullptr, 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE |
+                     SWP_FRAMECHANGED);
+  RECT updated_area = GetClientArea();
+  ::MoveWindow(flutter_controller_->view()->GetNativeWindow(), updated_area.left,
+               updated_area.top, updated_area.right - updated_area.left,
+               updated_area.bottom - updated_area.top, TRUE);
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
     this->Show();
