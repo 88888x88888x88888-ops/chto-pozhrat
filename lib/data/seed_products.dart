@@ -239,4 +239,8 @@ final List<ProductItem> kSeedProducts = [
   _p('egg_noodles', 'Яичная лапша (сухая)', 'Egg noodles (dry)', ProductCategory.grains, 355, 12.5, 2.5, 69.0, aliases: ['яичная лапша', 'лапша яичная', 'лапша для вока']),
   _p('oyster_sauce', 'Устричный соус', 'Oyster sauce', ProductCategory.saucesSpices, 51, 1.4, 0.2, 11.0, aliases: ['устричный соус'], tbsp: 18),
   _p('processed_cheese', 'Сыр плавленый ломтиками', 'Processed cheese slices', ProductCategory.dairy, 290, 16.0, 23.0, 4.5, aliases: ['плавленый сыр', 'сыр плавленый', 'хохланд'], piece: 19),
+  _p('pork_neck', 'Свиная шея', 'Pork neck', ProductCategory.meat, 267, 16.0, 22.5, 0.0, aliases: ['свиная шея', 'шейка свиная']),
+  _p('cranberries', 'Клюква (свежая/заморож.)', 'Cranberries', ProductCategory.fruits, 46, 0.5, 0.1, 12.2, aliases: ['клюква', 'брусника']),
+  _p('ginger', 'Имбирь свежий (корень)', 'Fresh ginger root', ProductCategory.saucesSpices, 80, 1.8, 0.8, 17.8, aliases: ['имбирь', 'тертый имбирь'], tbsp: 12),
+  _p('sriracha', 'Соус шрирача (острый)', 'Sriracha hot sauce', ProductCategory.saucesSpices, 93, 2.0, 0.9, 19.2, aliases: ['шрирача', 'острый соус'], tbsp: 16, pantry: true),
 ];

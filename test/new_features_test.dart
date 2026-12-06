@@ -16,6 +16,18 @@ import 'package:chto_pozhrat/services/threads_importer.dart';
 import 'package:chto_pozhrat/widgets/recipe_editor_sheet.dart';
 import 'package:chto_pozhrat/widgets/supporter_dialog.dart';
 
+Widget _testApp({bool memberSelected = true}) => ProviderScope(
+      overrides: [
+        familyStoreProvider.overrideWith(
+          (_) => FamilyStoreNotifier(
+            skipDiskIo: true,
+            initialMemberSelected: memberSelected,
+          ),
+        ),
+      ],
+      child: const ChtoPozhratApp(),
+    );
+
 void main() {
   test('SurpriseMenuGenerator creates 7-day balanced menu with 2-day soups', () {
     final p1 = SurpriseMenuGenerator.generate(
@@ -219,9 +231,8 @@ void main() {
     expect(find.textContaining('Первые 50 рецептов'), findsOneWidget);
     expect(find.textContaining('из веток Threads'), findsOneWidget);
 
-    await tester.pumpWidget(const ProviderScope(child: ChtoPozhratApp()));
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 7));
+    await tester.pumpWidget(_testApp());
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('Меню недели').first);
     await tester.pumpAndSettle();
@@ -278,9 +289,8 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() => tester.view.resetPhysicalSize());
 
-    await tester.pumpWidget(const ProviderScope(child: ChtoPozhratApp()));
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 7));
+    await tester.pumpWidget(_testApp());
+    await tester.pumpAndSettle();
 
     AnimatedAlign sticky() => tester.widget<AnimatedAlign>(
           find.byKey(const ValueKey('recipes_sticky_header')),
@@ -348,9 +358,8 @@ void main() {
     Future<int> measureCols(Size size) async {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1.0;
-      await tester.pumpWidget(const ProviderScope(child: ChtoPozhratApp()));
-      await tester.pump();
-      await tester.pump(const Duration(seconds: 7));
+      await tester.pumpWidget(_testApp());
+      await tester.pumpAndSettle();
       final grid = tester.widget<GridView>(find.byType(GridView));
       final delegate =
           grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
@@ -369,9 +378,8 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() => tester.view.resetPhysicalSize());
 
-    await tester.pumpWidget(const ProviderScope(child: ChtoPozhratApp()));
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 7));
+    await tester.pumpWidget(_testApp());
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('Меню недели').first);
     await tester.pumpAndSettle();
@@ -454,9 +462,8 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() => tester.view.resetPhysicalSize());
 
-    await tester.pumpWidget(const ProviderScope(child: ChtoPozhratApp()));
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 7));
+    await tester.pumpWidget(_testApp());
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('Меню недели').first);
     await tester.pumpAndSettle();
@@ -480,5 +487,156 @@ void main() {
 
     // Verify next week has populated dishes that can be opened
     expect(find.byIcon(Icons.menu_book_outlined), findsWidgets);
+  });
+
+  testWidgets('RecipesScreen displays Любимые filter chip and Любимое блюдо badge',
+      (tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    await tester.pumpWidget(_testApp());
+    await tester.pumpAndSettle();
+
+    expect(find.text('❤️ Любимые'), findsOneWidget);
+    expect(find.text('❤️ Любимое блюдо'), findsWidgets);
+
+    await tester.tap(find.text('❤️ Любимые'));
+    await tester.pumpAndSettle();
+
+    // Non-favorite dishes are filtered out, while favorite badge remains visible
+    expect(find.text('❤️ Любимое блюдо'), findsWidgets);
+  });
+
+  test('FamilyStoreState.memberSelected is device-local and set by onboarding methods',
+      () async {
+    const s0 = FamilyStoreState();
+    expect(s0.memberSelected, isFalse);
+    expect(s0.toJson()['memberSelected'], isFalse);
+    expect(s0.toSyncPayloadJson().containsKey('memberSelected'), isFalse);
+
+    final parsed = FamilyStoreState.fromJson(const {'memberSelected': true});
+    expect(parsed.memberSelected, isTrue);
+
+    final notifier = FamilyStoreNotifier(skipDiskIo: true);
+    expect(notifier.state.memberSelected, isFalse);
+    await notifier.setActiveMember('dad');
+    expect(notifier.state.memberSelected, isTrue);
+    expect(notifier.state.activeMemberId, equals('dad'));
+
+    final added = await notifier.addSelfAndSelect(
+      name: 'Бабушка',
+      emoji: '👵',
+    );
+    expect(notifier.state.memberSelected, isTrue);
+    expect(notifier.state.activeMemberId, equals(added.id));
+    expect(notifier.state.members.any((m) => m.name == 'Бабушка'), isTrue);
+  });
+
+  testWidgets('First launch gates on member picker, locks sidebar switcher, and allows switch in Settings',
+      (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    await tester.pumpWidget(_testApp(memberSelected: false));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Кто вы в семье?'), findsOneWidget);
+    expect(find.text('Меню недели'), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('onboarding_member_dad')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Кто вы в семье?'), findsNothing);
+    expect(find.text('Меню недели'), findsOneWidget);
+    expect(find.text('Папа'), findsOneWidget);
+    expect(find.byType(PopupMenuButton<String>), findsNothing);
+
+    // Switch active member inside Settings -> Семья и синхр.
+    await tester.tap(find.text('Семья и синхр.').first);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Мама (Меню-шеф)').first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Это вы ✓'), findsOneWidget);
+    expect(find.text('Мама (Меню-шеф)'), findsWidgets);
+  });
+
+  testWidgets('First launch allows adding self to family and entering app',
+      (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    await tester.pumpWidget(_testApp(memberSelected: false));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('onboarding_add_self_toggle')));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const ValueKey('onboarding_name_field')),
+      'Бабушка',
+    );
+    await tester.tap(find.byKey(const ValueKey('onboarding_add_self_submit')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Кто вы в семье?'), findsNothing);
+    expect(find.text('Меню недели'), findsOneWidget);
+    expect(find.text('Бабушка'), findsOneWidget);
+  });
+
+  test('Public shell starts with 5 starter recipes and CookbookShareService handles embedded data-URI photos',
+      () async {
+    final notifier = FamilyStoreNotifier(skipDiskIo: true);
+    expect(notifier.state.recipes.length, equals(5));
+
+    const pngDataUri =
+        'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+    final pack = CookbookShareService.buildPack(
+      bookTitle: 'Тест с фото',
+      authorName: 'Тестер',
+      selectedRecipes: [
+        const Recipe(
+          id: 'rec_photo_test',
+          title: 'Тестовое блюдо с фото',
+          category: RecipeCategory.mains,
+          imagePath: pngDataUri,
+          ingredients: [
+            RecipeIngredient(
+              id: 'i1',
+              productId: 'egg',
+              customName: 'Яйцо',
+              amount: 2,
+              unit: MeasureUnit.pcs,
+            ),
+          ],
+          steps: ['Приготовить'],
+        ),
+      ],
+      allProducts: kSeedProducts,
+      seedProductIds: {for (final p in kSeedProducts) p.id},
+    );
+
+    expect(pack.recipes.single.imagePath, equals(pngDataUri));
+
+    final jsonRaw = CookbookShareService.encodeJson(pack);
+    final decodedFromJson = CookbookShareService.decodeFromAnyText(jsonRaw);
+    expect(decodedFromJson.recipes.single.imagePath, equals(pngDataUri));
+
+    // Threads text share code strips heavy base64 data URI to remain compact
+    final code = CookbookShareService.encodeThreadsCode(pack);
+    final decodedFromCode = CookbookShareService.decodeFromAnyText(code);
+    expect(decodedFromCode.recipes.single.imagePath, isEmpty);
+
+    final importedCount = await notifier.importCookbookPack(decodedFromJson);
+    expect(importedCount, equals(1));
+    expect(notifier.state.recipes.length, equals(6));
+    expect(
+      notifier.state.recipes.firstWhere((r) => r.title == 'Тестовое блюдо с фото').imagePath,
+      equals(pngDataUri),
+    );
   });
 }

@@ -226,32 +226,114 @@ class LanSyncServer {
     }
   }
 
+  static bool _isPrivateLanIp(String ip) {
+    if (ip.startsWith('192.168.') || ip.startsWith('10.')) return true;
+    if (ip.startsWith('172.')) {
+      final parts = ip.split('.');
+      if (parts.length == 4) {
+        final second = int.tryParse(parts[1]) ?? -1;
+        return second >= 16 && second <= 31;
+      }
+    }
+    return false;
+  }
+
+  static bool _isExcludedInterface(String name) {
+    final n = name.toLowerCase().trim();
+    if (n.isEmpty) return false;
+    const blockedSubstrings = [
+      'vpn',
+      'wintun',
+      'tailscale',
+      'vethernet',
+      'virtual',
+      'docker',
+      'wsl',
+      'hyper-v',
+      'rmnet',
+      'ccmni',
+      'pdp',
+      'clat',
+      'dummy',
+    ];
+    for (final s in blockedSubstrings) {
+      if (n.contains(s)) return true;
+    }
+    return RegExp(r'(^|[^a-z])(tun|tap|ppp|lo)\d*($|[^a-z])').hasMatch(n);
+  }
+
+  static bool _isPreferredLanInterface(String name) {
+    final n = name.toLowerCase();
+    return n.contains('wlan') ||
+        n.contains('swlan') ||
+        n.contains('wi-fi') ||
+        n.contains('wifi') ||
+        n.contains('eth') ||
+        RegExp(r'(^|[^a-z])(ap|en)\d*($|[^a-z])').hasMatch(n);
+  }
+
+  static List<String> selectLanIpsFromEntries(
+    List<({String name, String address})> entries,
+  ) {
+    final tier1 = <String>[]; // Preferred Wi-Fi / hotspot / Ethernet + RFC1918
+    final tier2 = <String>[]; // Other non-excluded + RFC1918
+    final tier3 = <String>[]; // Preferred interface + other IPv4
+    final tier4 = <String>[]; // Remaining non-excluded
+
+    for (final entry in entries) {
+      final addr = entry.address.trim();
+      if (addr.isEmpty ||
+          addr.startsWith('127.') ||
+          addr.startsWith('169.254.')) {
+        continue;
+      }
+      if (_isExcludedInterface(entry.name)) {
+        continue;
+      }
+      final preferred = _isPreferredLanInterface(entry.name);
+      final isPrivate = _isPrivateLanIp(addr);
+      if (preferred && isPrivate) {
+        tier1.add(addr);
+      } else if (isPrivate) {
+        tier2.add(addr);
+      } else if (preferred) {
+        tier3.add(addr);
+      } else {
+        tier4.add(addr);
+      }
+    }
+
+    final result = <String>[];
+    final seen = <String>{};
+    for (final ip in [...tier1, ...tier2, ...tier3, ...tier4]) {
+      if (seen.add(ip)) {
+        result.add(ip);
+      }
+    }
+    return result;
+  }
+
   static Future<List<String>> localLanIps() async {
-    final ips = <String>[];
+    final entries = <({String name, String address})>[];
     try {
       final ifaces = await NetworkInterface.list(
         includeLoopback: false,
         type: InternetAddressType.IPv4,
       );
       for (final nic in ifaces) {
-        final n = nic.name.toLowerCase();
-        if (n.contains('vpn') ||
-            n.contains('wintun') ||
-            n.contains('tailscale') ||
-            n.contains('vethernet') ||
-            n.contains('virtual')) {
-          continue;
-        }
         for (final addr in nic.addresses) {
-          if (!addr.isLoopback && !addr.address.startsWith('169.254.')) {
-            ips.add(addr.address);
-          }
+          entries.add((name: nic.name, address: addr.address));
         }
       }
     } catch (_) {}
-    return ips;
+    return selectLanIpsFromEntries(entries);
   }
 }
+
+const String kDefaultCloudSyncUrl = 'https://chto-pozhrat-sync.dim-sotis.workers.dev';
+
+String resolveSyncEndpointUrl(SyncConfig cfg) =>
+    cfg.mode == SyncMode.cloud ? kDefaultCloudSyncUrl : cfg.serverUrl.trim();
 
 class SyncClient {
   final Dio _dio;
@@ -260,8 +342,11 @@ class SyncClient {
       : _dio = dio ??
             Dio(
               BaseOptions(
-                connectTimeout: const Duration(seconds: 6),
-                receiveTimeout: const Duration(seconds: 12),
+                connectTimeout: const Duration(seconds: 10),
+                receiveTimeout: const Duration(seconds: 15),
+                headers: const {
+                  'User-Agent': 'chto-pozhrat/1.3.0',
+                },
               ),
             );
 
@@ -275,21 +360,50 @@ class SyncClient {
       throw StateError('Family code is empty');
     }
     var cleanUrl = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    if (cleanUrl.isEmpty) {
+      throw StateError('Sync endpoint URL is empty');
+    }
     if (!cleanUrl.startsWith('http://') && !cleanUrl.startsWith('https://')) {
       cleanUrl = 'http://$cleanUrl';
     }
-    final resp = await _dio.post<Map<String, dynamic>>(
-      '$cleanUrl/api/sync/merge',
-      data: localState.toSyncPayloadJson(),
-      options: Options(
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Family-Token': hashFamilyCode(code),
-        },
-      ),
-    );
-    final payload = resp.data ?? const <String, dynamic>{};
-    final remote = FamilyStoreState.fromJson(payload);
-    return mergeFamilyStates(localState, remote);
+    try {
+      final resp = await _dio.post<Map<String, dynamic>>(
+        '$cleanUrl/api/sync/merge',
+        data: localState.toSyncPayloadJson(),
+        options: Options(
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Family-Token': hashFamilyCode(code),
+          },
+        ),
+      );
+      final payload = resp.data ?? const <String, dynamic>{};
+      final remote = FamilyStoreState.fromJson(payload);
+      return mergeFamilyStates(localState, remote);
+    } on DioException catch (e) {
+      throw StateError(_formatDioError(e));
+    }
+  }
+
+  static String _formatDioError(DioException e) {
+    final status = e.response?.statusCode;
+    if (status == 401) {
+      return 'Сервер отклонил Код семьи (HTTP 401)';
+    }
+    if (status == 413) {
+      return 'База слишком большая для облака (HTTP 413)';
+    }
+    if (status != null) {
+      return 'Ошибка сервера синхронизации (HTTP $status)';
+    }
+    return switch (e.type) {
+      DioExceptionType.connectionTimeout ||
+      DioExceptionType.sendTimeout ||
+      DioExceptionType.receiveTimeout =>
+        'Таймаут соединения — проверьте интернет и повторите',
+      DioExceptionType.connectionError =>
+        'Нет связи с сервером синхронизации — проверьте интернет',
+      _ => 'Сбой синхронизации: ${e.message ?? e.type.name}',
+    };
   }
 }

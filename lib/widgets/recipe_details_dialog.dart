@@ -60,11 +60,13 @@ class _RecipeDetailsDialog extends StatefulWidget {
 
 class _RecipeDetailsDialogState extends State<_RecipeDetailsDialog> {
   late int _servings;
+  late bool _isFavorite;
 
   @override
   void initState() {
     super.initState();
     _servings = (widget.initialServings ?? widget.recipe.servings).clamp(1, 50);
+    _isFavorite = widget.recipe.isFavorite;
   }
 
   static String _formatAmount(double raw) {
@@ -113,59 +115,88 @@ class _RecipeDetailsDialogState extends State<_RecipeDetailsDialog> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 16, 12, 12),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          recipe.title,
-                          style: const TextStyle(
-                            color: AppColors.textTitle,
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        if (recipe.sourceAuthor.isNotEmpty || recipe.cookedCount > 0)
-                          Text(
-                            [
-                              if (recipe.sourceAuthor.isNotEmpty) recipe.sourceAuthor,
-                              if (recipe.cookedCount > 0)
-                                isRu
-                                    ? 'готовили ${recipe.cookedCount} раз'
-                                    : 'cooked ${recipe.cookedCount}×',
-                            ].join(' · '),
-                            style: const TextStyle(
-                              color: AppColors.textMeta,
-                              fontSize: 11.5,
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              recipe.title,
+                              style: const TextStyle(
+                                color: AppColors.textTitle,
+                                fontSize: 18,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
-                          ),
+                            if (recipe.sourceAuthor.isNotEmpty || recipe.cookedCount > 0)
+                              Text(
+                                [
+                                  if (recipe.sourceAuthor.isNotEmpty) recipe.sourceAuthor,
+                                  if (recipe.cookedCount > 0)
+                                    isRu
+                                        ? 'готовили ${recipe.cookedCount} раз'
+                                        : 'cooked ${recipe.cookedCount}×',
+                                ].join(' · '),
+                                style: const TextStyle(
+                                  color: AppColors.textMeta,
+                                  fontSize: 11.5,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      if (MediaQuery.of(context).size.width >= 540) ...[
+                        ActionPillButton(
+                          label: '❤️ ${s.favoriteDish}',
+                          accent: AppColors.rose,
+                          filled: _isFavorite,
+                          onTap: () async {
+                            setState(() => _isFavorite = !_isFavorite);
+                            await notifier.toggleFavoriteRecipe(recipe.id);
+                          },
+                        ),
+                        const SizedBox(width: 6),
                       ],
-                    ),
+                      if (widget.onEdit != null)
+                        IconButton(
+                          onPressed: () {
+                            Navigator.of(context).pop();
+                            widget.onEdit!();
+                          },
+                          icon: const Icon(Icons.edit_outlined, color: AppColors.cyan),
+                          tooltip: s.edit,
+                        ),
+                      if (widget.onDelete != null)
+                        IconButton(
+                          onPressed: () {
+                            Navigator.of(context).pop();
+                            widget.onDelete!();
+                          },
+                          icon: const Icon(Icons.delete_outline, color: AppColors.rose),
+                          tooltip: s.delete,
+                        ),
+                      IconButton(
+                        onPressed: () => Navigator.of(context).pop(),
+                        icon: const Icon(Icons.close_rounded, color: AppColors.textMeta),
+                      ),
+                    ],
                   ),
-                  if (widget.onEdit != null)
-                    IconButton(
-                      onPressed: () {
-                        Navigator.of(context).pop();
-                        widget.onEdit!();
+                  if (MediaQuery.of(context).size.width < 540) ...[
+                    const SizedBox(height: 8),
+                    ActionPillButton(
+                      label: '❤️ ${s.favoriteDish}',
+                      accent: AppColors.rose,
+                      filled: _isFavorite,
+                      onTap: () async {
+                        setState(() => _isFavorite = !_isFavorite);
+                        await notifier.toggleFavoriteRecipe(recipe.id);
                       },
-                      icon: const Icon(Icons.edit_outlined, color: AppColors.cyan),
-                      tooltip: s.edit,
                     ),
-                  if (widget.onDelete != null)
-                    IconButton(
-                      onPressed: () {
-                        Navigator.of(context).pop();
-                        widget.onDelete!();
-                      },
-                      icon: const Icon(Icons.delete_outline, color: AppColors.rose),
-                      tooltip: s.delete,
-                    ),
-                  IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close_rounded, color: AppColors.textMeta),
-                  ),
+                  ],
                 ],
               ),
             ),

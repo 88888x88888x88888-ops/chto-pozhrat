@@ -46,6 +46,10 @@ class S {
   String get surpriseMe => isRu ? '🎲 Удиви меня' : '🎲 Surprise me';
   String get wantThisWeek => isRu ? 'Хочу' : 'Want';
   String get wantedThisWeek => isRu ? 'Хочу!' : 'Wanted!';
+  String get favoriteDish => isRu ? 'Любимое блюдо' : 'Favorite dish';
+  String get favoriteFilter => isRu ? '❤️ Любимые' : '❤️ Favorites';
+  String get wantResetsWeeklyHint =>
+      isRu ? 'Снимается по завершении недели' : 'Resets after the week ends';
   String get frequentChips => isRu ? 'Частые продукты (1 тап):' : 'Quick-add staples:';
   String get pasteHint => isRu
       ? 'Вставьте скопированный рецепт или ветку (название, ингредиенты с граммами/шт/ложками, шаги)...'
@@ -99,6 +103,21 @@ class S {
   String get addProduct => isRu ? '+ Свой продукт' : '+ Custom product';
   String get appUpdates => isRu ? 'Обновления GitHub Releases' : 'GitHub Releases Updates';
   String get checkUpdates => isRu ? 'Проверить обновления' : 'Check for updates';
+
+  // First-launch member onboarding
+  String get whoAreYouTitle =>
+      isRu ? 'Кто вы в семье?' : 'Who are you in the family?';
+  String get whoAreYouSubtitle => isRu
+      ? 'Выберите свой профиль или добавьте себя — от вашего имени будут ставиться «Хочу 👍» и считаться КБЖУ. Позже поменять профиль можно только в Настройках.'
+      : 'Choose your profile or add yourself — your "Want 👍" votes and KBJU will be tracked under your name. You can change this later only in Settings.';
+  String get addSelfToFamily =>
+      isRu ? 'Добавить себя в семью' : 'Add yourself to the family';
+  String get addAndContinue =>
+      isRu ? 'Добавить и войти' : 'Add & continue';
+  String get changeInSettingsHint => isRu
+      ? 'Сменить профиль можно только в разделе «Семья и синхр.»'
+      : 'Profile can only be changed in Family & Sync settings';
+  String get thisIsYouBadge => isRu ? 'Это вы ✓' : 'You ✓';
 
   String weekdayShort(int dayIndex) {
     const ru = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
@@ -164,9 +183,13 @@ class S {
 
   String syncModeName(SyncMode m) => switch (m) {
         SyncMode.offline => isRu ? 'Только локально' : 'Local only',
-        SyncMode.lanHub => isRu ? 'Главный хаб по Wi‑Fi (это устройство)' : 'Home Wi‑Fi Hub (this device)',
-        SyncMode.lanClient => isRu ? 'Подключение к хабу по Wi‑Fi' : 'Connect to Home Wi‑Fi Hub',
-        SyncMode.remoteServer => isRu ? 'Облачный / NAS сервер (4G + Wi‑Fi)' : 'NAS / Cloudflare Server (anywhere)',
+        SyncMode.cloud =>
+          isRu ? '☁️ Через интернет (Облако)' : '☁️ Cloud Sync (4G + Wi‑Fi)',
+        SyncMode.lanHub =>
+          isRu ? 'Главный хаб по Wi‑Fi (это устройство)' : 'Home Wi‑Fi Hub (this device)',
+        SyncMode.lanClient =>
+          isRu ? 'Подключение к хабу по Wi‑Fi' : 'Connect to Home Wi‑Fi Hub',
+        SyncMode.remoteServer => isRu ? 'Свой сервер / NAS' : 'Custom Server / NAS',
       };
 
   // v1.1.0 Cookbook views, Secrets, Holiday mode & Supporter

@@ -63,6 +63,7 @@ class CookbookShareService {
     required List<Recipe> selectedRecipes,
     required List<ProductItem> allProducts,
     required Set<String> seedProductIds,
+    bool includeDataPhotos = true,
   }) {
     final cleanRecipes = <Recipe>[];
     final referencedProductIds = <String>{};
@@ -77,7 +78,8 @@ class CookbookShareService {
       // Strip machine-local filesystem photo paths so imports remain portable
       final portableImg = (r.imagePath.startsWith('asset:') ||
               r.imagePath.startsWith('http://') ||
-              r.imagePath.startsWith('https://'))
+              r.imagePath.startsWith('https://') ||
+              (includeDataPhotos && r.imagePath.startsWith('data:image/')))
           ? r.imagePath
           : '';
       cleanRecipes.add(
@@ -113,7 +115,20 @@ class CookbookShareService {
       const JsonEncoder.withIndent('  ').convert(pack.toJson());
 
   static String encodeThreadsCode(CookbookPack pack) {
-    final compactJson = jsonEncode(pack.toJson());
+    final strippedPack = CookbookPack(
+      version: pack.version,
+      bookTitle: pack.bookTitle,
+      authorName: pack.authorName,
+      exportedAt: pack.exportedAt,
+      recipes: [
+        for (final r in pack.recipes)
+          r.imagePath.startsWith('data:image/')
+              ? r.copyWith(imagePath: '')
+              : r,
+      ],
+      customProducts: pack.customProducts,
+    );
+    final compactJson = jsonEncode(strippedPack.toJson());
     final compressed = gzip.encode(utf8.encode(compactJson));
     return '$codePrefix${base64UrlEncode(compressed)}';
   }

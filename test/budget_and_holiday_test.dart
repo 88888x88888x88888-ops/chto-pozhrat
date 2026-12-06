@@ -135,9 +135,20 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() => tester.view.resetPhysicalSize());
 
-    await tester.pumpWidget(const ProviderScope(child: ChtoPozhratApp()));
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 7));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          familyStoreProvider.overrideWith(
+            (_) => FamilyStoreNotifier(
+              skipDiskIo: true,
+              initialMemberSelected: true,
+            ),
+          ),
+        ],
+        child: const ChtoPozhratApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('Меню недели').first);
     await tester.pumpAndSettle();

@@ -14,12 +14,14 @@ class CookbookShareDialog extends StatefulWidget {
   final FamilyStoreState store;
   final Future<int> Function(CookbookPack pack, Set<String> selectedIds) onImport;
   final VoidCallback onOpenSupporter;
+  final int initialTab;
 
   const CookbookShareDialog({
     super.key,
     required this.store,
     required this.onImport,
     required this.onOpenSupporter,
+    this.initialTab = 0,
   });
 
   @override
@@ -27,7 +29,7 @@ class CookbookShareDialog extends StatefulWidget {
 }
 
 class _CookbookShareDialogState extends State<CookbookShareDialog> {
-  int _tab = 0; // 0 = Export / Share, 1 = Import
+  late int _tab; // 0 = Export / Share, 1 = Import
 
   // Export state
   late final TextEditingController _bookTitleCtrl;
@@ -45,6 +47,7 @@ class _CookbookShareDialogState extends State<CookbookShareDialog> {
   @override
   void initState() {
     super.initState();
+    _tab = widget.initialTab.clamp(0, 1);
     final isRu = widget.store.lang == 'ru';
     final activeMember = widget.store.members.firstWhere(
       (m) => m.id == widget.store.activeMemberId,

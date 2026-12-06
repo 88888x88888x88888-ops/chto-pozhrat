@@ -30,6 +30,7 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
   String? _selectedScenario;
   String? _secretTopic;
   bool _onlyWanted = false;
+  bool _onlyFavorites = false;
   bool _headerVisible = true;
   double _scrollAccum = 0;
 
@@ -131,12 +132,13 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
     );
   }
 
-  void _openShareDialog(FamilyStoreState store) {
+  void _openShareDialog(FamilyStoreState store, {int initialTab = 0}) {
     final notifier = ref.read(familyStoreProvider.notifier);
     showDialog(
       context: context,
       builder: (_) => CookbookShareDialog(
         store: store,
+        initialTab: initialTab,
         onImport: (pack, ids) =>
             notifier.importCookbookPack(pack, selectedRecipeIds: ids),
         onOpenSupporter: () => _openSupporterDialog(store),
@@ -449,6 +451,7 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
         return false;
       }
       if (_onlyWanted && !votesForWeek.any((v) => v.recipeId == r.id)) return false;
+      if (_onlyFavorites && !r.isFavorite) return false;
       if (query.isNotEmpty) {
         final matchTitle = r.title.toLowerCase().contains(query);
         final matchIng =
@@ -587,29 +590,62 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
                   ),
                   Padding(
                     padding: EdgeInsets.symmetric(horizontal: narrow ? 16 : 18),
-                    child: Row(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(
-                          child: TextField(
-                            controller: _searchCtrl,
-                            focusNode: _searchFocusNode,
-                            onChanged: (_) => setState(() {}),
-                            style: const TextStyle(
-                                color: AppColors.textPrimary, fontSize: 14),
-                            decoration: InputDecoration(
-                              hintText: s.search,
-                              prefixIcon: const Icon(Icons.search_rounded,
-                                  color: AppColors.textMuted),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: _searchCtrl,
+                                focusNode: _searchFocusNode,
+                                onChanged: (_) => setState(() {}),
+                                style: const TextStyle(
+                                    color: AppColors.textPrimary, fontSize: 14),
+                                decoration: InputDecoration(
+                                  hintText: s.search,
+                                  prefixIcon: const Icon(Icons.search_rounded,
+                                      color: AppColors.textMuted),
+                                ),
+                              ),
                             ),
-                          ),
+                            if (_mainTab == 0 && !narrow) ...[
+                              const SizedBox(width: 8),
+                              FilterChipPill(
+                                label: isRu ? '👍 Семья хочет' : '👍 Wanted',
+                                active: _onlyWanted,
+                                onTap: () =>
+                                    setState(() => _onlyWanted = !_onlyWanted),
+                              ),
+                              const SizedBox(width: 8),
+                              FilterChipPill(
+                                label: s.favoriteFilter,
+                                active: _onlyFavorites,
+                                onTap: () => setState(
+                                    () => _onlyFavorites = !_onlyFavorites),
+                              ),
+                            ],
+                          ],
                         ),
-                        if (_mainTab == 0) ...[
-                          const SizedBox(width: 8),
-                          FilterChipPill(
-                            label: isRu ? '👍 Семья хочет' : '👍 Wanted',
-                            active: _onlyWanted,
-                            onTap: () =>
-                                setState(() => _onlyWanted = !_onlyWanted),
+                        if (_mainTab == 0 && narrow) ...[
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              FilterChipPill(
+                                label: isRu ? '👍 Семья хочет' : '👍 Wanted',
+                                active: _onlyWanted,
+                                onTap: () =>
+                                    setState(() => _onlyWanted = !_onlyWanted),
+                              ),
+                              FilterChipPill(
+                                label: s.favoriteFilter,
+                                active: _onlyFavorites,
+                                onTap: () => setState(
+                                    () => _onlyFavorites = !_onlyFavorites),
+                              ),
+                            ],
                           ),
                         ],
                       ],
@@ -630,7 +666,71 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
             onNotification: _handleScroll,
             child: _mainTab == 1
                 ? _buildSecretsTab(store, s, prodMap)
-                : LayoutBuilder(
+                : recipes.isEmpty
+                    ? Center(
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.all(24),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 480),
+                            child: FrostedCard(
+                              padding: const EdgeInsets.all(22),
+                              borderColor: AppColors.cyan.withValues(alpha: 0.35),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    isRu
+                                        ? 'Подходящих рецептов пока нет'
+                                        : 'No matching recipes yet',
+                                    style: const TextStyle(
+                                      color: AppColors.textTitle,
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    isRu
+                                        ? 'Добавьте свой рецепт, вставьте его из Threads или импортируйте готовую книгу рецептов (.chtobook.json).'
+                                        : 'Add your own recipe, paste one from Threads, or import a shared cookbook (.chtobook.json).',
+                                    style: const TextStyle(
+                                      color: AppColors.textMeta,
+                                      fontSize: 13,
+                                      height: 1.4,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 16),
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 8,
+                                    children: [
+                                      ActionPillButton(
+                                        label: s.newRecipe,
+                                        icon: Icons.add_rounded,
+                                        filled: true,
+                                        onTap: () => _openEditor(store),
+                                      ),
+                                      ActionPillButton(
+                                        label: isRu
+                                            ? '📖 Импортировать книгу рецептов'
+                                            : '📖 Import cookbook',
+                                        icon: Icons.file_download_outlined,
+                                        accent: AppColors.cyan,
+                                        onTap: () => _openShareDialog(
+                                          store,
+                                          initialTab: 1,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      )
+                    : LayoutBuilder(
                     builder: (context, constraints) {
                       final usableWidth =
                           (constraints.maxWidth - 36).clamp(240.0, 4000.0);
@@ -699,6 +799,33 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
                                       ),
                                     ),
                                   ),
+                                if (r.isFavorite)
+                                  Positioned(
+                                    top: 8,
+                                    right: 8,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 8, vertical: 3),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xCC0B101A),
+                                        borderRadius: BorderRadius.circular(999),
+                                        border: Border.all(
+                                          color: AppColors.rose
+                                              .withValues(alpha: 0.55),
+                                        ),
+                                      ),
+                                      child: Text(
+                                        '❤️ ${s.favoriteDish}',
+                                        maxLines: 1,
+                                        softWrap: false,
+                                        style: const TextStyle(
+                                          color: AppColors.rose,
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
                               ],
                             ),
                             Expanded(
@@ -724,13 +851,15 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
                                           ),
                                         ),
                                         IconButton(
-                                          onPressed: () => notifier.toggleFavoriteRecipe(r.id),
+                                          onPressed: () =>
+                                              notifier.toggleFavoriteRecipe(r.id),
+                                          tooltip: s.favoriteDish,
                                           icon: Icon(
                                             r.isFavorite
-                                                ? Icons.star_rounded
-                                                : Icons.star_outline_rounded,
+                                                ? Icons.favorite_rounded
+                                                : Icons.favorite_border_rounded,
                                             color: r.isFavorite
-                                                ? AppColors.amber
+                                                ? AppColors.rose
                                                 : AppColors.textMuted,
                                             size: 20,
                                           ),
@@ -757,16 +886,20 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
                                     const SizedBox(height: 10),
                                     Row(
                                       children: [
-                                        ActionPillButton(
-                                          label: votedByMe
-                                              ? '${s.wantedThisWeek} (${recipeVotes.length})'
-                                              : '${s.wantThisWeek}${recipeVotes.isNotEmpty ? ' (${recipeVotes.length})' : ''}',
-                                          icon: votedByMe
-                                              ? Icons.thumb_up_alt_rounded
-                                              : Icons.thumb_up_off_alt_rounded,
-                                          accent: AppColors.emerald,
-                                          filled: votedByMe,
-                                          onTap: () => notifier.toggleVote(r.id),
+                                        Tooltip(
+                                          message: s.wantResetsWeeklyHint,
+                                          child: ActionPillButton(
+                                            label: votedByMe
+                                                ? '${s.wantedThisWeek} (${recipeVotes.length})'
+                                                : '${s.wantThisWeek}${recipeVotes.isNotEmpty ? ' (${recipeVotes.length})' : ''}',
+                                            icon: votedByMe
+                                                ? Icons.thumb_up_alt_rounded
+                                                : Icons.thumb_up_off_alt_rounded,
+                                            accent: AppColors.emerald,
+                                            filled: votedByMe,
+                                            onTap: () =>
+                                                notifier.toggleVote(r.id),
+                                          ),
                                         ),
                                         const Spacer(),
                                         if (r.cookedCount > 0)

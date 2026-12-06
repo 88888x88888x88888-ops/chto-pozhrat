@@ -329,6 +329,13 @@ class _FamilySyncScreenState extends ConsumerState<FamilySyncScreen> {
                     ),
                   ],
                 ),
+                const SizedBox(height: 4),
+                Text(
+                  isRu
+                      ? 'Нажмите на профиль, чтобы выбрать, кто пользуется приложением на этом устройстве.'
+                      : 'Tap a profile to choose who uses the app on this device.',
+                  style: const TextStyle(color: AppColors.textMeta, fontSize: 12),
+                ),
                 const SizedBox(height: 10),
                 Builder(builder: (_) {
                   final activeMembers =
@@ -385,13 +392,31 @@ class _FamilySyncScreenState extends ConsumerState<FamilySyncScreen> {
                                               ),
                                             ),
                                             if (m.id == store.activeMemberId) ...[
-                                              const SizedBox(width: 6),
+                                              const SizedBox(width: 8),
                                               Container(
-                                                width: 7,
-                                                height: 7,
-                                                decoration: const BoxDecoration(
-                                                  color: AppColors.cyan,
-                                                  shape: BoxShape.circle,
+                                                padding: const EdgeInsets.symmetric(
+                                                  horizontal: 7,
+                                                  vertical: 2,
+                                                ),
+                                                decoration: BoxDecoration(
+                                                  color: AppColors.cyan
+                                                      .withValues(alpha: 0.16),
+                                                  borderRadius:
+                                                      BorderRadius.circular(999),
+                                                  border: Border.all(
+                                                    color: AppColors.cyan
+                                                        .withValues(alpha: 0.45),
+                                                  ),
+                                                ),
+                                                child: Text(
+                                                  s.thisIsYouBadge,
+                                                  maxLines: 1,
+                                                  softWrap: false,
+                                                  style: const TextStyle(
+                                                    color: AppColors.cyan,
+                                                    fontSize: 10.5,
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
                                                 ),
                                               ),
                                             ],
@@ -673,8 +698,8 @@ class _FamilySyncScreenState extends ConsumerState<FamilySyncScreen> {
                 const SizedBox(height: 6),
                 Text(
                   isRu
-                      ? 'Включите «Главный хаб по Wi-Fi» на домашнем ПК (или поднимите sync-server на NAS/Cloudflare), и телефоны семьи автоматически объединят рецепты, голоса и «Чё купила?» по единому Коду семьи.'
-                      : 'Enable Home Wi-Fi Hub on desktop (or deploy sync-server on NAS/Cloudflare) so family phones merge recipes, votes, and shopping checklists via one Family Code.',
+                      ? 'Выберите «☁️ Через интернет (Облако)» для синхронизации через 4G и Wi‑Fi без настроек — достаточно сгенерировать Код семьи и ввести его на остальных устройствах. Также доступны домашний Wi‑Fi хаб и свой сервер/NAS.'
+                      : 'Choose "☁️ Cloud Sync (4G + Wi‑Fi)" for zero-setup internet sync across all family devices — just generate a Family Code and share it. Home Wi‑Fi Hub and Custom Server/NAS are also available.',
                   style: const TextStyle(color: AppColors.textMeta, fontSize: 12.5, height: 1.4),
                 ),
                 const SizedBox(height: 12),
@@ -692,6 +717,30 @@ class _FamilySyncScreenState extends ConsumerState<FamilySyncScreen> {
                       ),
                   ],
                 ),
+                if (store.syncConfig.mode == SyncMode.cloud) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppColors.cyan.withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(11),
+                      border: Border.all(
+                        color: AppColors.cyan.withValues(alpha: 0.35),
+                      ),
+                    ),
+                    child: Text(
+                      isRu
+                          ? 'Облако «Что пожрать?» подключено — настройка сервера не требуется. Сгенерируйте Код семьи и передайте его близким.'
+                          : 'Built-in cloud sync is active — no server setup needed. Generate a Family Code and share it with your family.',
+                      style: const TextStyle(
+                        color: AppColors.textBody,
+                        fontSize: 12.5,
+                        height: 1.35,
+                      ),
+                    ),
+                  ),
+                ],
                 if (store.syncConfig.mode == SyncMode.lanHub) ...[
                   const SizedBox(height: 12),
                   Container(
@@ -707,27 +756,86 @@ class _FamilySyncScreenState extends ConsumerState<FamilySyncScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          isRu
-                              ? 'Адрес хаба для телефонов в вашей Wi-Fi сети:'
-                              : 'Hub URL for family phones on the same Wi-Fi:',
-                          style: const TextStyle(color: AppColors.textBody, fontSize: 12.5),
-                        ),
-                        const SizedBox(height: 6),
-                        for (final ip in notifier.lanIps)
-                          SelectableText(
-                            'http://$ip:${store.syncConfig.lanPort}',
-                            style: const TextStyle(
-                              color: AppColors.emerald,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                isRu
+                                    ? 'Адрес этого устройства-хаба (телефон или ПК в вашей Wi‑Fi сети):'
+                                    : 'Hub URL for this device (phone or PC on your Wi‑Fi / hotspot):',
+                                style: const TextStyle(
+                                  color: AppColors.textBody,
+                                  fontSize: 12.5,
+                                ),
+                              ),
                             ),
+                            IconButton(
+                              tooltip: isRu ? 'Обновить IP' : 'Refresh IP',
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () => notifier.refreshLanIps(),
+                              icon: const Icon(
+                                Icons.refresh_rounded,
+                                size: 18,
+                                color: AppColors.emerald,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        for (final ip in notifier.lanIps)
+                          Row(
+                            children: [
+                              Expanded(
+                                child: SelectableText(
+                                  'http://$ip:${notifier.activeLanPort}',
+                                  style: const TextStyle(
+                                    color: AppColors.emerald,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: isRu ? 'Скопировать адрес' : 'Copy URL',
+                                visualDensity: VisualDensity.compact,
+                                onPressed: () async {
+                                  final url = 'http://$ip:${notifier.activeLanPort}';
+                                  await Clipboard.setData(ClipboardData(text: url));
+                                  if (!context.mounted) return;
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        isRu
+                                            ? 'Адрес хаба $url скопирован'
+                                            : 'Hub URL $url copied',
+                                      ),
+                                    ),
+                                  );
+                                },
+                                icon: const Icon(
+                                  Icons.copy_rounded,
+                                  size: 16,
+                                  color: AppColors.emerald,
+                                ),
+                              ),
+                            ],
                           ),
                         if (notifier.lanIps.isEmpty)
                           SelectableText(
-                            'http://127.0.0.1:${store.syncConfig.lanPort}',
+                            'http://127.0.0.1:${notifier.activeLanPort}',
                             style: const TextStyle(color: AppColors.amber),
                           ),
+                        const SizedBox(height: 6),
+                        Text(
+                          isRu
+                              ? 'Работает на любом телефоне или ПК (и через точку доступа). Если хаб на телефоне — держите приложение открытым на время синхронизации; для полной автономности используйте «☁️ Через интернет (Облако)».'
+                              : 'Works on any phone or PC (including mobile hotspot). Keep the app open while syncing if hosted on a phone, or use "☁️ Cloud Sync" for always-on sync.',
+                          style: const TextStyle(
+                            color: AppColors.textMeta,
+                            fontSize: 11.5,
+                            height: 1.35,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -784,6 +892,10 @@ class _FamilySyncScreenState extends ConsumerState<FamilySyncScreen> {
                         await notifier.updateSyncConfig(
                           store.syncConfig.copyWith(familyCode: c),
                         );
+                        if (store.syncConfig.mode == SyncMode.cloud &&
+                            !store.syncConfig.autoSync) {
+                          await notifier.syncNow();
+                        }
                         await Clipboard.setData(ClipboardData(text: c));
                         if (!context.mounted) return;
                         ScaffoldMessenger.of(context).showSnackBar(
@@ -889,6 +1001,24 @@ class _FamilySyncScreenState extends ConsumerState<FamilySyncScreen> {
                     ),
                   ],
                 ),
+                if (store.syncConfig.lastSyncAt > 0 &&
+                    store.syncConfig.lastSyncError.isEmpty) ...[
+                  const SizedBox(height: 8),
+                  Builder(builder: (_) {
+                    final dt = DateTime.fromMillisecondsSinceEpoch(
+                      store.syncConfig.lastSyncAt,
+                    ).toLocal();
+                    final hh = dt.hour.toString().padLeft(2, '0');
+                    final mm = dt.minute.toString().padLeft(2, '0');
+                    final ss = dt.second.toString().padLeft(2, '0');
+                    return Text(
+                      isRu
+                          ? 'Последняя синхронизация: $hh:$mm:$ss'
+                          : 'Last synced: $hh:$mm:$ss',
+                      style: const TextStyle(color: AppColors.emerald, fontSize: 12),
+                    );
+                  }),
+                ],
                 if (store.syncConfig.lastSyncError.isNotEmpty) ...[
                   const SizedBox(height: 8),
                   Text(

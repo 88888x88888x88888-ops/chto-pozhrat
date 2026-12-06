@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
@@ -217,6 +218,42 @@ class PlatformHelper {
       await exportsDir.create(recursive: true);
       final dest = File(p.join(exportsDir.path, suggestedName));
       await dest.writeAsString(content, flush: true);
+      return dest.path;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<String?> saveDataUriPhoto(
+    String dataUri, {
+    String prefix = 'book',
+  }) async {
+    final trimmed = dataUri.trim();
+    if (!trimmed.startsWith('data:image/')) return null;
+    final commaIdx = trimmed.indexOf(',');
+    if (commaIdx <= 0 || commaIdx >= trimmed.length - 1) return null;
+
+    final header = trimmed.substring(0, commaIdx).toLowerCase();
+    if (!header.contains(';base64')) return null;
+    final ext = header.contains('png')
+        ? '.png'
+        : header.contains('webp')
+            ? '.webp'
+            : '.jpg';
+
+    try {
+      final bytes = base64Decode(trimmed.substring(commaIdx + 1));
+      if (bytes.isEmpty) return null;
+      final appDir = await resolveAppDataDir();
+      final photosDir = Directory(p.join(appDir.path, 'photos'));
+      await photosDir.create(recursive: true);
+      final dest = File(
+        p.join(
+          photosDir.path,
+          '${prefix}_${DateTime.now().millisecondsSinceEpoch}_${bytes.length}$ext',
+        ),
+      );
+      await dest.writeAsBytes(bytes, flush: true);
       return dest.path;
     } catch (_) {
       return null;

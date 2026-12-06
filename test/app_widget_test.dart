@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:chto_pozhrat/main.dart';
+import 'package:chto_pozhrat/services/store_repository.dart';
 
 void main() {
   testWidgets('ChtoPozhratApp renders cookbook and navigation on desktop layout',
@@ -10,9 +11,20 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() => tester.view.resetPhysicalSize());
 
-    await tester.pumpWidget(const ProviderScope(child: ChtoPozhratApp()));
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 7));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          familyStoreProvider.overrideWith(
+            (_) => FamilyStoreNotifier(
+              skipDiskIo: true,
+              initialMemberSelected: true,
+            ),
+          ),
+        ],
+        child: const ChtoPozhratApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
 
     expect(find.text('Что пожрать?'), findsWidgets);
     expect(find.text('Меню недели'), findsOneWidget);

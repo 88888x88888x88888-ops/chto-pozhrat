@@ -8,13 +8,57 @@ import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
 import '../data/seed_products.dart';
-import '../data/seed_recipes.dart';
+import '../data/starter_recipes.dart';
 import '../models/models.dart';
 import 'cookbook_share_service.dart';
 import 'platform_helper.dart';
 import 'surprise_menu_generator.dart';
 import 'sync_service.dart';
 import 'update_service.dart';
+
+const String _familyCodeAlphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+String generateFamilySyncCode([Random? random]) {
+  final rnd = random ?? Random.secure();
+  String chunk() => List.generate(
+        4,
+        (_) => _familyCodeAlphabet[rnd.nextInt(_familyCodeAlphabet.length)],
+      ).join();
+  return '${chunk()}-${chunk()}-${chunk()}';
+}
+
+Duration syncPollIntervalFor(SyncMode mode) => mode == SyncMode.cloud
+    ? const Duration(minutes: 3)
+    : const Duration(seconds: 45);
+
+FamilyStoreState rolloverExpiredWeekVotes(
+  FamilyStoreState source, {
+  required String todayWeekKey,
+  required int nowMs,
+}) {
+  final todayStart = weekStartFromKey(todayWeekKey);
+  final curStart = weekStartFromKey(source.currentWeekKey);
+  final advanceWeek = curStart.isBefore(todayStart);
+
+  var votesChanged = false;
+  final nextVotes = <WeeklyVote>[
+    for (final v in source.votes)
+      if (!v.deleted && weekStartFromKey(v.weekKey).isBefore(todayStart))
+        (() {
+          votesChanged = true;
+          return v.copyWith(deleted: true, updatedAt: nowMs);
+        })()
+      else
+        v,
+  ];
+
+  if (!advanceWeek && !votesChanged) return source;
+  return source.copyWith(
+    currentWeekKey: advanceWeek ? todayWeekKey : source.currentWeekKey,
+    votes: votesChanged ? nextVotes : source.votes,
+    updatedAt: votesChanged ? nowMs : source.updatedAt,
+  );
+}
 
 const int kFreeRecipeLimit = 50;
 
@@ -66,20 +110,30 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
 
   File? _stateFile;
   Timer? _autoSyncTimer;
+  Timer? _syncDebounceTimer;
   Timer? _autoUpdateTimer;
   bool _initialized = false;
+  final bool _skipDiskIo;
 
   AppUpdateInfo? availableUpdate;
   bool syncBusy = false;
   List<String> lanIps = const [];
+  bool get isLanHubRunning => _lanServer.isRunning;
+  int get activeLanPort =>
+      _lanServer.port > 0 ? _lanServer.port : state.syncConfig.lanPort;
 
-  FamilyStoreNotifier()
-      : super(
+  FamilyStoreNotifier({
+    bool initialMemberSelected = false,
+    bool skipDiskIo = false,
+    List<Recipe>? initialRecipes,
+  })  : _skipDiskIo = skipDiskIo,
+        super(
           FamilyStoreState(
             currentWeekKey: isoWeekKey(DateTime.now()),
             products: kSeedProducts,
-            recipes: kSeedRecipes,
-            members: kSeedMembers,
+            recipes: initialRecipes ?? kStarterShellRecipes,
+            members: kStarterMembers,
+            memberSelected: initialMemberSelected,
             updatedAt: 1,
           ),
         ) {
@@ -96,6 +150,7 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
   Future<void> init() async {
     if (_initialized) return;
     _initialized = true;
+    if (_skipDiskIo) return;
     try {
       final dir = await PlatformHelper.resolveAppDataDir();
       _stateFile = File(p.join(dir.path, 'chto_pozhrat_state.json'));
@@ -110,43 +165,17 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
             for (final sp in kSeedProducts)
               if (!existingIds.contains(sp.id)) sp,
           ];
-          final seedRecipeById = {
-            for (final sr in kSeedRecipes) sr.id: sr,
-          };
-          final existingRecipeIds = loaded.recipes.map((e) => e.id).toSet();
-          final patchedRecipes = [
-            for (final r in loaded.recipes)
-              (() {
-                final seed = seedRecipeById[r.id];
-                if (seed == null) return r;
-                return r.copyWith(
-                  imagePath: r.imagePath.isEmpty && seed.imagePath.isNotEmpty
-                      ? seed.imagePath
-                      : r.imagePath,
-                  mainProtein: seed.mainProtein,
-                  allergens: r.allergens.isEmpty ? seed.allergens : r.allergens,
-                  canPrepAhead: r.canPrepAhead || seed.canPrepAhead,
-                  chefSecretIds:
-                      r.chefSecretIds.isEmpty ? seed.chefSecretIds : r.chefSecretIds,
-                  substitutions:
-                      r.substitutions.isEmpty ? seed.substitutions : r.substitutions,
-                  sourceAuthor:
-                      r.sourceAuthor.isEmpty ? seed.sourceAuthor : r.sourceAuthor,
-                  isPlusPack: seed.isPlusPack,
-                );
-              })(),
-            for (final sr in kSeedRecipes)
-              if (!existingRecipeIds.contains(sr.id)) sr,
-          ];
           final migratedSync = loaded.syncConfig.familyCode == '742819'
               ? loaded.syncConfig.copyWith(familyCode: '')
               : loaded.syncConfig;
           state = loaded.copyWith(
             products: [...loaded.products, ...extraProducts],
-            recipes: patchedRecipes,
-            members: loaded.members.isEmpty ? kSeedMembers : loaded.members,
+            members: loaded.members.isEmpty ? kStarterMembers : loaded.members,
             syncConfig: migratedSync,
           );
+          if (_applyExpiredVotesRollover()) {
+            await _persist();
+          }
         }
       } else {
         await _persist();
@@ -157,6 +186,9 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
 
     await _applySyncMode();
     lanIps = await LanSyncServer.localLanIps();
+    if (lanIps.isNotEmpty) {
+      state = state.copyWith();
+    }
 
     _autoUpdateTimer = Timer.periodic(
       const Duration(hours: 6),
@@ -168,12 +200,22 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
   @override
   void dispose() {
     _autoSyncTimer?.cancel();
+    _syncDebounceTimer?.cancel();
     _autoUpdateTimer?.cancel();
     unawaited(_lanServer.stop());
     super.dispose();
   }
 
+  void _scheduleDebouncedSync() {
+    _syncDebounceTimer?.cancel();
+    _syncDebounceTimer = Timer(
+      const Duration(seconds: 5),
+      () => unawaited(syncNow()),
+    );
+  }
+
   Future<void> _persist() async {
+    if (_skipDiskIo) return;
     final file = _stateFile;
     if (file == null) return;
     try {
@@ -191,19 +233,37 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
   }) async {
     state = bumpSharedTs ? next.copyWith(updatedAt: _nowMs()) : next;
     await _persist();
-    if (triggerSync &&
-        state.syncConfig.autoSync &&
-        (state.syncConfig.mode == SyncMode.lanClient ||
-            state.syncConfig.mode == SyncMode.remoteServer)) {
-      unawaited(syncNow());
+    if (triggerSync && state.syncConfig.autoSync) {
+      if (state.syncConfig.mode == SyncMode.cloud) {
+        _scheduleDebouncedSync();
+      } else if (state.syncConfig.mode == SyncMode.lanClient ||
+          state.syncConfig.mode == SyncMode.remoteServer) {
+        unawaited(syncNow());
+      }
     }
+  }
+
+  bool _applyExpiredVotesRollover() {
+    final rolled = rolloverExpiredWeekVotes(
+      state,
+      todayWeekKey: isoWeekKey(DateTime.now()),
+      nowMs: _nowMs(),
+    );
+    if (identical(rolled, state)) return false;
+    state = rolled;
+    return true;
   }
 
   Future<FamilyStoreState> _handleIncomingLanMerge(
     FamilyStoreState incoming,
   ) async {
     final merged = mergeFamilyStates(state, incoming);
-    state = merged.copyWith(
+    final rolled = rolloverExpiredWeekVotes(
+      merged,
+      todayWeekKey: isoWeekKey(DateTime.now()),
+      nowMs: _nowMs(),
+    );
+    state = rolled.copyWith(
       syncConfig: state.syncConfig.copyWith(
         lastSyncAt: _nowMs(),
         lastSyncError: '',
@@ -213,20 +273,28 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
     return state;
   }
 
+  Future<void> refreshLanIps() async {
+    lanIps = await LanSyncServer.localLanIps();
+    state = state.copyWith();
+  }
+
   Future<void> _applySyncMode() async {
     _autoSyncTimer?.cancel();
+    _syncDebounceTimer?.cancel();
     if (state.syncConfig.mode == SyncMode.lanHub) {
       await _lanServer.start(state.syncConfig.lanPort);
       lanIps = await LanSyncServer.localLanIps();
     } else {
       await _lanServer.stop();
     }
+    state = state.copyWith();
 
     if (state.syncConfig.autoSync &&
-        (state.syncConfig.mode == SyncMode.lanClient ||
+        (state.syncConfig.mode == SyncMode.cloud ||
+            state.syncConfig.mode == SyncMode.lanClient ||
             state.syncConfig.mode == SyncMode.remoteServer)) {
       _autoSyncTimer = Timer.periodic(
-        const Duration(seconds: 45),
+        syncPollIntervalFor(state.syncConfig.mode),
         (_) => syncNow(),
       );
       unawaited(syncNow());
@@ -274,10 +342,33 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
       _commit(state.copyWith(lang: lang), bumpSharedTs: false, triggerSync: false);
 
   Future<void> setActiveMember(String memberId) => _commit(
-        state.copyWith(activeMemberId: memberId),
+        state.copyWith(activeMemberId: memberId, memberSelected: true),
         bumpSharedTs: false,
         triggerSync: false,
       );
+
+  Future<FamilyMember> addSelfAndSelect({
+    required String name,
+    required String emoji,
+    MemberRole role = MemberRole.member,
+  }) async {
+    final now = _nowMs();
+    final member = FamilyMember(
+      id: 'mem_${_uuid.v4().substring(0, 8)}',
+      name: name.trim(),
+      emoji: emoji,
+      role: role,
+      updatedAt: now,
+    );
+    await _commit(
+      state.copyWith(
+        members: [...state.members, member],
+        activeMemberId: member.id,
+        memberSelected: true,
+      ),
+    );
+    return member;
+  }
 
   Future<void> shiftWeek(int deltaWeeks) {
     final curStart = weekStartFromKey(state.currentWeekKey);
@@ -629,10 +720,7 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
   }
 
   // ─── Sync & Backups ───
-  String generateRandomFamilyCode() {
-    final rnd = Random.secure();
-    return List.generate(6, (_) => rnd.nextInt(10)).join();
-  }
+  String generateRandomFamilyCode() => generateFamilySyncCode();
 
   Future<void> updateSyncConfig(SyncConfig cfg) async {
     await _commit(
@@ -644,8 +732,11 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
   }
 
   Future<void> syncNow() async {
+    _syncDebounceTimer?.cancel();
     final cfg = state.syncConfig;
-    if (cfg.mode != SyncMode.lanClient && cfg.mode != SyncMode.remoteServer) {
+    if (cfg.mode != SyncMode.cloud &&
+        cfg.mode != SyncMode.lanClient &&
+        cfg.mode != SyncMode.remoteServer) {
       return;
     }
     if (cfg.familyCode.trim().isEmpty) {
@@ -658,12 +749,26 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
       );
       return;
     }
-    if (cfg.serverUrl.trim().isEmpty || syncBusy) return;
+    final endpoint = resolveSyncEndpointUrl(cfg);
+    if (endpoint.isEmpty) {
+      state = state.copyWith(
+        syncConfig: cfg.copyWith(
+          lastSyncError: state.lang == 'ru'
+              ? 'Укажите адрес сервера синхронизации'
+              : 'Enter sync server URL',
+        ),
+      );
+      return;
+    }
+    if (syncBusy) return;
+    if (_applyExpiredVotesRollover()) {
+      await _persist();
+    }
     syncBusy = true;
     state = state.copyWith();
     try {
       final merged = await _syncClient.syncWithEndpoint(
-        baseUrl: cfg.serverUrl,
+        baseUrl: endpoint,
         familyCode: cfg.familyCode,
         localState: state,
       );
@@ -672,8 +777,12 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
       );
       await _persist();
     } catch (e) {
+      final rawErr = e.toString();
+      final cleanErr = rawErr.startsWith('Bad state: ')
+          ? rawErr.substring('Bad state: '.length)
+          : rawErr;
       state = state.copyWith(
-        syncConfig: cfg.copyWith(lastSyncError: e.toString()),
+        syncConfig: cfg.copyWith(lastSyncError: cleanErr),
       );
     } finally {
       syncBusy = false;
@@ -911,9 +1020,20 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
         targetId = 'rec_${_uuid.v4().substring(0, 8)}';
       }
       existingRecipeIds.add(targetId);
+      var resolvedImagePath = r.imagePath;
+      if (!_skipDiskIo && resolvedImagePath.startsWith('data:image/')) {
+        final saved = await PlatformHelper.saveDataUriPhoto(
+          resolvedImagePath,
+          prefix: 'imp',
+        );
+        if (saved != null && saved.isNotEmpty) {
+          resolvedImagePath = saved;
+        }
+      }
       importedRecipes.add(
         r.copyWith(
           id: targetId,
+          imagePath: resolvedImagePath,
           isPlusPack: false,
           deleted: false,
           createdAt: r.createdAt == 0 ? now : r.createdAt,

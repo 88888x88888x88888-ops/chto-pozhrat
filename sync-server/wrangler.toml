@@ -1,7 +1,14 @@
 name = "chto-pozhrat-sync"
 main = "cloudflare-worker.js"
-compatibility_date = "2026-12-01"
+compatibility_date = "2026-12-06"
 
-[[kv_namespaces]]
-binding = "FAMILY_SYNC_KV"
-id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
+[observability]
+enabled = true
+
+[observability.traces]
+enabled = true
+
+[[d1_databases]]
+binding = "FAMILY_SYNC_DB"
+database_name = "chto-pozhrat-sync-db"
+database_id = "57ebf8af-2579-400e-a721-06770d4b3e53"

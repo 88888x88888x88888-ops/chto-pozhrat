@@ -10,6 +10,7 @@ import '../services/platform_helper.dart';
 import '../services/store_repository.dart';
 import '../services/update_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/glass_card.dart';
 import 'family_sync_screen.dart';
 import 'nutrition_screen.dart';
 import 'recipes_screen.dart';
@@ -120,7 +121,26 @@ class _AppShellState extends ConsumerState<AppShell> {
               if (isWindowsDesktop)
                 _FramelessTitleBar(title: s.appTitle, version: kAppVersion),
               Expanded(
-                child: wide
+                child: !store.memberSelected
+                    ? _FirstLaunchMemberGate(
+                        isRu: isRu,
+                        s: s,
+                        members: visibleMembers,
+                        onSelectMember: (id) => notifier.setActiveMember(id),
+                        onAddSelf: ({
+                          required String name,
+                          required String emoji,
+                          required MemberRole role,
+                        }) =>
+                            notifier.addSelfAndSelect(
+                          name: name,
+                          emoji: emoji,
+                          role: role,
+                        ),
+                        onToggleLang: (nextRu) =>
+                            notifier.setLang(nextRu ? 'ru' : 'en'),
+                      )
+                    : wide
                     ? Row(
                         children: [
                           // Desktop 2-pane Frosted Glass sidebar matching reference
@@ -158,11 +178,10 @@ class _AppShellState extends ConsumerState<AppShell> {
                                   ),
                                   const SizedBox(height: 12),
                                 ],
-                                // Active family member switcher
-                                _MemberPickerPill(
-                                  members: visibleMembers,
+                                // Active family member badge (locked; change only in Settings)
+                                _ActiveMemberBadge(
                                   active: activeMember,
-                                  onSelect: (id) => notifier.setActiveMember(id),
+                                  hint: s.changeInSettingsHint,
                                 ),
                                 const SizedBox(height: 14),
                                 for (var i = 0; i < navItems.length; i++)
@@ -253,12 +272,10 @@ class _AppShellState extends ConsumerState<AppShell> {
                                         ),
                                       ] else
                                         const Spacer(),
-                                      _MemberPickerPill(
-                                        members: visibleMembers,
+                                      _ActiveMemberBadge(
                                         active: activeMember,
+                                        hint: s.changeInSettingsHint,
                                         compact: true,
-                                        onSelect: (id) =>
-                                            notifier.setActiveMember(id),
                                       ),
                                       const SizedBox(width: 8),
                                       _LangSegmentedPill(
@@ -508,31 +525,21 @@ class _SidebarNavItem extends StatelessWidget {
   }
 }
 
-class _MemberPickerPill extends StatelessWidget {
-  final List<FamilyMember> members;
+class _ActiveMemberBadge extends StatelessWidget {
   final FamilyMember active;
+  final String hint;
   final bool compact;
-  final ValueChanged<String> onSelect;
 
-  const _MemberPickerPill({
-    required this.members,
+  const _ActiveMemberBadge({
     required this.active,
-    required this.onSelect,
+    required this.hint,
     this.compact = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    return PopupMenuButton<String>(
-      onSelected: onSelect,
-      color: AppColors.cardElevated,
-      itemBuilder: (_) => [
-        for (final m in members)
-          PopupMenuItem(
-            value: m.id,
-            child: Text('${m.emoji} ${m.name}'),
-          ),
-      ],
+    return Tooltip(
+      message: hint,
       child: Container(
         padding: EdgeInsets.symmetric(
           horizontal: compact ? 9 : 12,
@@ -577,8 +584,315 @@ class _MemberPickerPill extends StatelessWidget {
                   ),
                 ),
               ),
-            const Icon(Icons.expand_more_rounded, size: 16, color: AppColors.textMuted),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FirstLaunchMemberGate extends StatefulWidget {
+  final bool isRu;
+  final S s;
+  final List<FamilyMember> members;
+  final Future<void> Function(String memberId) onSelectMember;
+  final Future<FamilyMember> Function({
+    required String name,
+    required String emoji,
+    required MemberRole role,
+  }) onAddSelf;
+  final ValueChanged<bool> onToggleLang;
+
+  const _FirstLaunchMemberGate({
+    required this.isRu,
+    required this.s,
+    required this.members,
+    required this.onSelectMember,
+    required this.onAddSelf,
+    required this.onToggleLang,
+  });
+
+  @override
+  State<_FirstLaunchMemberGate> createState() => _FirstLaunchMemberGateState();
+}
+
+class _FirstLaunchMemberGateState extends State<_FirstLaunchMemberGate> {
+  static const _emojis = ['👩', '👨', '👧', '👦', '👵', '👴', '🧑', '🍽️'];
+  final _nameCtrl = TextEditingController();
+  bool _addingSelf = false;
+  String _selectedEmoji = '🧑';
+  MemberRole _selectedRole = MemberRole.member;
+  String _error = '';
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submitSelf() async {
+    final name = _nameCtrl.text.trim();
+    if (name.isEmpty) {
+      setState(() {
+        _error = widget.isRu ? 'Введите ваше имя' : 'Enter your name';
+      });
+      return;
+    }
+    await widget.onAddSelf(
+      name: name,
+      emoji: _selectedEmoji,
+      role: _selectedRole,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isRu = widget.isRu;
+    final s = widget.s;
+
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: FrostedCard(
+            padding: const EdgeInsets.all(22),
+            borderColor: AppColors.cyan.withValues(alpha: 0.35),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const _AppIconEmblem(size: 32),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        s.appTitle,
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: AppColors.textTitle,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    _LangSegmentedPill(
+                      isRu: isRu,
+                      onToggle: widget.onToggleLang,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  isRu ? 'ПЕРВЫЙ ЗАПУСК' : 'FIRST LAUNCH',
+                  style: const TextStyle(
+                    color: AppColors.cyan,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.1,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  s.whoAreYouTitle,
+                  style: const TextStyle(
+                    color: AppColors.textTitle,
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  s.whoAreYouSubtitle,
+                  style: const TextStyle(
+                    color: AppColors.textMeta,
+                    fontSize: 13,
+                    height: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                for (final m in widget.members)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: InkWell(
+                      key: ValueKey('onboarding_member_${m.id}'),
+                      onTap: () => widget.onSelectMember(m.id),
+                      borderRadius: BorderRadius.circular(12),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 11,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0x0EFFFFFF),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: AppColors.border),
+                        ),
+                        child: Row(
+                          children: [
+                            Text(m.emoji, style: const TextStyle(fontSize: 22)),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    m.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: AppColors.textTitle,
+                                      fontSize: 14.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  Text(
+                                    m.role == MemberRole.planner
+                                        ? (isRu ? 'Меню-шеф' : 'Chef Planner')
+                                        : (isRu ? 'Участник' : 'Voter'),
+                                    style: const TextStyle(
+                                      color: AppColors.textMeta,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const Icon(
+                              Icons.arrow_forward_ios_rounded,
+                              size: 16,
+                              color: AppColors.textMuted,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                const Divider(height: 24),
+                InkWell(
+                  key: const ValueKey('onboarding_add_self_toggle'),
+                  onTap: () => setState(() {
+                    _addingSelf = !_addingSelf;
+                    _error = '';
+                  }),
+                  borderRadius: BorderRadius.circular(10),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Row(
+                      children: [
+                        Icon(
+                          _addingSelf
+                              ? Icons.expand_less_rounded
+                              : Icons.person_add_alt_1_rounded,
+                          size: 18,
+                          color: AppColors.emerald,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            '+ ${s.addSelfToFamily}',
+                            maxLines: 1,
+                            softWrap: false,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: AppColors.emerald,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (_addingSelf) ...[
+                  const SizedBox(height: 10),
+                  TextField(
+                    key: const ValueKey('onboarding_name_field'),
+                    controller: _nameCtrl,
+                    onChanged: (_) {
+                      if (_error.isNotEmpty) setState(() => _error = '');
+                    },
+                    onSubmitted: (_) => _submitSelf(),
+                    decoration: InputDecoration(
+                      labelText: isRu ? 'Ваше имя' : 'Your name',
+                      hintText: isRu
+                          ? 'Например: Бабушка, Артём, Катя'
+                          : 'e.g. Grandma, Alex, Kate',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final em in _emojis)
+                        InkWell(
+                          onTap: () => setState(() => _selectedEmoji = em),
+                          borderRadius: BorderRadius.circular(999),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: _selectedEmoji == em
+                                  ? AppColors.emerald.withValues(alpha: 0.18)
+                                  : const Color(0x0DFFFFFF),
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                color: _selectedEmoji == em
+                                    ? AppColors.emerald
+                                    : AppColors.border,
+                              ),
+                            ),
+                            child: Text(em, style: const TextStyle(fontSize: 16)),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      FilterChipPill(
+                        label: isRu ? 'Участник' : 'Voter',
+                        active: _selectedRole == MemberRole.member,
+                        onTap: () =>
+                            setState(() => _selectedRole = MemberRole.member),
+                      ),
+                      FilterChipPill(
+                        label: isRu ? 'Меню-шеф' : 'Chef Planner',
+                        active: _selectedRole == MemberRole.planner,
+                        onTap: () =>
+                            setState(() => _selectedRole = MemberRole.planner),
+                      ),
+                    ],
+                  ),
+                  if (_error.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      _error,
+                      style: const TextStyle(color: AppColors.rose, fontSize: 12),
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  ActionPillButton(
+                    key: const ValueKey('onboarding_add_self_submit'),
+                    label: s.addAndContinue,
+                    icon: Icons.check_rounded,
+                    accent: AppColors.emerald,
+                    filled: true,
+                    onTap: _submitSelf,
+                  ),
+                ],
+              ],
+            ),
+          ),
         ),
       ),
     );

@@ -63,6 +63,7 @@ enum MealType {
 
 enum SyncMode {
   offline,
+  cloud,
   lanHub,
   lanClient,
   remoteServer,
@@ -1094,6 +1095,7 @@ class FamilyStoreState {
   final int schemaVersion;
   final String lang;
   final String activeMemberId;
+  final bool memberSelected;
   final String currentWeekKey;
   final bool hidePantryInShopping;
   final int lastUpdateCheckTs;
@@ -1119,6 +1121,7 @@ class FamilyStoreState {
     this.schemaVersion = 2,
     this.lang = 'ru',
     this.activeMemberId = 'mom',
+    this.memberSelected = false,
     this.currentWeekKey = '2026-W50',
     this.hidePantryInShopping = true,
     this.lastUpdateCheckTs = 0,
@@ -1151,6 +1154,7 @@ class FamilyStoreState {
     int? schemaVersion,
     String? lang,
     String? activeMemberId,
+    bool? memberSelected,
     String? currentWeekKey,
     bool? hidePantryInShopping,
     int? lastUpdateCheckTs,
@@ -1176,6 +1180,7 @@ class FamilyStoreState {
         schemaVersion: schemaVersion ?? this.schemaVersion,
         lang: lang ?? this.lang,
         activeMemberId: activeMemberId ?? this.activeMemberId,
+        memberSelected: memberSelected ?? this.memberSelected,
         currentWeekKey: currentWeekKey ?? this.currentWeekKey,
         hidePantryInShopping: hidePantryInShopping ?? this.hidePantryInShopping,
         lastUpdateCheckTs: lastUpdateCheckTs ?? this.lastUpdateCheckTs,
@@ -1224,6 +1229,7 @@ class FamilyStoreState {
         ...toSyncPayloadJson(),
         'lang': lang,
         'activeMemberId': activeMemberId,
+        'memberSelected': memberSelected,
         'currentWeekKey': currentWeekKey,
         'hidePantryInShopping': hidePantryInShopping,
         'lastUpdateCheckTs': lastUpdateCheckTs,
@@ -1246,6 +1252,7 @@ class FamilyStoreState {
       schemaVersion: (m['schemaVersion'] as num?)?.toInt() ?? 2,
       lang: (m['lang'] as String?) ?? 'ru',
       activeMemberId: (m['activeMemberId'] as String?) ?? 'mom',
+      memberSelected: (m['memberSelected'] as bool?) ?? false,
       currentWeekKey: (m['currentWeekKey'] as String?) ?? '2026-W50',
       hidePantryInShopping: (m['hidePantryInShopping'] as bool?) ?? true,
       lastUpdateCheckTs: (m['lastUpdateCheckTs'] as num?)?.toInt() ?? 0,

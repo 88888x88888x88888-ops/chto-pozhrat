@@ -5,12 +5,13 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, X-Family-Token',
+  'Access-Control-Expose-Headers': 'X-Sync-Written',
 };
 
-function jsonResponse(payload, status = 200) {
-  return new Response(JSON.stringify(payload), {
+function jsonResponse(payload, status = 200, extraHeaders = {}) {
+  return new Response(typeof payload === 'string' ? payload : JSON.stringify(payload), {
     status,
-    headers: CORS_HEADERS,
+    headers: { ...CORS_HEADERS, ...extraHeaders },
   });
 }
 
@@ -26,7 +27,8 @@ export default {
       return jsonResponse({
         ok: true,
         app: 'chto-pozhrat-cf-sync',
-        version: '1.3.0',
+        storage: 'd1',
+        version: '1.3.1',
       });
     }
 
@@ -57,11 +59,28 @@ export default {
         return jsonResponse({ ok: false, error: 'Payload must be a JSON object' }, 400);
       }
 
-      const rawCurrent = await env.FAMILY_SYNC_KV.get(rawToken);
+      const row = await env.FAMILY_SYNC_DB.prepare(
+        'SELECT payload FROM family_sync WHERE token = ?'
+      )
+        .bind(rawToken)
+        .first();
+
+      const rawCurrent = row?.payload || '';
       const current = rawCurrent ? JSON.parse(rawCurrent) : {};
       const merged = mergePayloads(current, incoming);
-      await env.FAMILY_SYNC_KV.put(rawToken, JSON.stringify(merged));
-      return jsonResponse(merged, 200);
+      const mergedJson = JSON.stringify(merged);
+
+      const written = mergedJson !== rawCurrent;
+      if (written) {
+        await env.FAMILY_SYNC_DB.prepare(
+          'INSERT INTO family_sync (token, payload, updated_at, modified_at) VALUES (?, ?, ?, ?) ' +
+            'ON CONFLICT(token) DO UPDATE SET payload = excluded.payload, updated_at = excluded.updated_at, modified_at = excluded.modified_at'
+        )
+          .bind(rawToken, mergedJson, Number(merged.updatedAt || 0), Date.now())
+          .run();
+      }
+
+      return jsonResponse(mergedJson, 200, { 'X-Sync-Written': written ? '1' : '0' });
     }
 
     return jsonResponse({ ok: false, error: 'Not found' }, 404);

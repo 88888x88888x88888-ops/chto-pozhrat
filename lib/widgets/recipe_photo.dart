@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -44,6 +45,26 @@ class RecipePhotoBanner extends StatelessWidget {
         height: height,
         errorBuilder: (_, __, ___) => _PlaceholderArt(category: category, height: height),
       );
+    } else if (trimmed.startsWith('data:image/')) {
+      final commaIdx = trimmed.indexOf(',');
+      if (commaIdx > 0 && commaIdx < trimmed.length - 1) {
+        try {
+          final bytes = base64Decode(trimmed.substring(commaIdx + 1));
+          hasPhoto = true;
+          child = Image.memory(
+            bytes,
+            fit: BoxFit.cover,
+            width: double.infinity,
+            height: height,
+            errorBuilder: (_, __, ___) =>
+                _PlaceholderArt(category: category, height: height),
+          );
+        } catch (_) {
+          child = _PlaceholderArt(category: category, height: height);
+        }
+      } else {
+        child = _PlaceholderArt(category: category, height: height);
+      }
     } else if (trimmed.isNotEmpty) {
       final f = File(trimmed);
       if (f.existsSync()) {

@@ -38,7 +38,11 @@ flutter:
   # the material Icons class.
   uses-material-design: true
   assets:
-    - assets/dishes/
+    - assets/dishes/borscht.jpg
+    - assets/dishes/curd_casserole.jpg
+    - assets/dishes/chicken_veg_bake.jpg
+    - assets/dishes/buckwheat_turkey.jpg
+    - assets/dishes/greek_salad.jpg
     - assets/app_icon.png
 
   # To add assets to your application, add an assets section, like this:

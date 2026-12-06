@@ -1756,13 +1756,26 @@ class _RecipePickerDialogState extends State<_RecipePickerDialog> {
                                                   fontSize: 12,
                                                 ),
                                               ),
-                                              trailing: votes > 0
-                                                  ? Text(
-                                                      '👍 $votes',
-                                                      style: const TextStyle(
-                                                        color: AppColors.emerald,
-                                                        fontWeight: FontWeight.w700,
-                                                      ),
+                                              trailing: (r.isFavorite || votes > 0)
+                                                  ? Row(
+                                                      mainAxisSize: MainAxisSize.min,
+                                                      children: [
+                                                        if (r.isFavorite)
+                                                          const Text(
+                                                            '❤️',
+                                                            style: TextStyle(fontSize: 13),
+                                                          ),
+                                                        if (r.isFavorite && votes > 0)
+                                                          const SizedBox(width: 6),
+                                                        if (votes > 0)
+                                                          Text(
+                                                            '👍 $votes',
+                                                            style: const TextStyle(
+                                                              color: AppColors.emerald,
+                                                              fontWeight: FontWeight.w700,
+                                                            ),
+                                                          ),
+                                                      ],
                                                     )
                                                   : null,
                                             );

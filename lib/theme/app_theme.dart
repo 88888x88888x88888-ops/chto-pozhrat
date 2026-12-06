@@ -46,6 +46,7 @@ ThemeData buildCosmicFrostedTheme() {
     scaffoldBackgroundColor: Colors.transparent,
     canvasColor: Colors.transparent,
     fontFamily: 'Segoe UI',
+    fontFamilyFallback: const ['Segoe UI Emoji', 'Segoe UI Symbol'],
     dividerColor: AppColors.hairline,
     inputDecorationTheme: InputDecorationTheme(
       filled: true,

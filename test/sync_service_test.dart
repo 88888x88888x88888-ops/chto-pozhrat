@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:chto_pozhrat/models/models.dart';
+import 'package:chto_pozhrat/services/store_repository.dart';
 import 'package:chto_pozhrat/services/sync_service.dart';
 import 'package:chto_pozhrat/services/update_service.dart';
 
@@ -142,5 +143,116 @@ void main() {
       httpClient.close(force: true);
       await server.stop();
     }
+  });
+
+  test('SyncMode.cloud resolves to default Cloudflare Workers URL and round-trips JSON', () {
+    const cloudCfg = SyncConfig(
+      mode: SyncMode.cloud,
+      familyCode: 'ABCD-EFGH-JKLM',
+      serverUrl: '',
+    );
+    expect(resolveSyncEndpointUrl(cloudCfg), equals(kDefaultCloudSyncUrl));
+
+    const customCfg = SyncConfig(
+      mode: SyncMode.remoteServer,
+      familyCode: 'ABCD-EFGH-JKLM',
+      serverUrl: 'https://nas.example.com:18550',
+    );
+    expect(resolveSyncEndpointUrl(customCfg), equals('https://nas.example.com:18550'));
+
+    final parsed = SyncConfig.fromJson(const {
+      'mode': 'cloud',
+      'familyCode': 'ABCD-EFGH-JKLM',
+    });
+    expect(parsed.mode, equals(SyncMode.cloud));
+    expect(parsed.familyCode, equals('ABCD-EFGH-JKLM'));
+    expect(parsed.toJson()['mode'], equals('cloud'));
+  });
+
+  test('generateFamilySyncCode produces XXXX-XXXX-XXXX format with unambiguous alphabet', () {
+    final code = generateFamilySyncCode();
+    expect(code.length, equals(14));
+    expect(RegExp(r'^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}$').hasMatch(code), isTrue);
+  });
+
+  test('syncPollIntervalFor uses 3 minutes for cloud and 45 seconds for LAN/custom', () {
+    expect(syncPollIntervalFor(SyncMode.cloud), equals(const Duration(minutes: 3)));
+    expect(syncPollIntervalFor(SyncMode.lanClient), equals(const Duration(seconds: 45)));
+    expect(syncPollIntervalFor(SyncMode.remoteServer), equals(const Duration(seconds: 45)));
+  });
+
+  test('LanSyncServer.selectLanIpsFromEntries prioritizes Wi-Fi/hotspot and drops cellular/virtual IPs', () {
+    final selected = LanSyncServer.selectLanIpsFromEntries([
+      (name: 'rmnet_data0', address: '10.120.4.55'),
+      (name: 'ccmni0', address: '10.55.1.12'),
+      (name: 'clat4', address: '192.0.0.4'),
+      (name: 'tun0', address: '10.8.0.2'),
+      (name: 'vEthernet (WSL)', address: '172.24.0.1'),
+      (name: 'Tailscale', address: '100.64.12.9'),
+      (name: 'lo', address: '127.0.0.1'),
+      (name: 'Wi-Fi', address: '169.254.10.5'),
+      (name: 'eth0', address: '192.168.1.10'),
+      (name: 'wlan0', address: '192.168.1.42'),
+      (name: 'ap0', address: '192.168.43.1'),
+    ]);
+
+    expect(selected, equals(['192.168.1.10', '192.168.1.42', '192.168.43.1']));
+  });
+
+  test('rolloverExpiredWeekVotes clears past-week votes while keeping current/future votes and favorites', () {
+    const initial = FamilyStoreState(
+      currentWeekKey: '2026-W49',
+      recipes: [
+        Recipe(id: 'r_fav', title: 'Борщ', isFavorite: true, updatedAt: 100),
+      ],
+      votes: [
+        WeeklyVote(
+          id: '2026-W49__mom__r_fav',
+          memberId: 'mom',
+          recipeId: 'r_fav',
+          weekKey: '2026-W49',
+          updatedAt: 100,
+        ),
+        WeeklyVote(
+          id: '2026-W50__dad__r_fav',
+          memberId: 'dad',
+          recipeId: 'r_fav',
+          weekKey: '2026-W50',
+          updatedAt: 200,
+        ),
+        WeeklyVote(
+          id: '2026-W51__mom__r_fav',
+          memberId: 'mom',
+          recipeId: 'r_fav',
+          weekKey: '2026-W51',
+          updatedAt: 300,
+        ),
+      ],
+      updatedAt: 300,
+    );
+
+    final rolled = rolloverExpiredWeekVotes(
+      initial,
+      todayWeekKey: '2026-W50',
+      nowMs: 999,
+    );
+
+    expect(rolled.currentWeekKey, equals('2026-W50'));
+    final oldVote = rolled.votes.firstWhere((v) => v.weekKey == '2026-W49');
+    final curVote = rolled.votes.firstWhere((v) => v.weekKey == '2026-W50');
+    final futVote = rolled.votes.firstWhere((v) => v.weekKey == '2026-W51');
+    expect(oldVote.deleted, isTrue);
+    expect(oldVote.updatedAt, equals(999));
+    expect(curVote.deleted, isFalse);
+    expect(futVote.deleted, isFalse);
+    expect(rolled.recipes.single.isFavorite, isTrue);
+
+    // Repeating rollover on same week is a no-op
+    final unchanged = rolloverExpiredWeekVotes(
+      rolled,
+      todayWeekKey: '2026-W50',
+      nowMs: 1234,
+    );
+    expect(identical(unchanged, rolled), isTrue);
   });
 }

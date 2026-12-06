@@ -44,6 +44,7 @@ app.*.map.json
 /android/app/profile
 /android/app/release
 /dist/
+/cookbooks/
 /sync-server/data/
 /sync-server/node_modules/
 
