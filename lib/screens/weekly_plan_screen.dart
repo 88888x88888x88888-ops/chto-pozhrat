@@ -52,6 +52,7 @@ class _WeeklyPlanScreenState extends ConsumerState<WeeklyPlanScreen> {
         voteCounts: voteCounts,
         prodMap: prodMap,
         isRu: isRu,
+        preferredMealType: mealType,
         onSelect: (recipe, servings) {
           notifier.assignMealSlot(
             dayIndex: dayIndex,
@@ -93,6 +94,7 @@ class _WeeklyPlanScreenState extends ConsumerState<WeeklyPlanScreen> {
         voteCounts: const {},
         prodMap: prodMap,
         isRu: isRu,
+        preferredMealType: null,
         onSelect: (recipe, _) {
           final nextIds = [...plan.selectedRecipeIds, recipe.id];
           final recipeById = {
@@ -1079,6 +1081,7 @@ class _RecipePickerDialog extends StatefulWidget {
   final Map<String, int> voteCounts;
   final Map<String, ProductItem> prodMap;
   final bool isRu;
+  final MealType? preferredMealType;
   final void Function(Recipe recipe, int servings) onSelect;
 
   const _RecipePickerDialog({
@@ -1087,6 +1090,7 @@ class _RecipePickerDialog extends StatefulWidget {
     required this.voteCounts,
     required this.prodMap,
     required this.isRu,
+    this.preferredMealType,
     required this.onSelect,
   });
 
@@ -1094,9 +1098,79 @@ class _RecipePickerDialog extends StatefulWidget {
   State<_RecipePickerDialog> createState() => _RecipePickerDialogState();
 }
 
+List<RecipeCategory> _orderedCategories(MealType? mealType) => switch (mealType) {
+      MealType.breakfast => const [
+          RecipeCategory.breakfast,
+          RecipeCategory.baking,
+          RecipeCategory.fitLight,
+          RecipeCategory.drinks,
+          RecipeCategory.soups,
+          RecipeCategory.mains,
+          RecipeCategory.sides,
+          RecipeCategory.salads,
+          RecipeCategory.kids,
+        ],
+      MealType.lunch => const [
+          RecipeCategory.soups,
+          RecipeCategory.mains,
+          RecipeCategory.salads,
+          RecipeCategory.sides,
+          RecipeCategory.fitLight,
+          RecipeCategory.kids,
+          RecipeCategory.baking,
+          RecipeCategory.breakfast,
+          RecipeCategory.drinks,
+        ],
+      MealType.dinner => const [
+          RecipeCategory.mains,
+          RecipeCategory.fitLight,
+          RecipeCategory.salads,
+          RecipeCategory.sides,
+          RecipeCategory.soups,
+          RecipeCategory.kids,
+          RecipeCategory.baking,
+          RecipeCategory.breakfast,
+          RecipeCategory.drinks,
+        ],
+      MealType.snack => const [
+          RecipeCategory.baking,
+          RecipeCategory.salads,
+          RecipeCategory.fitLight,
+          RecipeCategory.drinks,
+          RecipeCategory.kids,
+          RecipeCategory.breakfast,
+          RecipeCategory.mains,
+          RecipeCategory.sides,
+          RecipeCategory.soups,
+        ],
+      null => const [
+          RecipeCategory.salads,
+          RecipeCategory.mains,
+          RecipeCategory.baking,
+          RecipeCategory.soups,
+          RecipeCategory.sides,
+          RecipeCategory.fitLight,
+          RecipeCategory.breakfast,
+          RecipeCategory.kids,
+          RecipeCategory.drinks,
+        ],
+    };
+
 class _RecipePickerDialogState extends State<_RecipePickerDialog> {
   final _qCtrl = TextEditingController();
+  final Set<RecipeCategory> _expanded = {};
   int _servings = 4;
+
+  @override
+  void initState() {
+    super.initState();
+    for (final cat in _orderedCategories(widget.preferredMealType)) {
+      if (widget.recipes.any((r) => r.category == cat)) {
+        _expanded.add(cat);
+        break;
+      }
+    }
+  }
 
   @override
   void dispose() {
@@ -1108,9 +1182,20 @@ class _RecipePickerDialogState extends State<_RecipePickerDialog> {
   Widget build(BuildContext context) {
     final s = S(widget.isRu);
     final q = _qCtrl.text.trim().toLowerCase();
-    final filtered = widget.recipes
-        .where((r) => q.isEmpty || r.title.toLowerCase().contains(q))
-        .toList();
+    final filtered = widget.recipes.where((r) {
+      if (q.isEmpty) return true;
+      return r.title.toLowerCase().contains(q) ||
+          r.ingredients.any((ing) => ing.customName.toLowerCase().contains(q));
+    }).toList();
+
+    final orderedCats = _orderedCategories(widget.preferredMealType);
+    final groups = <({RecipeCategory cat, List<Recipe> items})>[];
+    for (final cat in orderedCats) {
+      final items = filtered.where((r) => r.category == cat).toList();
+      if (items.isNotEmpty) {
+        groups.add((cat: cat, items: items));
+      }
+    }
 
     return Dialog(
       backgroundColor: AppColors.cardElevated,
@@ -1156,39 +1241,149 @@ class _RecipePickerDialogState extends State<_RecipePickerDialog> {
               ),
               const SizedBox(height: 10),
               Expanded(
-                child: ListView.separated(
-                  itemCount: filtered.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1),
-                  itemBuilder: (_, i) {
-                    final r = filtered[i];
-                    final votes = widget.voteCounts[r.id] ?? 0;
-                    final nut = NutritionCalculator.recipeNutrition(r, widget.prodMap);
-                    return ListTile(
-                      onTap: () => widget.onSelect(r, _servings),
-                      title: Text(
-                        r.title,
-                        style: const TextStyle(
-                          color: AppColors.textPrimary,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
+                child: groups.isEmpty
+                    ? Center(
+                        child: Text(
+                          widget.isRu ? 'Ничего не найдено' : 'Nothing found',
+                          style: const TextStyle(color: AppColors.textMeta, fontSize: 13),
                         ),
+                      )
+                    : ListView(
+                        children: [
+                          for (final g in groups)
+                            Builder(builder: (_) {
+                              final isOpen = q.isNotEmpty || _expanded.contains(g.cat);
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 8),
+                                child: Material(
+                                  color: const Color(0x0DFFFFFF),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                    side: BorderSide(
+                                      color: isOpen
+                                          ? AppColors.cyan.withValues(alpha: 0.35)
+                                          : AppColors.hairline,
+                                    ),
+                                  ),
+                                  clipBehavior: Clip.antiAlias,
+                                  child: Column(
+                                    children: [
+                                      InkWell(
+                                        key: ValueKey('picker_cat_${g.cat.name}'),
+                                        onTap: () {
+                                          setState(() {
+                                            if (_expanded.contains(g.cat)) {
+                                              _expanded.remove(g.cat);
+                                            } else {
+                                              _expanded.add(g.cat);
+                                            }
+                                          });
+                                        },
+                                        borderRadius: BorderRadius.circular(12),
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 14,
+                                            vertical: 11,
+                                          ),
+                                          child: Row(
+                                            children: [
+                                              Expanded(
+                                                child: Text(
+                                                  s.recipeCatName(g.cat),
+                                                  maxLines: 1,
+                                                  softWrap: false,
+                                                  overflow: TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    color: isOpen
+                                                        ? AppColors.cyan
+                                                        : AppColors.textTitle,
+                                                    fontSize: 14,
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
+                                                ),
+                                              ),
+                                              Container(
+                                                padding: const EdgeInsets.symmetric(
+                                                  horizontal: 8,
+                                                  vertical: 2,
+                                                ),
+                                                decoration: BoxDecoration(
+                                                  color: const Color(0x16FFFFFF),
+                                                  borderRadius: BorderRadius.circular(999),
+                                                ),
+                                                child: Text(
+                                                  '${g.items.length}',
+                                                  maxLines: 1,
+                                                  softWrap: false,
+                                                  style: const TextStyle(
+                                                    color: AppColors.textMeta,
+                                                    fontSize: 11.5,
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                                ),
+                                              ),
+                                              const SizedBox(width: 6),
+                                              Icon(
+                                                isOpen
+                                                    ? Icons.keyboard_arrow_up_rounded
+                                                    : Icons.keyboard_arrow_down_rounded,
+                                                color: isOpen
+                                                    ? AppColors.cyan
+                                                    : AppColors.textMeta,
+                                                size: 20,
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                      if (isOpen) ...[
+                                        const Divider(height: 1),
+                                        for (var idx = 0; idx < g.items.length; idx++) ...[
+                                          if (idx > 0) const Divider(height: 1),
+                                          Builder(builder: (_) {
+                                            final r = g.items[idx];
+                                            final votes = widget.voteCounts[r.id] ?? 0;
+                                            final nut = NutritionCalculator.recipeNutrition(
+                                              r,
+                                              widget.prodMap,
+                                            );
+                                            return ListTile(
+                                              onTap: () => widget.onSelect(r, _servings),
+                                              title: Text(
+                                                r.title,
+                                                style: const TextStyle(
+                                                  color: AppColors.textPrimary,
+                                                  fontSize: 13.5,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                              subtitle: Text(
+                                                '${nut.perServing.kcal.round()} ${s.kcal}/${s.servingsWord} · ${r.totalMinutes} ${s.minShort}',
+                                                style: const TextStyle(
+                                                  color: AppColors.textMeta,
+                                                  fontSize: 12,
+                                                ),
+                                              ),
+                                              trailing: votes > 0
+                                                  ? Text(
+                                                      '👍 $votes',
+                                                      style: const TextStyle(
+                                                        color: AppColors.emerald,
+                                                        fontWeight: FontWeight.w700,
+                                                      ),
+                                                    )
+                                                  : null,
+                                            );
+                                          }),
+                                        ],
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                              );
+                            }),
+                        ],
                       ),
-                      subtitle: Text(
-                        '${nut.perServing.kcal.round()} ${s.kcal}/${s.servingsWord} · ${s.recipeCatName(r.category)}',
-                        style: const TextStyle(color: AppColors.textMeta, fontSize: 12),
-                      ),
-                      trailing: votes > 0
-                          ? Text(
-                              '👍 $votes',
-                              style: const TextStyle(
-                                color: AppColors.emerald,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            )
-                          : null,
-                    );
-                  },
-                ),
               ),
             ],
           ),

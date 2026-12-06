@@ -1,8 +1,11 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:chto_pozhrat/data/seed_products.dart';
 import 'package:chto_pozhrat/data/seed_recipes.dart';
 import 'package:chto_pozhrat/data/seed_secrets.dart';
+import 'package:chto_pozhrat/main.dart';
 import 'package:chto_pozhrat/models/models.dart';
 import 'package:chto_pozhrat/services/budget_optimizer.dart';
 import 'package:chto_pozhrat/services/sync_service.dart';
@@ -122,5 +125,36 @@ void main() {
     expect(mergedA.holidayPlan.adultsCount, equals(8));
     expect(mergedA.holidayPlan.budgetMode, isTrue);
     expect(mergedB.holidayPlan.eventTitle, equals('Новый год'));
+  });
+
+  testWidgets('Weekly planner picker uses collapsible category accordion',
+      (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    await tester.pumpWidget(const ProviderScope(child: ChtoPozhratApp()));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 7));
+
+    await tester.tap(find.text('Меню недели').first);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('+ Назначить блюдо').first);
+    await tester.pumpAndSettle();
+
+    // Breakfast is open by default; soups is collapsed initially.
+    expect(find.text('Творожная запеканка без муки (ПП)'), findsOneWidget);
+    expect(find.text('Домашний борщ на говядине'), findsNothing);
+
+    // Collapse Breakfast header to reveal all category headers cleanly.
+    await tester.tap(find.byKey(const ValueKey('picker_cat_breakfast')));
+    await tester.pumpAndSettle();
+    expect(find.text('Творожная запеканка без муки (ПП)'), findsNothing);
+
+    // Expand Soups header and verify soup appears.
+    await tester.tap(find.byKey(const ValueKey('picker_cat_soups')));
+    await tester.pumpAndSettle();
+    expect(find.text('Домашний борщ на говядине'), findsOneWidget);
   });
 }
