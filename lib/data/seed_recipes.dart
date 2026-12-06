@@ -2581,6 +2581,43 @@ final List<Recipe> kSeedRecipes = [
     ],
     updatedAt: 23,
   ),
+  Recipe(
+    id: 'rec_airfryer_chicken_skewers',
+    title: 'Куриные шашлычки в аэрогриле в йогуртово-майонезной глазури',
+    imagePath: 'asset:assets/dishes/rec_airfryer_chicken_skewers.jpg',
+    category: RecipeCategory.mains,
+    mainProtein: MainProtein.chicken,
+    allergens: const [Allergen.dairy, Allergen.eggs, Allergen.soy],
+    tags: const ['Быстро', 'Высокий белок', 'Из Threads'],
+    servings: 3,
+    prepMinutes: 45,
+    cookMinutes: 20,
+    activeMinutes: 10,
+    sourceAuthor: '@na.kartinke.vkusno (GPzUaxeFx)',
+    substitutions: const [
+      'Нет аэрогриля — запекайте шашлычки на решётке в духовке при 190 °C (с конвекцией) 18–22 минуты, перевернув в середине',
+      'Для более лёгкого варианта смажьте шашлычки чистым греческим йогуртом с щепоткой паприки; подавайте на лаваше с луком, огурцами и помидорами',
+    ],
+    isPlusPack: false,
+    ingredients: [
+      _ing('cs1', 'chicken_breast', 'Куриная грудка', 2, MeasureUnit.pcs),
+      _ing('cs2', 'bell_pepper', 'Болгарский перец', 0.5, MeasureUnit.pcs),
+      _ing('cs3', 'paprika', 'Паприка молотая', 1, MeasureUnit.tsp),
+      _ing('cs4', 'garlic_dry', 'Сушёный чеснок', 1, MeasureUnit.tsp),
+      _ing('cs5', 'soy_sauce', 'Соевый соус (или соль по вкусу)', 1, MeasureUnit.tbsp),
+      _ing('cs6', 'oil_sunflower', 'Масло растительное', 1, MeasureUnit.tbsp),
+      _ing('cs7', 'yogurt_greek', 'Греческий йогурт (для смазки)', 1, MeasureUnit.tbsp),
+      _ing('cs8', 'mayo_light', 'Сметанный майонез (для смазки)', 1, MeasureUnit.tbsp),
+    ],
+    steps: const [
+      'Нарежьте куриную грудку и половину болгарского перца небольшими ровными кусочками (около 3 см), чтобы всё пропеклось равномерно.',
+      'Смешайте курицу с паприкой (1 ч. л.), сушёным чесноком (1 ч. л.), растительным маслом (1 ст. л.) и соевым соусом (или солью по вкусу). Оставьте мариноваться примерно на 40 минут.',
+      'Нанижите кусочки курицы на деревянные шпажки, чередуя с болгарским перцем.',
+      'Смешайте греческий йогурт (1 ст. л.) и сметанный майонез (1 ст. л.) и смажьте шашлычки кисточкой перед запеканием.',
+      'Запекайте в аэрогриле при 180 °C 15–20 минут (режим «шашлык») до румяной золотистой корочки. Подавайте на лаваше со свежими овощами и луком.',
+    ],
+    updatedAt: 24,
+  ),
 ];
 
 final List<FamilyMember> kSeedMembers = [
