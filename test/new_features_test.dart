@@ -15,7 +15,10 @@ import 'package:chto_pozhrat/services/cookbook_share_service.dart';
 import 'package:chto_pozhrat/services/store_repository.dart';
 import 'package:chto_pozhrat/services/surprise_menu_generator.dart';
 import 'package:chto_pozhrat/services/threads_importer.dart';
+import 'package:chto_pozhrat/data/starter_recipes.dart';
+import 'package:chto_pozhrat/widgets/cookbook_share_dialog.dart';
 import 'package:chto_pozhrat/widgets/recipe_editor_sheet.dart';
+import 'package:chto_pozhrat/widgets/recipe_photo.dart';
 import 'package:chto_pozhrat/widgets/supporter_dialog.dart';
 
 Widget _testApp({bool memberSelected = true}) => ProviderScope(
@@ -391,8 +394,8 @@ void main() {
     await tester.tap(find.text('Применить меню'));
     await tester.pumpAndSettle();
 
-    // Tap first assigned dish entry via its recipe book indicator icon
-    await tester.tap(find.byIcon(Icons.menu_book_outlined).first);
+    // Tap first assigned dish entry via its recipe photo thumbnail
+    await tester.tap(find.byType(RecipePhotoThumb).first);
     await tester.pumpAndSettle();
 
     expect(find.text('Ингредиенты'), findsOneWidget);
@@ -488,7 +491,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Verify next week has populated dishes that can be opened
-    expect(find.byIcon(Icons.menu_book_outlined), findsWidgets);
+    expect(find.byType(RecipePhotoThumb), findsWidgets);
   });
 
   testWidgets('RecipesScreen displays Любимые filter chip and Любимое блюдо badge',
@@ -741,5 +744,221 @@ void main() {
     final changed2 = await notifier.importCookbookPack(exactTitlePack);
     expect(changed2, equals(0));
     expect(notifier.state.recipes.length, equals(2));
+  });
+
+  test('hasUsableRecipePhoto distinguishes bundled starter assets from unbundled assets',
+      () {
+    expect(hasUsableRecipePhoto('asset:assets/dishes/borscht.jpg'), isTrue);
+    expect(
+      hasUsableRecipePhoto('asset:assets/dishes/rec_psyllium_flatbread.jpg'),
+      isFalse,
+    );
+    expect(hasUsableRecipePhoto('data:image/png;base64,iVBORw0='), isTrue);
+    expect(hasUsableRecipePhoto('https://example.com/photo.jpg'), isTrue);
+    expect(hasUsableRecipePhoto(''), isFalse);
+    expect(hasUsableRecipePhoto('C:\\missing\\nonexistent_dish.jpg'), isFalse);
+  });
+
+  test('FamilyStoreNotifier.importCookbookPack upgrades unbundled asset photos without touching bundled ones',
+      () async {
+    const pngDataUri =
+        'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aW1sAAAAASUVORK5CYII=';
+
+    final notifier = FamilyStoreNotifier(
+      skipDiskIo: true,
+      initialRecipes: const [
+        Recipe(
+          id: 'rec_psyllium_flatbread',
+          title: 'ПП-лепёшка на псиллиуме',
+          imagePath: 'asset:assets/dishes/rec_psyllium_flatbread.jpg',
+          updatedAt: 10,
+        ),
+        Recipe(
+          id: 'rec_borscht',
+          title: 'Домашний борщ на говядине',
+          imagePath: 'asset:assets/dishes/borscht.jpg',
+          updatedAt: 10,
+        ),
+      ],
+    );
+
+    const incomingPack = CookbookPack(
+      bookTitle: 'Семейная книга с фото',
+      exportedAt: 200,
+      recipes: [
+        Recipe(
+          id: 'rec_psyllium_flatbread',
+          title: 'ПП-лепёшка на псиллиуме',
+          imagePath: pngDataUri,
+        ),
+        Recipe(
+          id: 'rec_borscht',
+          title: 'Домашний борщ на говядине',
+          imagePath: pngDataUri,
+        ),
+      ],
+    );
+
+    final changed = await notifier.importCookbookPack(incomingPack);
+    expect(changed, equals(1));
+    expect(
+      notifier.state.recipes
+          .firstWhere((r) => r.id == 'rec_psyllium_flatbread')
+          .imagePath,
+      equals(pngDataUri),
+    );
+    expect(
+      notifier.state.recipes.firstWhere((r) => r.id == 'rec_borscht').imagePath,
+      equals('asset:assets/dishes/borscht.jpg'),
+    );
+  });
+
+  testWidgets('CookbookShareDialog auto-selects existing recipes missing usable photos and skips new-recipe limit for upgrades',
+      (tester) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    const pngDataUri =
+        'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aW1sAAAAASUVORK5CYII=';
+
+    final store = FamilyStoreState(
+      currentWeekKey: '2026-W50',
+      lang: 'ru',
+      supporterUnlocked: false,
+      products: kSeedProducts,
+      members: kStarterMembers,
+      recipes: const [
+        Recipe(
+          id: 'rec_borscht',
+          title: 'Домашний борщ на говядине',
+          imagePath: 'asset:assets/dishes/borscht.jpg',
+        ),
+        Recipe(
+          id: 'rec_psyllium_flatbread',
+          title: 'ПП-лепёшка на псиллиуме',
+          imagePath: 'asset:assets/dishes/rec_psyllium_flatbread.jpg',
+        ),
+      ],
+    );
+
+    final incomingJson = CookbookShareService.encodeJson(
+      const CookbookPack(
+        bookTitle: 'Импорт фото',
+        exportedAt: 300,
+        recipes: [
+          Recipe(
+            id: 'rec_borscht',
+            title: 'Домашний борщ на говядине',
+            imagePath: pngDataUri,
+          ),
+          Recipe(
+            id: 'rec_psyllium_flatbread',
+            title: 'ПП-лепёшка на псиллиуме',
+            imagePath: pngDataUri,
+          ),
+          Recipe(
+            id: 'rec_brand_new',
+            title: 'Новое блюдо',
+            imagePath: pngDataUri,
+          ),
+        ],
+      ),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: CookbookShareDialog(
+            store: store,
+            initialTab: 1,
+            onImport: (_, __) async => 2,
+            onOpenSupporter: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).first, incomingJson);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Блюд в книге: 3 · выбрано к импорту: 2'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('обновит фото'), findsOneWidget);
+    expect(find.textContaining('уже есть в книге'), findsOneWidget);
+  });
+
+  testWidgets(
+      'WeeklyPlanScreen mobile day card uses compact thumbnail rows and unified bottom sheet with meal switcher',
+      (tester) async {
+    tester.view.physicalSize = const Size(400, 840);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    await tester.pumpWidget(_testApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.calendar_view_week_rounded).first);
+    await tester.pumpAndSettle();
+
+    // Scroll Monday card cleanly into view on compact mobile viewport and tap day-level + button
+    final mondayAddBtn = find.byKey(const ValueKey('day_add_btn_0'));
+    await tester.scrollUntilVisible(
+      mondayAddBtn,
+      160,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(mondayAddBtn);
+    await tester.pumpAndSettle();
+    await tester.tap(mondayAddBtn);
+    await tester.pumpAndSettle();
+
+    // Unified bottom sheet shows meal switcher, search with count, and photo thumbnails
+    expect(find.text('Какой приём пищи'), findsOneWidget);
+    expect(find.byKey(const ValueKey('picker_meal_dinner')), findsOneWidget);
+    expect(find.textContaining('Поиск среди '), findsOneWidget);
+    expect(find.byType(RecipePhotoThumb), findsWidgets);
+
+    // Switch meal type to Dinner (which auto-expands Основные -> Домашний борщ is inside Супы or Курица...)
+    await tester.tap(find.byKey(const ValueKey('picker_meal_dinner')));
+    await tester.pumpAndSettle();
+
+    // Expand Soups and tap Borscht
+    await tester.tap(find.byKey(const ValueKey('picker_cat_soups')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Домашний борщ на говядине').first);
+    await tester.pumpAndSettle();
+
+    // Verify compact horizontal card appears under Monday with photo thumbnail & meal subtitle
+    expect(find.text('Домашний борщ на говядине'), findsWidgets);
+    expect(find.textContaining('Ужин · '), findsOneWidget);
+    expect(find.byType(RecipePhotoThumb), findsWidgets);
+  });
+
+  testWidgets('RecipesScreen switches cleanly between Grid view and Compact List view',
+      (tester) async {
+    tester.view.physicalSize = const Size(400, 840);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    await tester.pumpWidget(_testApp());
+    await tester.pumpAndSettle();
+
+    expect(find.byType(GridView), findsOneWidget);
+    expect(find.byType(RecipePhotoThumb), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('recipes_view_list')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(GridView), findsNothing);
+    expect(find.byType(RecipePhotoThumb), findsWidgets);
+    expect(find.text('Домашний борщ на говядине'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('recipes_view_grid')));
+    await tester.pumpAndSettle();
+    expect(find.byType(GridView), findsOneWidget);
   });
 }

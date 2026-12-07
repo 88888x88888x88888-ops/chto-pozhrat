@@ -60,6 +60,22 @@ FamilyStoreState rolloverExpiredWeekVotes(
   );
 }
 
+bool hasUsableRecipePhoto(String path) {
+  final trimmed = path.trim();
+  if (trimmed.isEmpty) return false;
+  if (trimmed.startsWith('asset:')) {
+    final assetPath =
+        trimmed.substring('asset:'.length).trim().replaceAll('\\', '/');
+    return kBundledStarterAssetPaths.contains(assetPath);
+  }
+  if (trimmed.startsWith('http://') ||
+      trimmed.startsWith('https://') ||
+      trimmed.startsWith('data:image/')) {
+    return true;
+  }
+  return File(trimmed).existsSync();
+}
+
 const int kFreeRecipeLimit = 50;
 
 extension FamilyStoreRecipeLimits on FamilyStoreState {
@@ -164,6 +180,25 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
         final decoded = jsonDecode(raw);
         if (decoded is Map<String, dynamic>) {
           final loaded = FamilyStoreState.fromJson(decoded);
+          // Extract any legacy inline data:image/ URIs to local files in photos/.
+          var migratedInlinePhotos = false;
+          final migratedRecipes = <Recipe>[];
+          for (final r in loaded.recipes) {
+            final img = r.imagePath.trim();
+            if (!r.deleted && img.startsWith('data:image/')) {
+              final saved = await PlatformHelper.saveDataUriPhoto(
+                img,
+                prefix: 'imp',
+              );
+              if (saved != null && saved.isNotEmpty) {
+                migratedInlinePhotos = true;
+                migratedRecipes.add(r.copyWith(imagePath: saved));
+                continue;
+              }
+            }
+            migratedRecipes.add(r);
+          }
+
           // Backfill any newly added seed products without overwriting user edits
           final existingIds = loaded.products.map((e) => e.id).toSet();
           final extraProducts = [
@@ -175,10 +210,11 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
               : loaded.syncConfig;
           state = loaded.copyWith(
             products: [...loaded.products, ...extraProducts],
+            recipes: migratedRecipes,
             members: loaded.members.isEmpty ? kStarterMembers : loaded.members,
             syncConfig: migratedSync,
           );
-          if (_applyExpiredVotesRollover()) {
+          if (_applyExpiredVotesRollover() || migratedInlinePhotos) {
             await _persist();
           }
         }
@@ -1035,17 +1071,7 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
     }
   }
 
-  bool _hasUsablePhoto(String path) {
-    final trimmed = path.trim();
-    if (trimmed.isEmpty) return false;
-    if (trimmed.startsWith('asset:') ||
-        trimmed.startsWith('http://') ||
-        trimmed.startsWith('https://') ||
-        trimmed.startsWith('data:image/')) {
-      return true;
-    }
-    return File(trimmed).existsSync();
-  }
+  bool _hasUsablePhoto(String path) => hasUsableRecipePhoto(path);
 
   Future<int> importCookbookPack(
     CookbookPack pack, {

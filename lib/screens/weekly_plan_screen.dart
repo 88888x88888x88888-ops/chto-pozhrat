@@ -10,6 +10,7 @@ import '../services/surprise_menu_generator.dart';
 import '../theme/app_theme.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/recipe_details_dialog.dart';
+import '../widgets/recipe_photo.dart';
 import '../widgets/supporter_dialog.dart';
 
 class WeeklyPlanScreen extends ConsumerStatefulWidget {
@@ -30,6 +31,8 @@ class _WeeklyPlanScreenState extends ConsumerState<WeeklyPlanScreen> {
     FamilyStoreNotifier notifier, {
     required int dayIndex,
     required MealType mealType,
+    bool allowMealSwitch = true,
+    String? customTitle,
   }) {
     final isRu = store.lang == 'ru';
     final s = S(isRu);
@@ -46,22 +49,59 @@ class _WeeklyPlanScreenState extends ConsumerState<WeeklyPlanScreen> {
     final recipes = store.recipes.where((r) => !r.deleted).toList()
       ..sort((a, b) => (voteCounts[b.id] ?? 0).compareTo(voteCounts[a.id] ?? 0));
 
-    showDialog(
+    final dialogTitle = customTitle ?? '${s.weekdayShort(dayIndex)} · ${s.mealName(mealType)}';
+    final isNarrow = MediaQuery.of(context).size.width < 760;
+
+    if (isNarrow) {
+      showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        builder: (ctx) => _RecipePickerDialog(
+          title: dialogTitle,
+          recipes: recipes,
+          voteCounts: voteCounts,
+          prodMap: prodMap,
+          isRu: isRu,
+          preferredMealType: mealType,
+          allowMealSwitch: allowMealSwitch,
+          isBottomSheet: true,
+          defaultServings: store.effectiveBaseServings,
+          familyCount: store.familyBaseServings,
+          guestCount: store.extraGuestServings,
+          onSelect: (recipe, chosenMeal, perMealServings, cookForDays) {
+            notifier.assignMealSlot(
+              dayIndex: dayIndex,
+              mealType: chosenMeal ?? mealType,
+              recipeId: recipe.id,
+              servings: perMealServings,
+              cookForDays: cookForDays,
+            );
+            Navigator.of(ctx).pop();
+          },
+        ),
+      );
+      return;
+    }
+
+    showDialog<void>(
       context: context,
       builder: (ctx) => _RecipePickerDialog(
-        title: '${s.weekdayShort(dayIndex)} · ${s.mealName(mealType)}',
+        title: dialogTitle,
         recipes: recipes,
         voteCounts: voteCounts,
         prodMap: prodMap,
         isRu: isRu,
         preferredMealType: mealType,
+        allowMealSwitch: allowMealSwitch,
+        isBottomSheet: false,
         defaultServings: store.effectiveBaseServings,
         familyCount: store.familyBaseServings,
         guestCount: store.extraGuestServings,
-        onSelect: (recipe, perMealServings, cookForDays) {
+        onSelect: (recipe, chosenMeal, perMealServings, cookForDays) {
           notifier.assignMealSlot(
             dayIndex: dayIndex,
-            mealType: mealType,
+            mealType: chosenMeal ?? mealType,
             recipeId: recipe.id,
             servings: perMealServings,
             cookForDays: cookForDays,
@@ -70,6 +110,8 @@ class _WeeklyPlanScreenState extends ConsumerState<WeeklyPlanScreen> {
         },
       ),
     );
+    // Keep handleSelect referenced cleanly if needed, or remove unused local function.
+    // Wait: remove unused handleSelect!
   }
 
   void _openSurpriseDialog(
@@ -121,10 +163,11 @@ class _WeeklyPlanScreenState extends ConsumerState<WeeklyPlanScreen> {
         prodMap: prodMap,
         isRu: isRu,
         preferredMealType: null,
+        allowMealSwitch: false,
         defaultServings: store.effectiveBaseServings,
         familyCount: store.familyBaseServings,
         guestCount: store.extraGuestServings,
-        onSelect: (recipe, _, __) {
+        onSelect: (recipe, _, __, ___) {
           final nextIds = [...plan.selectedRecipeIds, recipe.id];
           final recipeById = {
             for (final r in store.recipes)
@@ -947,12 +990,16 @@ class _WeeklyPlanScreenState extends ConsumerState<WeeklyPlanScreen> {
                   children: [
                     const Icon(Icons.favorite_outline_rounded, color: AppColors.amber, size: 17),
                     const SizedBox(width: 8),
-                    Text(
-                      s.familyWishes,
-                      style: const TextStyle(
-                        color: AppColors.textTitle,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
+                    Expanded(
+                      child: Text(
+                        s.familyWishes,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: AppColors.textTitle,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ],
@@ -1005,6 +1052,12 @@ class _WeeklyPlanScreenState extends ConsumerState<WeeklyPlanScreen> {
               );
               final dateLbl =
                   '${dayDate.day.toString().padLeft(2, '0')}.${dayDate.month.toString().padLeft(2, '0')}';
+              final defaultDayMeal = MealType.values.firstWhere(
+                (mt) => !daySlots.any((sl) => sl.mealType == mt),
+                orElse: () => MealType.dinner,
+              );
+              final sortedDaySlots = [...daySlots]
+                ..sort((a, b) => a.mealType.index.compareTo(b.mealType.index));
 
               return Padding(
                 padding: const EdgeInsets.only(bottom: 12),
@@ -1015,24 +1068,83 @@ class _WeeklyPlanScreenState extends ConsumerState<WeeklyPlanScreen> {
                     children: [
                       Row(
                         children: [
-                          Text(
-                            '${s.weekdayShort(d)} · $dateLbl',
-                            style: const TextStyle(
-                              color: AppColors.textTitle,
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
+                          Expanded(
+                            child: Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    '${s.weekdayShort(d)} · $dateLbl',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: AppColors.textTitle,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                                if (daySlots.isNotEmpty) ...[
+                                  const SizedBox(width: 6),
+                                  Container(
+                                    width: 6,
+                                    height: 6,
+                                    decoration: const BoxDecoration(
+                                      color: AppColors.emerald,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                ],
+                              ],
                             ),
                           ),
-                          const Spacer(),
-                          Text(
-                            '${dayTotals.kcal.round()} / ${targets.kcal} ${s.kcal}',
-                            style: TextStyle(
-                              color: dayTotals.kcal > targets.kcal * 1.05
-                                  ? AppColors.rose
-                                  : AppColors.emerald,
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w600,
-                              fontFeatures: const [FontFeature.tabularFigures()],
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              '${dayTotals.kcal.round()} / ${targets.kcal} ${s.kcal}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.right,
+                              style: TextStyle(
+                                color: dayTotals.kcal > targets.kcal * 1.05
+                                    ? AppColors.rose
+                                    : AppColors.emerald,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                fontFeatures: const [FontFeature.tabularFigures()],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Tooltip(
+                            message: isRu ? 'Добавить блюдо на день' : 'Add dish to day',
+                            child: InkWell(
+                              key: ValueKey('day_add_btn_$d'),
+                              onTap: () => _pickRecipeForSlot(
+                                context,
+                                store,
+                                notifier,
+                                dayIndex: d,
+                                mealType: defaultDayMeal,
+                                allowMealSwitch: true,
+                                customTitle: isRu
+                                    ? 'Добавить на ${s.weekdayShort(d)}, $dateLbl'
+                                    : 'Add to ${s.weekdayShort(d)}, $dateLbl',
+                              ),
+                              borderRadius: BorderRadius.circular(8),
+                              child: Container(
+                                width: 28,
+                                height: 28,
+                                decoration: BoxDecoration(
+                                  color: const Color(0x16FFFFFF),
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(color: AppColors.border),
+                                ),
+                                child: const Icon(
+                                  Icons.add_rounded,
+                                  size: 17,
+                                  color: AppColors.cyan,
+                                ),
+                              ),
                             ),
                           ),
                         ],
@@ -1054,6 +1166,7 @@ class _WeeklyPlanScreenState extends ConsumerState<WeeklyPlanScreen> {
                                   notifier,
                                   dayIndex: d,
                                   mealType: mt,
+                                  allowMealSwitch: true,
                                 ),
                                 onRemove: (slotId) => notifier.removeMealSlot(slotId),
                                 onOpenRecipe: (rec, servings) => showRecipeDetailsDialog(
@@ -1077,11 +1190,140 @@ class _WeeklyPlanScreenState extends ConsumerState<WeeklyPlanScreen> {
                               ],
                             );
                           }
-                          return Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
+
+                          if (sortedDaySlots.isEmpty) {
+                            return InkWell(
+                              onTap: () => _pickRecipeForSlot(
+                                context,
+                                store,
+                                notifier,
+                                dayIndex: d,
+                                mealType: defaultDayMeal,
+                                allowMealSwitch: true,
+                                customTitle: isRu
+                                    ? 'Добавить на ${s.weekdayShort(d)}, $dateLbl'
+                                    : 'Add to ${s.weekdayShort(d)}, $dateLbl',
+                              ),
+                              borderRadius: BorderRadius.circular(11),
+                              child: Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 11,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0x0AFFFFFF),
+                                  borderRadius: BorderRadius.circular(11),
+                                  border: Border.all(color: AppColors.hairline),
+                                ),
+                                child: Text(
+                                  '+ ${s.assignDish}',
+                                  style: const TextStyle(
+                                    color: AppColors.textMuted,
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            );
+                          }
+
+                          return Column(
                             children: [
-                              for (final mt in MealType.values) buildBox(mt),
+                              for (var idx = 0; idx < sortedDaySlots.length; idx++) ...[
+                                if (idx > 0) const SizedBox(height: 6),
+                                Builder(builder: (_) {
+                                  final sl = sortedDaySlots[idx];
+                                  final rec = recipeMap[sl.recipeId];
+                                  if (rec == null) return const SizedBox.shrink();
+                                  final nut = NutritionCalculator.recipeNutrition(rec, prodMap);
+                                  final badgeExtra = sl.isLeftover
+                                      ? ' · ${s.leftoverBadge}'
+                                      : (sl.cookForDays > 1
+                                          ? ' · ${s.cookDaysLabel(sl.cookForDays)}'
+                                          : '');
+                                  return Material(
+                                    color: const Color(0x0EFFFFFF),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                      side: const BorderSide(color: AppColors.hairline),
+                                    ),
+                                    clipBehavior: Clip.antiAlias,
+                                    child: InkWell(
+                                      key: ValueKey('meal_slot_recipe_card_${sl.id}'),
+                                      onTap: () => showRecipeDetailsDialog(
+                                        context: context,
+                                        recipe: rec,
+                                        store: store,
+                                        notifier: notifier,
+                                        prodMap: prodMap,
+                                        initialServings: sl.servings,
+                                      ),
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 8,
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            RecipePhotoThumb(
+                                              imagePath: rec.imagePath,
+                                              category: rec.category,
+                                              size: 46,
+                                              borderRadius: 10,
+                                            ),
+                                            const SizedBox(width: 10),
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment: CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    rec.title,
+                                                    maxLines: 1,
+                                                    overflow: TextOverflow.ellipsis,
+                                                    style: const TextStyle(
+                                                      color: AppColors.textTitle,
+                                                      fontSize: 13.5,
+                                                      fontWeight: FontWeight.w700,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(height: 2),
+                                                  Text(
+                                                    '${s.mealName(sl.mealType)} · ${sl.servings} ${s.servingsWord} · ${nut.perServing.kcal.round()} ${s.kcal}$badgeExtra',
+                                                    maxLines: 1,
+                                                    overflow: TextOverflow.ellipsis,
+                                                    style: TextStyle(
+                                                      color: sl.isLeftover
+                                                          ? AppColors.emerald
+                                                          : (sl.cookForDays > 1
+                                                              ? AppColors.amber
+                                                              : AppColors.textMeta),
+                                                      fontSize: 11.5,
+                                                      fontWeight: (sl.isLeftover || sl.cookForDays > 1)
+                                                          ? FontWeight.w600
+                                                          : FontWeight.w400,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                            IconButton(
+                                              onPressed: () => notifier.removeMealSlot(sl.id),
+                                              icon: const Icon(
+                                                Icons.close_rounded,
+                                                size: 16,
+                                                color: AppColors.textMuted,
+                                              ),
+                                              visualDensity: VisualDensity.compact,
+                                              tooltip: isRu ? 'Убрать' : 'Remove',
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                }),
+                              ],
                             ],
                           );
                         },
@@ -1322,27 +1564,29 @@ class _MealSlotBox extends StatelessWidget {
                         child: Tooltip(
                           message: isRu ? 'Открыть рецепт' : 'Open recipe',
                           child: InkWell(
+                            key: ValueKey('meal_slot_recipe_card_${sl.id}'),
                             onTap: () => onOpenRecipe(rec, sl.servings),
                             borderRadius: BorderRadius.circular(8),
                             hoverColor: const Color(0x14FFFFFF),
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
+                                horizontal: 4,
                                 vertical: 4,
                               ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                              child: Row(
                                 children: [
-                                  Row(
-                                    children: [
-                                      const Icon(
-                                        Icons.menu_book_outlined,
-                                        size: 13,
-                                        color: AppColors.cyan,
-                                      ),
-                                      const SizedBox(width: 5),
-                                      Expanded(
-                                        child: Text(
+                                  RecipePhotoThumb(
+                                    imagePath: rec.imagePath,
+                                    category: rec.category,
+                                    size: 38,
+                                    borderRadius: 8,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
                                           rec.title,
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
@@ -1352,28 +1596,28 @@ class _MealSlotBox extends StatelessWidget {
                                             fontWeight: FontWeight.w600,
                                           ),
                                         ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    sl.isLeftover
-                                        ? '${nut.perServing.kcal.round()} ${s.kcal} · ${s.leftoverBadge} (${sl.servings} ${s.servingsWord})'
-                                        : (sl.cookForDays > 1
-                                            ? '${nut.perServing.kcal.round()} ${s.kcal} · ${s.cookDaysLabel(sl.cookForDays)} · ${sl.servings} ${s.servingsWord}'
-                                            : '${nut.perServing.kcal.round()} ${s.kcal} · ${sl.servings} ${s.servingsWord}'),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: sl.isLeftover
-                                          ? AppColors.emerald
-                                          : (sl.cookForDays > 1
-                                              ? AppColors.amber
-                                              : AppColors.textMuted),
-                                      fontSize: 11,
-                                      fontWeight: (sl.isLeftover || sl.cookForDays > 1)
-                                          ? FontWeight.w600
-                                          : FontWeight.w400,
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          sl.isLeftover
+                                              ? '${nut.perServing.kcal.round()} ${s.kcal} · ${s.leftoverBadge} (${sl.servings} ${s.servingsWord})'
+                                              : (sl.cookForDays > 1
+                                                  ? '${nut.perServing.kcal.round()} ${s.kcal} · ${s.cookDaysLabel(sl.cookForDays)} · ${sl.servings} ${s.servingsWord}'
+                                                  : '${nut.perServing.kcal.round()} ${s.kcal} · ${sl.servings} ${s.servingsWord}'),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            color: sl.isLeftover
+                                                ? AppColors.emerald
+                                                : (sl.cookForDays > 1
+                                                    ? AppColors.amber
+                                                    : AppColors.textMuted),
+                                            fontSize: 11,
+                                            fontWeight: (sl.isLeftover || sl.cookForDays > 1)
+                                                ? FontWeight.w600
+                                                : FontWeight.w400,
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
                                 ],
@@ -1411,10 +1655,17 @@ class _RecipePickerDialog extends StatefulWidget {
   final Map<String, ProductItem> prodMap;
   final bool isRu;
   final MealType? preferredMealType;
+  final bool allowMealSwitch;
+  final bool isBottomSheet;
   final int defaultServings;
   final int familyCount;
   final int guestCount;
-  final void Function(Recipe recipe, int perMealServings, int cookForDays) onSelect;
+  final void Function(
+    Recipe recipe,
+    MealType? mealType,
+    int perMealServings,
+    int cookForDays,
+  ) onSelect;
 
   const _RecipePickerDialog({
     required this.title,
@@ -1423,6 +1674,8 @@ class _RecipePickerDialog extends StatefulWidget {
     required this.prodMap,
     required this.isRu,
     this.preferredMealType,
+    this.allowMealSwitch = false,
+    this.isBottomSheet = false,
     this.defaultServings = 4,
     this.familyCount = 3,
     this.guestCount = 0,
@@ -1496,12 +1749,19 @@ class _RecipePickerDialogState extends State<_RecipePickerDialog> {
   final Set<RecipeCategory> _expanded = {};
   late int _servings;
   int _cookForDays = 1;
+  MealType? _selectedMealType;
 
   @override
   void initState() {
     super.initState();
     _servings = widget.defaultServings.clamp(1, 40);
-    for (final cat in _orderedCategories(widget.preferredMealType)) {
+    _selectedMealType = widget.preferredMealType;
+    _expandFirstNonEmptyFor(_selectedMealType);
+  }
+
+  void _expandFirstNonEmptyFor(MealType? mealType) {
+    _expanded.clear();
+    for (final cat in _orderedCategories(mealType)) {
       if (widget.recipes.any((r) => r.category == cat)) {
         _expanded.add(cat);
         break;
@@ -1525,7 +1785,7 @@ class _RecipePickerDialogState extends State<_RecipePickerDialog> {
           r.ingredients.any((ing) => ing.customName.toLowerCase().contains(q));
     }).toList();
 
-    final orderedCats = _orderedCategories(widget.preferredMealType);
+    final orderedCats = _orderedCategories(_selectedMealType);
     final groups = <({RecipeCategory cat, List<Recipe> items})>[];
     for (final cat in orderedCats) {
       final items = filtered.where((r) => r.category == cat).toList();
@@ -1534,265 +1794,385 @@ class _RecipePickerDialogState extends State<_RecipePickerDialog> {
       }
     }
 
-    return Dialog(
-      backgroundColor: AppColors.cardElevated,
-      insetPadding: const EdgeInsets.all(16),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 520, maxHeight: 560),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          widget.title,
-                          style: const TextStyle(
-                            color: AppColors.textTitle,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        if (widget.preferredMealType != null)
-                          Text(
-                            widget.guestCount > 0
-                                ? (widget.isRu
-                                    ? 'Семья ${widget.familyCount} + гости ${widget.guestCount}'
-                                    : 'Family ${widget.familyCount} + guests ${widget.guestCount}')
-                                : (widget.isRu
-                                    ? 'По составу семьи (${widget.familyCount} чел.)'
-                                    : 'Based on family (${widget.familyCount})'),
-                            style: const TextStyle(
-                              color: AppColors.textMeta,
-                              fontSize: 11.5,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  Text('${s.servingsWord}: $_servings',
-                      style: const TextStyle(color: AppColors.cyan, fontSize: 13)),
-                  IconButton(
-                    onPressed: () =>
-                        setState(() => _servings = (_servings - 1).clamp(1, 30)),
-                    icon: const Icon(Icons.remove_circle_outline, size: 18),
-                  ),
-                  IconButton(
-                    onPressed: () =>
-                        setState(() => _servings = (_servings + 1).clamp(1, 30)),
-                    icon: const Icon(Icons.add_circle_outline, size: 18),
-                  ),
-                ],
+    final pickerBody = Padding(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        widget.isBottomSheet ? 10 : 16,
+        16,
+        16 + (widget.isBottomSheet ? MediaQuery.of(context).viewInsets.bottom : 0),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (widget.isBottomSheet) ...[
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: const Color(0x38FFFFFF),
+                  borderRadius: BorderRadius.circular(999),
+                ),
               ),
-              if (widget.preferredMealType != null) ...[
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  crossAxisAlignment: WrapCrossAlignment.center,
+            ),
+            const SizedBox(height: 12),
+          ],
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    for (final d in [1, 2, 3])
-                      FilterChipPill(
-                        label: s.cookDaysLabel(d),
-                        active: _cookForDays == d,
-                        onTap: () => setState(() => _cookForDays = d),
+                    Text(
+                      widget.title,
+                      style: TextStyle(
+                        color: AppColors.textTitle,
+                        fontSize: widget.isBottomSheet ? 19 : 16,
+                        fontWeight: FontWeight.w700,
                       ),
-                    if (_cookForDays > 1)
-                      Padding(
-                        padding: const EdgeInsets.only(left: 4),
-                        child: Text(
-                          widget.isRu
-                              ? 'Всего в кастрюле: ${_servings * _cookForDays} ${s.servingsWord}'
-                              : 'Batch total: ${_servings * _cookForDays} ${s.servingsWord}',
-                          maxLines: 1,
-                          softWrap: false,
-                          style: const TextStyle(
-                            color: AppColors.amber,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                          ),
+                    ),
+                    if (_selectedMealType != null)
+                      Text(
+                        widget.guestCount > 0
+                            ? (widget.isRu
+                                ? 'Семья ${widget.familyCount} + гости ${widget.guestCount}'
+                                : 'Family ${widget.familyCount} + guests ${widget.guestCount}')
+                            : (widget.isRu
+                                ? 'По составу семьи (${widget.familyCount} чел.)'
+                                : 'Based on family (${widget.familyCount})'),
+                        style: const TextStyle(
+                          color: AppColors.textMeta,
+                          fontSize: 11.5,
                         ),
                       ),
                   ],
                 ),
-              ],
-              const SizedBox(height: 8),
-              TextField(
-                controller: _qCtrl,
-                onChanged: (_) => setState(() {}),
-                decoration: InputDecoration(hintText: s.search),
               ),
-              const SizedBox(height: 10),
-              Expanded(
-                child: groups.isEmpty
-                    ? Center(
-                        child: Text(
-                          widget.isRu ? 'Ничего не найдено' : 'Nothing found',
-                          style: const TextStyle(color: AppColors.textMeta, fontSize: 13),
-                        ),
-                      )
-                    : ListView(
-                        children: [
-                          for (final g in groups)
-                            Builder(builder: (_) {
-                              final isOpen = q.isNotEmpty || _expanded.contains(g.cat);
-                              return Padding(
-                                padding: const EdgeInsets.only(bottom: 8),
-                                child: Material(
-                                  color: const Color(0x0DFFFFFF),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                    side: BorderSide(
-                                      color: isOpen
-                                          ? AppColors.cyan.withValues(alpha: 0.35)
-                                          : AppColors.hairline,
-                                    ),
-                                  ),
-                                  clipBehavior: Clip.antiAlias,
-                                  child: Column(
-                                    children: [
-                                      InkWell(
-                                        key: ValueKey('picker_cat_${g.cat.name}'),
-                                        onTap: () {
-                                          setState(() {
-                                            if (_expanded.contains(g.cat)) {
-                                              _expanded.remove(g.cat);
-                                            } else {
-                                              _expanded.add(g.cat);
-                                            }
-                                          });
-                                        },
-                                        borderRadius: BorderRadius.circular(12),
-                                        child: Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 14,
-                                            vertical: 11,
-                                          ),
-                                          child: Row(
-                                            children: [
-                                              Expanded(
-                                                child: Text(
-                                                  s.recipeCatName(g.cat),
-                                                  maxLines: 1,
-                                                  softWrap: false,
-                                                  overflow: TextOverflow.ellipsis,
-                                                  style: TextStyle(
-                                                    color: isOpen
-                                                        ? AppColors.cyan
-                                                        : AppColors.textTitle,
-                                                    fontSize: 14,
-                                                    fontWeight: FontWeight.w700,
-                                                  ),
-                                                ),
-                                              ),
-                                              Container(
-                                                padding: const EdgeInsets.symmetric(
-                                                  horizontal: 8,
-                                                  vertical: 2,
-                                                ),
-                                                decoration: BoxDecoration(
-                                                  color: const Color(0x16FFFFFF),
-                                                  borderRadius: BorderRadius.circular(999),
-                                                ),
-                                                child: Text(
-                                                  '${g.items.length}',
-                                                  maxLines: 1,
-                                                  softWrap: false,
-                                                  style: const TextStyle(
-                                                    color: AppColors.textMeta,
-                                                    fontSize: 11.5,
-                                                    fontWeight: FontWeight.w600,
-                                                  ),
-                                                ),
-                                              ),
-                                              const SizedBox(width: 6),
-                                              Icon(
-                                                isOpen
-                                                    ? Icons.keyboard_arrow_up_rounded
-                                                    : Icons.keyboard_arrow_down_rounded,
-                                                color: isOpen
-                                                    ? AppColors.cyan
-                                                    : AppColors.textMeta,
-                                                size: 20,
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                      if (isOpen) ...[
-                                        const Divider(height: 1),
-                                        for (var idx = 0; idx < g.items.length; idx++) ...[
-                                          if (idx > 0) const Divider(height: 1),
-                                          Builder(builder: (_) {
-                                            final r = g.items[idx];
-                                            final votes = widget.voteCounts[r.id] ?? 0;
-                                            final nut = NutritionCalculator.recipeNutrition(
-                                              r,
-                                              widget.prodMap,
-                                            );
-                                            return ListTile(
-                                              onTap: () => widget.onSelect(
-                                                r,
-                                                _servings,
-                                                _cookForDays,
-                                              ),
-                                              title: Text(
-                                                r.title,
-                                                style: const TextStyle(
-                                                  color: AppColors.textPrimary,
-                                                  fontSize: 13.5,
-                                                  fontWeight: FontWeight.w600,
-                                                ),
-                                              ),
-                                              subtitle: Text(
-                                                '${nut.perServing.kcal.round()} ${s.kcal}/${s.servingsWord} · ${r.totalMinutes} ${s.minShort}',
-                                                style: const TextStyle(
-                                                  color: AppColors.textMeta,
-                                                  fontSize: 12,
-                                                ),
-                                              ),
-                                              trailing: (r.isFavorite || votes > 0)
-                                                  ? Row(
-                                                      mainAxisSize: MainAxisSize.min,
-                                                      children: [
-                                                        if (r.isFavorite)
-                                                          const Text(
-                                                            '❤️',
-                                                            style: TextStyle(fontSize: 13),
-                                                          ),
-                                                        if (r.isFavorite && votes > 0)
-                                                          const SizedBox(width: 6),
-                                                        if (votes > 0)
-                                                          Text(
-                                                            '👍 $votes',
-                                                            style: const TextStyle(
-                                                              color: AppColors.emerald,
-                                                              fontWeight: FontWeight.w700,
-                                                            ),
-                                                          ),
-                                                      ],
-                                                    )
-                                                  : null,
-                                            );
-                                          }),
-                                        ],
-                                      ],
-                                    ],
-                                  ),
-                                ),
-                              );
-                            }),
-                        ],
-                      ),
+              Text('${s.servingsWord}: $_servings',
+                  style: const TextStyle(color: AppColors.cyan, fontSize: 13)),
+              IconButton(
+                onPressed: () =>
+                    setState(() => _servings = (_servings - 1).clamp(1, 30)),
+                icon: const Icon(Icons.remove_circle_outline, size: 18),
+              ),
+              IconButton(
+                onPressed: () =>
+                    setState(() => _servings = (_servings + 1).clamp(1, 30)),
+                icon: const Icon(Icons.add_circle_outline, size: 18),
               ),
             ],
           ),
+          if (widget.allowMealSwitch && _selectedMealType != null) ...[
+            const SizedBox(height: 10),
+            Text(
+              widget.isRu ? 'Какой приём пищи' : 'Meal type',
+              style: const TextStyle(
+                color: AppColors.textMeta,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final mt in MealType.values)
+                  FilterChipPill(
+                    key: ValueKey('picker_meal_${mt.name}'),
+                    label: s.mealName(mt),
+                    active: _selectedMealType == mt,
+                    onTap: () => setState(() {
+                      _selectedMealType = mt;
+                      _expandFirstNonEmptyFor(mt);
+                    }),
+                  ),
+              ],
+            ),
+          ],
+          if (_selectedMealType != null) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                for (final d in [1, 2, 3])
+                  FilterChipPill(
+                    label: s.cookDaysLabel(d),
+                    active: _cookForDays == d,
+                    onTap: () => setState(() => _cookForDays = d),
+                  ),
+                if (_cookForDays > 1)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 4),
+                    child: Text(
+                      widget.isRu
+                          ? 'Всего в кастрюле: ${_servings * _cookForDays} ${s.servingsWord}'
+                          : 'Batch total: ${_servings * _cookForDays} ${s.servingsWord}',
+                      maxLines: 1,
+                      softWrap: false,
+                      style: const TextStyle(
+                        color: AppColors.amber,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+          const SizedBox(height: 10),
+          TextField(
+            controller: _qCtrl,
+            onChanged: (_) => setState(() {}),
+            style: const TextStyle(color: AppColors.textPrimary, fontSize: 13.5),
+            decoration: InputDecoration(
+              prefixIcon: const Icon(
+                Icons.search_rounded,
+                size: 19,
+                color: AppColors.textMuted,
+              ),
+              hintText: widget.isRu
+                  ? 'Поиск среди ${widget.recipes.length} рецептов...'
+                  : 'Search ${widget.recipes.length} recipes...',
+            ),
+          ),
+          const SizedBox(height: 10),
+          Expanded(
+            child: groups.isEmpty
+                ? Center(
+                    child: Text(
+                      widget.isRu ? 'Ничего не найдено' : 'Nothing found',
+                      style: const TextStyle(color: AppColors.textMeta, fontSize: 13),
+                    ),
+                  )
+                : ListView(
+                    children: [
+                      for (final g in groups)
+                        Builder(builder: (_) {
+                          final isOpen = q.isNotEmpty || _expanded.contains(g.cat);
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: Material(
+                              color: const Color(0x0DFFFFFF),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                side: BorderSide(
+                                  color: isOpen
+                                      ? AppColors.cyan.withValues(alpha: 0.35)
+                                      : AppColors.hairline,
+                                ),
+                              ),
+                              clipBehavior: Clip.antiAlias,
+                              child: Column(
+                                children: [
+                                  InkWell(
+                                    key: ValueKey('picker_cat_${g.cat.name}'),
+                                    onTap: () {
+                                      setState(() {
+                                        if (_expanded.contains(g.cat)) {
+                                          _expanded.remove(g.cat);
+                                        } else {
+                                          _expanded.add(g.cat);
+                                        }
+                                      });
+                                    },
+                                    borderRadius: BorderRadius.circular(12),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                        vertical: 11,
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              s.recipeCatName(g.cat),
+                                              maxLines: 1,
+                                              softWrap: false,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                color: isOpen
+                                                    ? AppColors.cyan
+                                                    : AppColors.textTitle,
+                                                fontSize: 14,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                          ),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                              vertical: 2,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0x16FFFFFF),
+                                              borderRadius: BorderRadius.circular(999),
+                                            ),
+                                            child: Text(
+                                              '${g.items.length}',
+                                              maxLines: 1,
+                                              softWrap: false,
+                                              style: const TextStyle(
+                                                color: AppColors.textMeta,
+                                                fontSize: 11.5,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Icon(
+                                            isOpen
+                                                ? Icons.keyboard_arrow_up_rounded
+                                                : Icons.keyboard_arrow_down_rounded,
+                                            color: isOpen
+                                                ? AppColors.cyan
+                                                : AppColors.textMeta,
+                                            size: 20,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  if (isOpen) ...[
+                                    const Divider(height: 1),
+                                    for (var idx = 0; idx < g.items.length; idx++) ...[
+                                      if (idx > 0) const Divider(height: 1),
+                                      Builder(builder: (_) {
+                                        final r = g.items[idx];
+                                        final votes = widget.voteCounts[r.id] ?? 0;
+                                        final nut = NutritionCalculator.recipeNutrition(
+                                          r,
+                                          widget.prodMap,
+                                        );
+                                        return InkWell(
+                                          onTap: () => widget.onSelect(
+                                            r,
+                                            _selectedMealType,
+                                            _servings,
+                                            _cookForDays,
+                                          ),
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 12,
+                                              vertical: 9,
+                                            ),
+                                            child: Row(
+                                              children: [
+                                                RecipePhotoThumb(
+                                                  imagePath: r.imagePath,
+                                                  category: r.category,
+                                                  size: 46,
+                                                  borderRadius: 10,
+                                                ),
+                                                const SizedBox(width: 12),
+                                                Expanded(
+                                                  child: Column(
+                                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                                    children: [
+                                                      Row(
+                                                        children: [
+                                                          Expanded(
+                                                            child: Text(
+                                                              r.title,
+                                                              maxLines: 1,
+                                                              overflow: TextOverflow.ellipsis,
+                                                              style: const TextStyle(
+                                                                color: AppColors.textPrimary,
+                                                                fontSize: 13.5,
+                                                                fontWeight: FontWeight.w600,
+                                                              ),
+                                                            ),
+                                                          ),
+                                                          if (r.isFavorite) ...[
+                                                            const SizedBox(width: 4),
+                                                            const Text(
+                                                              '❤️',
+                                                              style: TextStyle(fontSize: 12),
+                                                            ),
+                                                          ],
+                                                          if (votes > 0) ...[
+                                                            const SizedBox(width: 6),
+                                                            Text(
+                                                              '👍 $votes',
+                                                              style: const TextStyle(
+                                                                color: AppColors.emerald,
+                                                                fontSize: 12,
+                                                                fontWeight: FontWeight.w700,
+                                                              ),
+                                                            ),
+                                                          ],
+                                                        ],
+                                                      ),
+                                                      const SizedBox(height: 3),
+                                                      Text(
+                                                        '${r.totalMinutes} ${s.minShort} · ${r.servings} ${s.servingsWord} · ${nut.perServing.kcal.round()} ${s.kcal}',
+                                                        maxLines: 1,
+                                                        overflow: TextOverflow.ellipsis,
+                                                        style: const TextStyle(
+                                                          color: AppColors.textMeta,
+                                                          fontSize: 12,
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 8),
+                                                Container(
+                                                  width: 32,
+                                                  height: 32,
+                                                  decoration: BoxDecoration(
+                                                    color: const Color(0x16FFFFFF),
+                                                    borderRadius: BorderRadius.circular(9),
+                                                    border: Border.all(color: AppColors.border),
+                                                  ),
+                                                  child: const Icon(
+                                                    Icons.add_rounded,
+                                                    size: 18,
+                                                    color: AppColors.cyan,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        );
+                                      }),
+                                    ],
+                                  ],
+                                ],
+                              ),
+                            ),
+                          );
+                        }),
+                    ],
+                  ),
+          ),
+        ],
+      ),
+    );
+
+    if (widget.isBottomSheet) {
+      return Container(
+        height: (MediaQuery.of(context).size.height * 0.86).clamp(420.0, 760.0),
+        decoration: BoxDecoration(
+          color: AppColors.cardElevated,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+          border: Border.all(color: AppColors.border),
         ),
+        child: SafeArea(
+          top: false,
+          child: pickerBody,
+        ),
+      );
+    }
+
+    return Dialog(
+      backgroundColor: AppColors.cardElevated,
+      insetPadding: const EdgeInsets.all(16),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 560, maxHeight: 620),
+        child: pickerBody,
       ),
     );
   }

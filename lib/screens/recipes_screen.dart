@@ -31,8 +31,219 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
   String? _secretTopic;
   bool _onlyWanted = false;
   bool _onlyFavorites = false;
+  bool _compactList = false;
   bool _headerVisible = true;
   double _scrollAccum = 0;
+
+  Widget _buildViewModeToggle(bool isRu) {
+    Widget seg({
+      required Key key,
+      required IconData icon,
+      required String tooltip,
+      required bool active,
+      required VoidCallback onTap,
+    }) =>
+        Tooltip(
+          message: tooltip,
+          child: InkWell(
+            key: key,
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(9),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: active
+                    ? AppColors.cyan.withValues(alpha: 0.2)
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(9),
+              ),
+              child: Icon(
+                icon,
+                size: 18,
+                color: active ? AppColors.cyan : AppColors.textMeta,
+              ),
+            ),
+          ),
+        );
+
+    return Container(
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        color: const Color(0x0EFFFFFF),
+        borderRadius: BorderRadius.circular(11),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          seg(
+            key: const ValueKey('recipes_view_grid'),
+            icon: Icons.grid_view_rounded,
+            tooltip: isRu ? 'Сетка карточек' : 'Grid cards',
+            active: !_compactList,
+            onTap: () {
+              if (_compactList) setState(() => _compactList = false);
+            },
+          ),
+          seg(
+            key: const ValueKey('recipes_view_list'),
+            icon: Icons.view_list_rounded,
+            tooltip: isRu ? 'Компактный список' : 'Compact list',
+            active: _compactList,
+            onTap: () {
+              if (!_compactList) setState(() => _compactList = true);
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCompactRecipeRow({
+    required BuildContext context,
+    required Recipe r,
+    required FamilyStoreState store,
+    required FamilyStoreNotifier notifier,
+    required Map<String, ProductItem> prodMap,
+    required List<WeeklyVote> votesForWeek,
+    required S s,
+    required bool isRu,
+  }) {
+    final nut = NutritionCalculator.recipeNutrition(r, prodMap);
+    final recipeVotes =
+        votesForWeek.where((v) => v.recipeId == r.id).toList();
+    final votedByMe =
+        recipeVotes.any((v) => v.memberId == store.activeMemberId);
+
+    return InkWell(
+      onTap: () => _openDetails(context, r, store, prodMap),
+      borderRadius: BorderRadius.circular(14),
+      child: FrostedCard(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        borderColor: votedByMe
+            ? AppColors.emerald.withValues(alpha: 0.45)
+            : AppColors.border,
+        child: Row(
+          children: [
+            RecipePhotoThumb(
+              imagePath: r.imagePath,
+              category: r.category,
+              size: 56,
+              borderRadius: 11,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    r.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: AppColors.textTitle,
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    '${r.totalMinutes} ${s.minShort} · ${r.servings} ${s.servingsWord} · ${nut.perServing.kcal.round()} ${s.kcal}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: AppColors.textMeta,
+                      fontSize: 12,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    isRu
+                        ? '${s.recipeCatName(r.category)} · Б ${nut.perServing.protein.round()} · Ж ${nut.perServing.fat.round()} · У ${nut.perServing.carbs.round()}'
+                        : '${s.recipeCatName(r.category)} · P ${nut.perServing.protein.round()} · F ${nut.perServing.fat.round()} · C ${nut.perServing.carbs.round()}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: AppColors.textMuted,
+                      fontSize: 11.5,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 6),
+            IconButton(
+              onPressed: () => notifier.toggleFavoriteRecipe(r.id),
+              tooltip: s.favoriteDish,
+              icon: Icon(
+                r.isFavorite
+                    ? Icons.favorite_rounded
+                    : Icons.favorite_border_rounded,
+                color: r.isFavorite ? AppColors.rose : AppColors.textMuted,
+                size: 19,
+              ),
+              visualDensity: VisualDensity.compact,
+            ),
+            Tooltip(
+              message: s.wantResetsWeeklyHint,
+              child: InkWell(
+                onTap: () => notifier.toggleVote(r.id),
+                borderRadius: BorderRadius.circular(999),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: votedByMe
+                        ? AppColors.emerald.withValues(alpha: 0.2)
+                        : const Color(0x10FFFFFF),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: votedByMe
+                          ? AppColors.emerald.withValues(alpha: 0.6)
+                          : AppColors.border,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        votedByMe
+                            ? Icons.thumb_up_alt_rounded
+                            : Icons.thumb_up_off_alt_rounded,
+                        size: 14,
+                        color: votedByMe
+                            ? AppColors.emerald
+                            : AppColors.textMeta,
+                      ),
+                      if (recipeVotes.isNotEmpty) ...[
+                        const SizedBox(width: 4),
+                        Text(
+                          '${recipeVotes.length}',
+                          maxLines: 1,
+                          softWrap: false,
+                          style: TextStyle(
+                            color: votedByMe
+                                ? AppColors.emerald
+                                : AppColors.textMeta,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   void dispose() {
@@ -609,6 +820,10 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
                                 ),
                               ),
                             ),
+                            if (_mainTab == 0) ...[
+                              const SizedBox(width: 8),
+                              _buildViewModeToggle(isRu),
+                            ],
                             if (_mainTab == 0 && !narrow) ...[
                               const SizedBox(width: 8),
                               FilterChipPill(
@@ -730,7 +945,24 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
                           ),
                         ),
                       )
-                    : LayoutBuilder(
+                    : _compactList
+                        ? ListView.separated(
+                            padding: const EdgeInsets.fromLTRB(18, 6, 18, 24),
+                            itemCount: recipes.length,
+                            separatorBuilder: (_, __) =>
+                                const SizedBox(height: 8),
+                            itemBuilder: (_, idx) => _buildCompactRecipeRow(
+                              context: context,
+                              r: recipes[idx],
+                              store: store,
+                              notifier: notifier,
+                              prodMap: prodMap,
+                              votesForWeek: votesForWeek,
+                              s: s,
+                              isRu: isRu,
+                            ),
+                          )
+                        : LayoutBuilder(
                     builder: (context, constraints) {
                       final usableWidth =
                           (constraints.maxWidth - 36).clamp(240.0, 4000.0);

@@ -15,6 +15,16 @@ RecipeIngredient _ing(
       unit: unit,
     );
 
+/// Exact asset paths bundled in pubspec.yaml for the public app shell.
+const Set<String> kBundledStarterAssetPaths = {
+  'assets/dishes/borscht.jpg',
+  'assets/dishes/curd_casserole.jpg',
+  'assets/dishes/chicken_veg_bake.jpg',
+  'assets/dishes/buckwheat_turkey.jpg',
+  'assets/dishes/greek_salad.jpg',
+  'assets/app_icon.png',
+};
+
 /// Minimal 5-recipe starter set bundled into the public app shell so every
 /// screen works out of the box without shipping the full family cookbook.
 final List<Recipe> kStarterShellRecipes = [

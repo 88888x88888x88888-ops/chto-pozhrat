@@ -43,6 +43,7 @@ class _CookbookShareDialogState extends State<CookbookShareDialog> {
   CookbookPack? _decodedPack;
   Set<String> _importSelectedIds = {};
   String _importError = '';
+  String _loadedFileSummary = '';
 
   @override
   void initState() {
@@ -157,26 +158,61 @@ class _CookbookShareDialogState extends State<CookbookShareDialog> {
     );
   }
 
-  void _decodeIncoming(String raw) {
+  Map<String, Recipe> get _activeById => {
+        for (final r in _activeRecipes) r.id: r,
+      };
+
+  Map<String, Recipe> get _activeByTitle {
+    final map = <String, Recipe>{};
+    for (final r in _activeRecipes) {
+      final norm = r.title.trim().toLowerCase();
+      if (norm.isNotEmpty) {
+        map.putIfAbsent(norm, () => r);
+      }
+    }
+    return map;
+  }
+
+  Recipe? _findExistingMatch(
+    Recipe incoming, {
+    required Map<String, Recipe> byId,
+    required Map<String, Recipe> byTitle,
+  }) {
+    final normTitle = incoming.title.trim().toLowerCase();
+    return byId[incoming.id] ?? (normTitle.isEmpty ? null : byTitle[normTitle]);
+  }
+
+  bool _willUpgradePhoto(Recipe incoming, Recipe? existing) =>
+      existing != null &&
+      !hasUsableRecipePhoto(existing.imagePath) &&
+      incoming.imagePath.trim().isNotEmpty;
+
+  void _decodeIncoming(String raw, {String? fileSummary}) {
     if (raw.trim().isEmpty) {
       setState(() {
         _decodedPack = null;
         _importSelectedIds = {};
         _importError = '';
+        _loadedFileSummary = '';
       });
       return;
     }
     try {
       final pack = CookbookShareService.decodeFromAnyText(raw);
-      final existingTitles = {
-        for (final r in _activeRecipes) r.title.trim().toLowerCase(),
-      };
+      final byId = _activeById;
+      final byTitle = _activeByTitle;
       setState(() {
         _decodedPack = pack;
         _importError = '';
+        _loadedFileSummary = fileSummary ?? '';
         _importSelectedIds = {
           for (final r in pack.recipes)
-            if (!existingTitles.contains(r.title.trim().toLowerCase())) r.id,
+            if (() {
+              final existing =
+                  _findExistingMatch(r, byId: byId, byTitle: byTitle);
+              return existing == null || _willUpgradePhoto(r, existing);
+            }())
+              r.id,
         };
       });
     } catch (e) {
@@ -184,6 +220,7 @@ class _CookbookShareDialogState extends State<CookbookShareDialog> {
         _decodedPack = null;
         _importSelectedIds = {};
         _importError = e.toString();
+        _loadedFileSummary = '';
       });
     }
   }
@@ -193,9 +230,8 @@ class _CookbookShareDialogState extends State<CookbookShareDialog> {
     final isRu = widget.store.lang == 'ru';
     final s = S(isRu);
     final selectedExport = _selectedExportRecipes;
-    final existingTitles = {
-      for (final r in _activeRecipes) r.title.trim().toLowerCase(),
-    };
+    final byId = _activeById;
+    final byTitle = _activeByTitle;
 
     return Dialog(
       backgroundColor: AppColors.cardElevated,
@@ -346,58 +382,61 @@ class _CookbookShareDialogState extends State<CookbookShareDialog> {
                               const SizedBox(height: 8),
                               SizedBox(
                                 height: 220,
-                                child: ListView.builder(
-                                  itemCount: _scope == 3
-                                      ? _activeRecipes.length
-                                      : selectedExport.length,
-                                  itemBuilder: (_, idx) {
-                                    final r = _scope == 3
-                                        ? _activeRecipes[idx]
-                                        : selectedExport[idx];
-                                    if (_scope == 3) {
-                                      final checked =
-                                          _manualSelectedIds.contains(r.id);
-                                      return CheckboxListTile(
-                                        dense: true,
-                                        value: checked,
-                                        activeColor: AppColors.cyan,
-                                        onChanged: (v) {
-                                          setState(() {
-                                            if (v == true) {
-                                              _manualSelectedIds.add(r.id);
-                                            } else {
-                                              _manualSelectedIds.remove(r.id);
-                                            }
-                                          });
-                                        },
-                                        title: Text(
-                                          r.title,
+                                child: Material(
+                                  type: MaterialType.transparency,
+                                  child: ListView.builder(
+                                    itemCount: _scope == 3
+                                        ? _activeRecipes.length
+                                        : selectedExport.length,
+                                    itemBuilder: (_, idx) {
+                                      final r = _scope == 3
+                                          ? _activeRecipes[idx]
+                                          : selectedExport[idx];
+                                      if (_scope == 3) {
+                                        final checked =
+                                            _manualSelectedIds.contains(r.id);
+                                        return CheckboxListTile(
+                                          dense: true,
+                                          value: checked,
+                                          activeColor: AppColors.cyan,
+                                          onChanged: (v) {
+                                            setState(() {
+                                              if (v == true) {
+                                                _manualSelectedIds.add(r.id);
+                                              } else {
+                                                _manualSelectedIds.remove(r.id);
+                                              }
+                                            });
+                                          },
+                                          title: Text(
+                                            r.title,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                                color: AppColors.textPrimary,
+                                                fontSize: 13),
+                                          ),
+                                          subtitle: Text(
+                                            s.recipeCatName(r.category),
+                                            style: const TextStyle(
+                                                color: AppColors.textMeta,
+                                                fontSize: 11),
+                                          ),
+                                        );
+                                      }
+                                      return Padding(
+                                        padding: const EdgeInsets.symmetric(vertical: 3),
+                                        child: Text(
+                                          '• ${r.title} (${s.recipeCatName(r.category)})',
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                           style: const TextStyle(
-                                              color: AppColors.textPrimary,
-                                              fontSize: 13),
-                                        ),
-                                        subtitle: Text(
-                                          s.recipeCatName(r.category),
-                                          style: const TextStyle(
-                                              color: AppColors.textMeta,
-                                              fontSize: 11),
+                                              color: AppColors.textBody,
+                                              fontSize: 12.5),
                                         ),
                                       );
-                                    }
-                                    return Padding(
-                                      padding: const EdgeInsets.symmetric(vertical: 3),
-                                      child: Text(
-                                        '• ${r.title} (${s.recipeCatName(r.category)})',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                            color: AppColors.textBody,
-                                            fontSize: 12.5),
-                                      ),
-                                    );
-                                  },
+                                    },
+                                  ),
                                 ),
                               ),
                             ],
@@ -441,12 +480,30 @@ class _CookbookShareDialogState extends State<CookbookShareDialog> {
                               onTap: () async {
                                 final raw = await PlatformHelper.pickCookbookJsonContent();
                                 if (raw == null) return;
-                                _importCtrl.text = raw;
-                                _decodeIncoming(raw);
+                                final mb =
+                                    (raw.length / (1024 * 1024)).toStringAsFixed(1);
+                                _importCtrl.clear();
+                                _decodeIncoming(
+                                  raw,
+                                  fileSummary: isRu
+                                      ? 'Файл загружен ($mb МБ)'
+                                      : 'File loaded ($mb MB)',
+                                );
                               },
                             ),
                           ],
                         ),
+                        if (_loadedFileSummary.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            _loadedFileSummary,
+                            style: const TextStyle(
+                              color: AppColors.cyan,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: 10),
                         TextField(
                           controller: _importCtrl,
@@ -498,49 +555,64 @@ class _CookbookShareDialogState extends State<CookbookShareDialog> {
                                 const SizedBox(height: 8),
                                 SizedBox(
                                   height: 200,
-                                  child: ListView.builder(
-                                    itemCount: _decodedPack!.recipes.length,
-                                    itemBuilder: (_, idx) {
-                                      final r = _decodedPack!.recipes[idx];
-                                      final dup = existingTitles
-                                          .contains(r.title.trim().toLowerCase());
-                                      final checked = _importSelectedIds.contains(r.id);
-                                      return CheckboxListTile(
-                                        dense: true,
-                                        value: checked,
-                                        activeColor: AppColors.emerald,
-                                        onChanged: (v) {
-                                          setState(() {
-                                            if (v == true) {
-                                              _importSelectedIds.add(r.id);
-                                            } else {
-                                              _importSelectedIds.remove(r.id);
-                                            }
-                                          });
-                                        },
-                                        title: Text(
-                                          r.title,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                              color: AppColors.textPrimary,
-                                              fontSize: 13),
-                                        ),
-                                        subtitle: Text(
-                                          dup
-                                              ? (isRu
-                                                  ? '${s.recipeCatName(r.category)} · уже есть в книге'
-                                                  : '${s.recipeCatName(r.category)} · already in book')
-                                              : s.recipeCatName(r.category),
-                                          style: TextStyle(
-                                            color: dup
-                                                ? AppColors.amber
-                                                : AppColors.textMeta,
-                                            fontSize: 11,
+                                  child: Material(
+                                    type: MaterialType.transparency,
+                                    child: ListView.builder(
+                                      itemCount: _decodedPack!.recipes.length,
+                                      itemBuilder: (_, idx) {
+                                        final r = _decodedPack!.recipes[idx];
+                                        final existing = _findExistingMatch(
+                                          r,
+                                          byId: byId,
+                                          byTitle: byTitle,
+                                        );
+                                        final upgradesPhoto =
+                                            _willUpgradePhoto(r, existing);
+                                        final dup = existing != null;
+                                        final checked = _importSelectedIds.contains(r.id);
+                                        return CheckboxListTile(
+                                          dense: true,
+                                          value: checked,
+                                          activeColor: AppColors.emerald,
+                                          onChanged: (v) {
+                                            setState(() {
+                                              if (v == true) {
+                                                _importSelectedIds.add(r.id);
+                                              } else {
+                                                _importSelectedIds.remove(r.id);
+                                              }
+                                            });
+                                          },
+                                          title: Text(
+                                            r.title,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                                color: AppColors.textPrimary,
+                                                fontSize: 13),
                                           ),
-                                        ),
-                                      );
-                                    },
+                                          subtitle: Text(
+                                            upgradesPhoto
+                                                ? (isRu
+                                                    ? '${s.recipeCatName(r.category)} · обновит фото'
+                                                    : '${s.recipeCatName(r.category)} · will restore photo')
+                                                : dup
+                                                    ? (isRu
+                                                        ? '${s.recipeCatName(r.category)} · уже есть в книге'
+                                                        : '${s.recipeCatName(r.category)} · already in book')
+                                                    : s.recipeCatName(r.category),
+                                            style: TextStyle(
+                                              color: upgradesPhoto
+                                                  ? AppColors.cyan
+                                                  : dup
+                                                      ? AppColors.amber
+                                                      : AppColors.textMeta,
+                                              fontSize: 11,
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                    ),
                                   ),
                                 ),
                               ],
@@ -586,8 +658,17 @@ class _CookbookShareDialogState extends State<CookbookShareDialog> {
                           ? () {}
                           : () async {
                               final currentCount = widget.store.activeRecipeCount;
-                              final projected =
-                                  currentCount + _importSelectedIds.length;
+                              final newCount = _decodedPack!.recipes
+                                  .where((r) =>
+                                      _importSelectedIds.contains(r.id) &&
+                                      _findExistingMatch(
+                                            r,
+                                            byId: byId,
+                                            byTitle: byTitle,
+                                          ) ==
+                                          null)
+                                  .length;
+                              final projected = currentCount + newCount;
                               if (!widget.store.supporterUnlocked &&
                                   projected > kFreeRecipeLimit) {
                                 Navigator.of(context).pop();
