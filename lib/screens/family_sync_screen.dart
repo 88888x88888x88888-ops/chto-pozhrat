@@ -27,6 +27,10 @@ class _FamilySyncScreenState extends ConsumerState<FamilySyncScreen> {
   final _serverCtrl = TextEditingController();
   final _codeCtrl = TextEditingController();
   final _prodQueryCtrl = TextEditingController();
+  final _codeFocus = FocusNode();
+  final _serverFocus = FocusNode();
+  String? _lastSyncedCode;
+  String? _lastSyncedServer;
   AppUpdateInfo? _manualUpdate;
   bool _checkingUpd = false;
 
@@ -35,6 +39,8 @@ class _FamilySyncScreenState extends ConsumerState<FamilySyncScreen> {
     _serverCtrl.dispose();
     _codeCtrl.dispose();
     _prodQueryCtrl.dispose();
+    _codeFocus.dispose();
+    _serverFocus.dispose();
     super.dispose();
   }
 
@@ -270,11 +276,17 @@ class _FamilySyncScreenState extends ConsumerState<FamilySyncScreen> {
     final isRu = store.lang == 'ru';
     final s = S(isRu);
 
-    if (_serverCtrl.text.isEmpty && store.syncConfig.serverUrl.isNotEmpty) {
-      _serverCtrl.text = store.syncConfig.serverUrl;
+    if (_lastSyncedServer != store.syncConfig.serverUrl) {
+      _lastSyncedServer = store.syncConfig.serverUrl;
+      if (!_serverFocus.hasFocus) {
+        _serverCtrl.text = store.syncConfig.serverUrl;
+      }
     }
-    if (_codeCtrl.text.isEmpty) {
-      _codeCtrl.text = store.syncConfig.familyCode;
+    if (_lastSyncedCode != store.syncConfig.familyCode) {
+      _lastSyncedCode = store.syncConfig.familyCode;
+      if (!_codeFocus.hasFocus) {
+        _codeCtrl.text = store.syncConfig.familyCode;
+      }
     }
 
     return ListView(
@@ -314,15 +326,19 @@ class _FamilySyncScreenState extends ConsumerState<FamilySyncScreen> {
               children: [
                 Row(
                   children: [
-                    Text(
-                      s.familyMembers,
-                      style: const TextStyle(
-                        color: AppColors.textTitle,
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w700,
+                    Expanded(
+                      child: Text(
+                        s.familyMembers,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: AppColors.textTitle,
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
-                    const Spacer(),
+                    const SizedBox(width: 8),
                     ActionPillButton(
                       label: '+ ${isRu ? 'Добавить' : 'Add'}',
                       accent: AppColors.cyan,
@@ -376,24 +392,25 @@ class _FamilySyncScreenState extends ConsumerState<FamilySyncScreen> {
                                     child: Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
-                                        Row(
+                                        Wrap(
+                                          spacing: 6,
+                                          runSpacing: 4,
+                                          crossAxisAlignment:
+                                              WrapCrossAlignment.center,
                                           children: [
-                                            Flexible(
-                                              child: Text(
-                                                m.name,
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: TextStyle(
-                                                  color: m.isAway
-                                                      ? AppColors.textMeta
-                                                      : AppColors.textTitle,
-                                                  fontSize: 13.5,
-                                                  fontWeight: FontWeight.w700,
-                                                ),
+                                            Text(
+                                              m.name,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                color: m.isAway
+                                                    ? AppColors.textMeta
+                                                    : AppColors.textTitle,
+                                                fontSize: 13.5,
+                                                fontWeight: FontWeight.w700,
                                               ),
                                             ),
-                                            if (m.id == store.activeMemberId) ...[
-                                              const SizedBox(width: 8),
+                                            if (m.id == store.activeMemberId)
                                               Container(
                                                 padding: const EdgeInsets.symmetric(
                                                   horizontal: 7,
@@ -420,7 +437,6 @@ class _FamilySyncScreenState extends ConsumerState<FamilySyncScreen> {
                                                   ),
                                                 ),
                                               ),
-                                            ],
                                           ],
                                         ),
                                         Text(
@@ -834,6 +850,7 @@ class _FamilySyncScreenState extends ConsumerState<FamilySyncScreen> {
                         filled: true,
                         onTap: () async {
                           final code = await notifier.createCloudFamily();
+                          _lastSyncedCode = code;
                           _codeCtrl.text = code;
                           final invite = isRu
                               ? 'Заходи в нашу семейную книгу «Что пожрать?» — Код семьи: $code'
@@ -860,12 +877,41 @@ class _FamilySyncScreenState extends ConsumerState<FamilySyncScreen> {
                         child: TextField(
                           key: const ValueKey('sync_join_code_input'),
                           controller: _codeCtrl,
+                          focusNode: _codeFocus,
                           onChanged: (_) => setState(() {}),
                           decoration: InputDecoration(
                             labelText: isRu
                                 ? 'Есть код или приглашение? Вставьте сюда'
                                 : 'Have a family code or invite? Paste here',
                             hintText: 'ABCD-EFGH',
+                            suffixIcon: _codeCtrl.text.isNotEmpty
+                                ? IconButton(
+                                    key: const ValueKey('sync_code_clear_btn'),
+                                    icon: const Icon(Icons.close_rounded, size: 18),
+                                    tooltip: isRu ? 'Очистить' : 'Clear',
+                                    onPressed: () =>
+                                        setState(() => _codeCtrl.clear()),
+                                  )
+                                : IconButton(
+                                    key: const ValueKey('sync_code_paste_btn'),
+                                    icon: const Icon(
+                                      Icons.content_paste_rounded,
+                                      size: 18,
+                                    ),
+                                    tooltip: isRu ? 'Вставить' : 'Paste',
+                                    onPressed: () async {
+                                      final data = await Clipboard.getData(
+                                        'text/plain',
+                                      );
+                                      final pasted = data?.text?.trim() ?? '';
+                                      if (pasted.isNotEmpty && mounted) {
+                                        setState(() {
+                                          _codeCtrl.text =
+                                              extractFamilyCode(pasted);
+                                        });
+                                      }
+                                    },
+                                  ),
                           ),
                         ),
                       ),
@@ -877,9 +923,8 @@ class _FamilySyncScreenState extends ConsumerState<FamilySyncScreen> {
                         accent: AppColors.cyan,
                         filled: extractFamilyCode(_codeCtrl.text).isNotEmpty,
                         onTap: () async {
-                          final ok = await notifier.joinCloudFamily(_codeCtrl.text);
-                          if (!context.mounted) return;
-                          if (extractFamilyCode(_codeCtrl.text).isEmpty) {
+                          final enteredCode = extractFamilyCode(_codeCtrl.text);
+                          if (enteredCode.isEmpty) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
                                 content: Text(
@@ -891,7 +936,13 @@ class _FamilySyncScreenState extends ConsumerState<FamilySyncScreen> {
                             );
                             return;
                           }
-                          _codeCtrl.text = store.syncConfig.familyCode;
+                          FocusScope.of(context).unfocus();
+                          final ok = await notifier.joinCloudFamily(enteredCode);
+                          if (!context.mounted) return;
+                          final updatedCode =
+                              ref.read(familyStoreProvider).syncConfig.familyCode;
+                          _lastSyncedCode = updatedCode;
+                          _codeCtrl.text = updatedCode;
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text(
@@ -942,9 +993,11 @@ class _FamilySyncScreenState extends ConsumerState<FamilySyncScreen> {
                   ],
                 ),
                 const SizedBox(height: 8),
-                Theme(
-                  data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-                  child: ExpansionTile(
+                Material(
+                  type: MaterialType.transparency,
+                  child: Theme(
+                    data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                    child: ExpansionTile(
                     tilePadding: EdgeInsets.zero,
                     collapsedIconColor: AppColors.textMuted,
                     iconColor: AppColors.cyan,
@@ -1037,6 +1090,7 @@ class _FamilySyncScreenState extends ConsumerState<FamilySyncScreen> {
                         const SizedBox(height: 10),
                         TextField(
                           controller: _serverCtrl,
+                          focusNode: _serverFocus,
                           decoration: InputDecoration(
                             labelText: isRu
                                 ? 'Адрес хаба или sync-server (например http://192.168.1.50:18550)'
@@ -1085,6 +1139,7 @@ class _FamilySyncScreenState extends ConsumerState<FamilySyncScreen> {
                       ),
                     ],
                   ),
+                ),
                 ),
                 if (store.syncConfig.lastSyncAt > 0 &&
                     store.syncConfig.lastSyncError.isEmpty) ...[

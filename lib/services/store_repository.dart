@@ -36,6 +36,14 @@ String generateShortFamilyCode([Random? random]) {
 String extractFamilyCode(String rawInput) {
   final trimmed = rawInput.trim();
   if (trimmed.isEmpty) return '';
+  final labeledRe = RegExp(
+    r'(?:код\s*семьи|family\s*code|code)\s*[:：]\s*([A-Za-z0-9\-]{4,24})',
+    caseSensitive: false,
+  );
+  final labeled = labeledRe.firstMatch(trimmed);
+  if (labeled != null) {
+    return labeled.group(1)!.toUpperCase();
+  }
   final tokenRe = RegExp(
     r'\b([A-Za-z0-9]{4}(?:-[A-Za-z0-9]{4}){1,2})\b',
     caseSensitive: false,
@@ -417,7 +425,7 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
     state = state.copyWith();
   }
 
-  Future<void> _applySyncMode() async {
+  Future<void> _applySyncMode({bool runImmediateSync = true}) async {
     _autoSyncTimer?.cancel();
     _syncDebounceTimer?.cancel();
     if (state.syncConfig.mode == SyncMode.lanHub) {
@@ -437,7 +445,9 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
         syncPollIntervalFor(state.syncConfig.mode),
         (_) => syncNow(),
       );
-      unawaited(syncNow());
+      if (runImmediateSync) {
+        unawaited(syncNow());
+      }
     }
   }
 
@@ -1033,8 +1043,11 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
         autoSync: true,
         lastSyncError: '',
       ),
+      runImmediateSync: false,
     );
-    await syncNow();
+    if (!_skipDiskIo) {
+      await syncNow();
+    }
     return state.syncConfig.lastSyncError.isEmpty;
   }
 
@@ -1048,13 +1061,16 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
     );
   }
 
-  Future<void> updateSyncConfig(SyncConfig cfg) async {
+  Future<void> updateSyncConfig(
+    SyncConfig cfg, {
+    bool runImmediateSync = true,
+  }) async {
     await _commit(
       state.copyWith(syncConfig: cfg),
       bumpSharedTs: false,
       triggerSync: false,
     );
-    await _applySyncMode();
+    await _applySyncMode(runImmediateSync: runImmediateSync);
   }
 
   Future<void> syncNow() async {

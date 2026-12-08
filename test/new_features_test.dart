@@ -987,6 +987,7 @@ void main() {
       () async {
     expect(extractFamilyCode('Код семьи: abcd-efgh — заходи!'), 'ABCD-EFGH');
     expect(extractFamilyCode('  wxyz-1234-9999 '), 'WXYZ-1234-9999');
+    expect(extractFamilyCode('Код семьи: 442420'), '442420');
 
     final notifier = FamilyStoreNotifier(skipDiskIo: true);
     addTearDown(notifier.dispose);
@@ -1133,5 +1134,61 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('recipe_dialog_maximize')));
     await tester.pumpAndSettle();
     expect(notifier.state.recipeDialogWidth, greaterThan(1000));
+  });
+
+  testWidgets('FamilySyncScreen allows clearing old family code and joining with a new code',
+      (tester) async {
+    tester.view.physicalSize = const Size(430, 920);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    final notifier = FamilyStoreNotifier(
+      skipDiskIo: true,
+      initialMemberSelected: true,
+    );
+    await notifier.updateSyncConfig(
+      const SyncConfig(mode: SyncMode.offline, familyCode: '442420'),
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [familyStoreProvider.overrideWith((_) => notifier)],
+        child: const ChtoPozhratApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.hub_outlined).first);
+    await tester.pumpAndSettle();
+
+    final codeFinder = find.byKey(const ValueKey('sync_join_code_input'));
+    await tester.scrollUntilVisible(
+      codeFinder,
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+
+    final initialField = tester.widget<TextField>(codeFinder);
+    expect(initialField.controller?.text, '442420');
+
+    // Deleting text down to empty must NOT restore '442420'.
+    await tester.tap(codeFinder);
+    await tester.enterText(codeFinder, '');
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(codeFinder).controller?.text, '');
+
+    // Typing a new code and tapping Join switches state to cloud with the new code.
+    await tester.enterText(codeFinder, 'NEW1-CODE');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('sync_code_clear_btn')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('sync_join_family_btn')));
+    await tester.pumpAndSettle();
+
+    expect(notifier.state.syncConfig.mode, SyncMode.cloud);
+    expect(notifier.state.syncConfig.familyCode, 'NEW1-CODE');
+    expect(find.text('NEW1-CODE'), findsOneWidget);
+    expect(find.text('442420'), findsNothing);
   });
 }
