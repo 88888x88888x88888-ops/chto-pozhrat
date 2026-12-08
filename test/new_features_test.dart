@@ -961,4 +961,22 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(GridView), findsOneWidget);
   });
+
+  testWidgets('RecipesScreen displays total and filtered recipe counts on main header',
+      (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    await tester.pumpWidget(_testApp());
+    await tester.pumpAndSettle();
+
+    expect(find.text('Всего: 5 рецептов'), findsOneWidget);
+    expect(find.text('📖 Рецепты · 5'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'борщ');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Показано: 1 из 5 рецептов'), findsOneWidget);
+  });
 }

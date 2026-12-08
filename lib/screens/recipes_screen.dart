@@ -21,6 +21,16 @@ class RecipesScreen extends ConsumerStatefulWidget {
   ConsumerState<RecipesScreen> createState() => _RecipesScreenState();
 }
 
+String _pluralRu(int n, String one, String few, String many) {
+  final mod100 = n % 100;
+  if (mod100 >= 11 && mod100 <= 14) return many;
+  return switch (n % 10) {
+    1 => one,
+    2 || 3 || 4 => few,
+    _ => many,
+  };
+}
+
 class _RecipesScreenState extends ConsumerState<RecipesScreen> {
   final _searchCtrl = TextEditingController();
   final _searchFocusNode = FocusNode();
@@ -673,6 +683,25 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
       return true;
     }).toList();
 
+    final totalRecipes = store.recipes.where((r) => !r.deleted).length;
+    final isFiltered = _selectedCat != null ||
+        _selectedProtein != null ||
+        _selectedScenario != null ||
+        _onlyWanted ||
+        _onlyFavorites ||
+        query.isNotEmpty;
+    final headerSubtitle = _mainTab == 0
+        ? (!isFiltered
+            ? (isRu
+                ? 'Всего: $totalRecipes ${_pluralRu(totalRecipes, 'рецепт', 'рецепта', 'рецептов')}'
+                : '$totalRecipes ${totalRecipes == 1 ? 'recipe' : 'recipes'}')
+            : (isRu
+                ? 'Показано: ${recipes.length} из $totalRecipes ${_pluralRu(totalRecipes, 'рецепта', 'рецептов', 'рецептов')}'
+                : 'Showing ${recipes.length} of $totalRecipes ${totalRecipes == 1 ? 'recipe' : 'recipes'}'))
+        : (isRu
+            ? 'Всего: ${kCulinarySecrets.length} ${_pluralRu(kCulinarySecrets.length, 'секрет', 'секрета', 'секретов')}'
+            : '${kCulinarySecrets.length} ${kCulinarySecrets.length == 1 ? 'secret' : 'secrets'}');
+
     final narrow = MediaQuery.of(context).size.width < 600;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -700,13 +729,14 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
                           ? (isRu ? 'СЕМЕЙНАЯ КНИГА РЕЦЕПТОВ' : 'FAMILY COOKBOOK')
                           : (isRu ? 'КУЛИНАРНЫЕ ЛАЙФХАКИ' : 'CHEF SECRETS'),
                       title: _mainTab == 0 ? s.navRecipes : s.secretsSubTab,
+                      subtitle: headerSubtitle,
                       trailing: Wrap(
                         spacing: 8,
                         runSpacing: 8,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           FilterChipPill(
-                            label: s.recipesSubTab,
+                            label: '${s.recipesSubTab} · $totalRecipes',
                             active: _mainTab == 0,
                             onTap: () => setState(() {
                               _mainTab = 0;
@@ -715,7 +745,7 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
                             }),
                           ),
                           FilterChipPill(
-                            label: s.secretsSubTab,
+                            label: '${s.secretsSubTab} · ${kCulinarySecrets.length}',
                             active: _mainTab == 1,
                             onTap: () => setState(() {
                               _mainTab = 1;

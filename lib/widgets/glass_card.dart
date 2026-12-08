@@ -85,9 +85,13 @@ class EyebrowPageHeader extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     subtitle!,
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       color: AppColors.textMeta,
                       fontSize: 12.5,
+                      fontFeatures: [FontFeature.tabularFigures()],
                     ),
                   ),
                 ],

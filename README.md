@@ -12,7 +12,7 @@
 | :---: | :---: |
 | <img src="assets/screenshot-main-ru.png" alt="Что пожрать? — Windows Desktop (RU)" width="560" /> | <img src="assets/screenshot-android-ru.png" alt="Что пожрать? — Android (RU)" width="220" /> |
 
-### Основные возможности (v1.3.1)
+### Основные возможности (v1.3.2)
 
 1. **Оболочка для вашей книги рецептов (а не навязанный сборник):**
    - Мы раздаём лёгкую оболочку-конструктор (внутри только **5 стартовых примеров**, чтобы сразу потрогать интерфейс) — каждая семья собирает собственную книгу рецептов под свои вкусы и привычки.
@@ -64,7 +64,7 @@ flutter build apk --release
 
 **Что пожрать?** (*"What's to Eat?"*) is a cross-platform (**Windows Desktop + Android**) **shell for your personal family cookbook**, multi-week & **3-day Holiday Feast planner** with guest allergen filtering and **30% budget swaps**, **KBJU / weight-loss tracker**, and an aisle-grouped shopping checklist, styled in **Frosted Translucent Glass (`RU | EN`)**.
 
-### Key Features (v1.3.1)
+### Key Features (v1.3.2)
 
 - **Cookbook Shell — Built Around Your Family's Own Recipes:** Instead of forcing a pre-packaged static cookbook, the app ships as a lightweight shell with **5 starter examples**. Find recipes in **Threads** and other open sources (add via builder, text+photo paste, or Threads thread import) and **exchange full cookbooks (`.chtobook.json` packs with photos or compact `CHTOBOOK1:` codes) in our [dedicated Threads thread](https://www.threads.com/share/EOHjN1z5F)**.
 - **190+ Product Nutrition Catalog:** Built-in Russian/English nutrition database with common unit weights and automatic KBJU calculation per serving and per 100g.
