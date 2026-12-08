@@ -29,20 +29,159 @@ class AppColors {
   static const rose = Color(0xFFFB7185);
 }
 
-ThemeData buildCosmicFrostedTheme() {
-  const base = ColorScheme.dark(
-    primary: Color(0xFFF1F5F9),
+class ThemeColorPreset {
+  final String id;
+  final String nameRu;
+  final String nameEn;
+  final int argb;
+
+  const ThemeColorPreset({
+    required this.id,
+    required this.nameRu,
+    required this.nameEn,
+    required this.argb,
+  });
+}
+
+const List<ThemeColorPreset> kThemePresets = [
+  ThemeColorPreset(id: 'graphite', nameRu: 'Графит', nameEn: 'Graphite', argb: 0),
+  ThemeColorPreset(id: 'midnight', nameRu: 'Полночный синий', nameEn: 'Midnight', argb: 0xFF2563EB),
+  ThemeColorPreset(id: 'emerald', nameRu: 'Изумруд', nameEn: 'Emerald', argb: 0xFF059669),
+  ThemeColorPreset(id: 'bordeaux', nameRu: 'Винный бордо', nameEn: 'Bordeaux', argb: 0xFFBE185D),
+  ThemeColorPreset(id: 'lavender', nameRu: 'Лаванда', nameEn: 'Lavender', argb: 0xFF7C3AED),
+  ThemeColorPreset(id: 'espresso', nameRu: 'Кофе', nameEn: 'Espresso', argb: 0xFFB45309),
+  ThemeColorPreset(id: 'teal', nameRu: 'Морская бирюза', nameEn: 'Ocean Teal', argb: 0xFF0891B2),
+  ThemeColorPreset(id: 'olive', nameRu: 'Оливка', nameEn: 'Olive', argb: 0xFF65A30D),
+];
+
+class AppThemePalette extends ThemeExtension<AppThemePalette> {
+  final int seedArgb;
+  final Color desktopGlassVeil;
+  final Color mobileBgTop;
+  final Color mobileBgBottom;
+  final Color cardElevated;
+  final Color accent;
+  final Color accentSoft;
+
+  const AppThemePalette({
+    required this.seedArgb,
+    required this.desktopGlassVeil,
+    required this.mobileBgTop,
+    required this.mobileBgBottom,
+    required this.cardElevated,
+    required this.accent,
+    required this.accentSoft,
+  });
+
+  factory AppThemePalette.fromSeed(int seedArgb) {
+    if (seedArgb == 0) {
+      return AppThemePalette(
+        seedArgb: 0,
+        desktopGlassVeil: AppColors.desktopGlassVeil,
+        mobileBgTop: AppColors.mobileBgTop,
+        mobileBgBottom: AppColors.mobileBgBottom,
+        cardElevated: AppColors.cardElevated,
+        accent: AppColors.cyan,
+        accentSoft: AppColors.cyan.withValues(alpha: 0.16),
+      );
+    }
+    final hsl = HSLColor.fromColor(Color(seedArgb));
+    final h = hsl.hue;
+    final s = hsl.saturation;
+    final bgTop = HSLColor.fromAHSL(
+      1.0,
+      h,
+      (s * 0.48).clamp(0.18, 0.45),
+      0.09,
+    ).toColor();
+    final bgBottom = HSLColor.fromAHSL(
+      1.0,
+      (h + 8) % 360,
+      (s * 0.55).clamp(0.22, 0.50),
+      0.14,
+    ).toColor();
+    final elevated = HSLColor.fromAHSL(
+      0.95,
+      h,
+      (s * 0.40).clamp(0.14, 0.38),
+      0.13,
+    ).toColor();
+    final accent = HSLColor.fromAHSL(
+      1.0,
+      h,
+      s.clamp(0.55, 0.88),
+      0.68,
+    ).toColor();
+    return AppThemePalette(
+      seedArgb: seedArgb,
+      desktopGlassVeil: bgTop.withValues(alpha: 0.66),
+      mobileBgTop: bgTop,
+      mobileBgBottom: bgBottom,
+      cardElevated: elevated,
+      accent: accent,
+      accentSoft: accent.withValues(alpha: 0.18),
+    );
+  }
+
+  static AppThemePalette of(BuildContext context) {
+    return Theme.of(context).extension<AppThemePalette>() ??
+        AppThemePalette.fromSeed(0);
+  }
+
+  @override
+  AppThemePalette copyWith({
+    int? seedArgb,
+    Color? desktopGlassVeil,
+    Color? mobileBgTop,
+    Color? mobileBgBottom,
+    Color? cardElevated,
+    Color? accent,
+    Color? accentSoft,
+  }) =>
+      AppThemePalette(
+        seedArgb: seedArgb ?? this.seedArgb,
+        desktopGlassVeil: desktopGlassVeil ?? this.desktopGlassVeil,
+        mobileBgTop: mobileBgTop ?? this.mobileBgTop,
+        mobileBgBottom: mobileBgBottom ?? this.mobileBgBottom,
+        cardElevated: cardElevated ?? this.cardElevated,
+        accent: accent ?? this.accent,
+        accentSoft: accentSoft ?? this.accentSoft,
+      );
+
+  @override
+  AppThemePalette lerp(covariant ThemeExtension<AppThemePalette>? other, double t) {
+    if (other is! AppThemePalette) return this;
+    return AppThemePalette(
+      seedArgb: t < 0.5 ? seedArgb : other.seedArgb,
+      desktopGlassVeil: Color.lerp(desktopGlassVeil, other.desktopGlassVeil, t) ??
+          desktopGlassVeil,
+      mobileBgTop: Color.lerp(mobileBgTop, other.mobileBgTop, t) ?? mobileBgTop,
+      mobileBgBottom:
+          Color.lerp(mobileBgBottom, other.mobileBgBottom, t) ?? mobileBgBottom,
+      cardElevated:
+          Color.lerp(cardElevated, other.cardElevated, t) ?? cardElevated,
+      accent: Color.lerp(accent, other.accent, t) ?? accent,
+      accentSoft: Color.lerp(accentSoft, other.accentSoft, t) ?? accentSoft,
+    );
+  }
+}
+
+ThemeData buildCosmicFrostedTheme({int seedColorArgb = 0}) {
+  final palette = AppThemePalette.fromSeed(seedColorArgb);
+  final base = ColorScheme.dark(
+    primary: const Color(0xFFF1F5F9),
     secondary: AppColors.emerald,
-    surface: AppColors.cardElevated,
+    surface: palette.cardElevated,
     error: AppColors.rose,
-    onPrimary: Color(0xFF0B101A),
-    onSecondary: Color(0xFF051B12),
+    onPrimary: const Color(0xFF0B101A),
+    onSecondary: const Color(0xFF051B12),
     onSurface: AppColors.textPrimary,
   );
   return ThemeData(
     useMaterial3: true,
     brightness: Brightness.dark,
     colorScheme: base,
+    extensions: [palette],
     scaffoldBackgroundColor: Colors.transparent,
     canvasColor: Colors.transparent,
     fontFamily: 'Segoe UI',
@@ -68,7 +207,7 @@ ThemeData buildCosmicFrostedTheme() {
       ),
     ),
     snackBarTheme: SnackBarThemeData(
-      backgroundColor: AppColors.cardElevated,
+      backgroundColor: palette.cardElevated,
       contentTextStyle: const TextStyle(color: AppColors.textPrimary),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),

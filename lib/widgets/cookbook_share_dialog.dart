@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -5,6 +7,7 @@ import '../data/seed_products.dart';
 import '../l10n/app_strings.dart';
 import '../models/models.dart';
 import '../services/cookbook_share_service.dart';
+import '../services/docx_cookbook_importer.dart';
 import '../services/platform_helper.dart';
 import '../services/store_repository.dart';
 import '../theme/app_theme.dart';
@@ -187,6 +190,25 @@ class _CookbookShareDialogState extends State<CookbookShareDialog> {
       !hasUsableRecipePhoto(existing.imagePath) &&
       incoming.imagePath.trim().isNotEmpty;
 
+  void _applyDecodedPack(CookbookPack pack, {String? fileSummary}) {
+    final byId = _activeById;
+    final byTitle = _activeByTitle;
+    setState(() {
+      _decodedPack = pack;
+      _importError = '';
+      _loadedFileSummary = fileSummary ?? '';
+      _importSelectedIds = {
+        for (final r in pack.recipes)
+          if (() {
+            final existing =
+                _findExistingMatch(r, byId: byId, byTitle: byTitle);
+            return existing == null || _willUpgradePhoto(r, existing);
+          }())
+            r.id,
+      };
+    });
+  }
+
   void _decodeIncoming(String raw, {String? fileSummary}) {
     if (raw.trim().isEmpty) {
       setState(() {
@@ -199,28 +221,67 @@ class _CookbookShareDialogState extends State<CookbookShareDialog> {
     }
     try {
       final pack = CookbookShareService.decodeFromAnyText(raw);
-      final byId = _activeById;
-      final byTitle = _activeByTitle;
-      setState(() {
-        _decodedPack = pack;
-        _importError = '';
-        _loadedFileSummary = fileSummary ?? '';
-        _importSelectedIds = {
-          for (final r in pack.recipes)
-            if (() {
-              final existing =
-                  _findExistingMatch(r, byId: byId, byTitle: byTitle);
-              return existing == null || _willUpgradePhoto(r, existing);
-            }())
-              r.id,
-        };
-      });
+      _applyDecodedPack(pack, fileSummary: fileSummary);
     } catch (e) {
       setState(() {
         _decodedPack = null;
         _importSelectedIds = {};
         _importError = e.toString();
         _loadedFileSummary = '';
+      });
+    }
+  }
+
+  Future<void> _importFromDocument() async {
+    final isRu = widget.store.lang == 'ru';
+    final picked = await PlatformHelper.pickDocumentFile();
+    if (picked == null) return;
+    final lower = picked.name.toLowerCase();
+    try {
+      late final CookbookPack pack;
+      if (lower.endsWith('.docx')) {
+        pack = DocxCookbookImporter.parseDocxBytes(
+          picked.bytes,
+          widget.store.products,
+          bookTitle: picked.name.replaceAll(RegExp(r'\.docx$', caseSensitive: false), ''),
+        );
+      } else if (lower.endsWith('.json')) {
+        final raw = utf8.decode(picked.bytes, allowMalformed: true);
+        pack = CookbookShareService.decodeFromAnyText(raw);
+      } else {
+        final raw = utf8.decode(picked.bytes, allowMalformed: true);
+        pack = DocxCookbookImporter.parseTextBundle(
+          raw,
+          widget.store.products,
+          bookTitle: picked.name.replaceAll(RegExp(r'\.(txt|md)$', caseSensitive: false), ''),
+        );
+      }
+      if (!mounted) return;
+      if (pack.recipes.isEmpty) {
+        setState(() {
+          _decodedPack = null;
+          _importSelectedIds = {};
+          _loadedFileSummary = '';
+          _importError = isRu
+              ? 'В файле «${picked.name}» не найдено рецептов. Проверьте, чтобы у рецептов были ингредиенты или шаги.'
+              : 'No recipes detected in "${picked.name}".';
+        });
+        return;
+      }
+      _importCtrl.clear();
+      _applyDecodedPack(
+        pack,
+        fileSummary: isRu
+            ? 'Загружен файл «${picked.name}» (${pack.recipes.length} рец.)'
+            : 'Loaded "${picked.name}" (${pack.recipes.length} recipes)',
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _decodedPack = null;
+        _importSelectedIds = {};
+        _loadedFileSummary = '';
+        _importError = e.toString();
       });
     }
   }
@@ -452,14 +513,21 @@ class _CookbookShareDialogState extends State<CookbookShareDialog> {
                             Expanded(
                               child: Text(
                                 isRu
-                                    ? 'Вставьте пост с кодом CHTOBOOK1:... из Threads или откройте файл .chtobook.json:'
-                                    : 'Paste a Threads post with CHTOBOOK1:... or open a .chtobook.json file:',
+                                    ? 'Вставьте пост с кодом CHTOBOOK1:... или загрузите файл (.chtobook.json, Word .docx, .txt):'
+                                    : 'Paste a Threads post with CHTOBOOK1:... or open a file (.chtobook.json, Word .docx, .txt):',
                                 style: const TextStyle(
                                   color: AppColors.textMeta,
                                   fontSize: 12.5,
                                 ),
                               ),
                             ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
                             ActionPillButton(
                               label: isRu ? 'Вставить' : 'Paste',
                               icon: Icons.content_paste_rounded,
@@ -473,9 +541,8 @@ class _CookbookShareDialogState extends State<CookbookShareDialog> {
                                 _decodeIncoming(text);
                               },
                             ),
-                            const SizedBox(width: 8),
                             ActionPillButton(
-                              label: isRu ? '📂 Открыть файл' : '📂 Open file',
+                              label: isRu ? '📂 Файл .chtobook.json' : '📂 Open .json',
                               accent: AppColors.amber,
                               onTap: () async {
                                 final raw = await PlatformHelper.pickCookbookJsonContent();
@@ -490,6 +557,14 @@ class _CookbookShareDialogState extends State<CookbookShareDialog> {
                                       : 'File loaded ($mb MB)',
                                 );
                               },
+                            ),
+                            ActionPillButton(
+                              key: const ValueKey('import_docx_btn'),
+                              label: isRu
+                                  ? '📄 Из Word (.docx) / TXT'
+                                  : '📄 From Word (.docx) / TXT',
+                              accent: AppColors.emerald,
+                              onTap: _importFromDocument,
                             ),
                           ],
                         ),

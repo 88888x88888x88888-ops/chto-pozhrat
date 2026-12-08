@@ -125,6 +125,24 @@ std::optional<std::string> PickJsonFileDialogUtf8(HWND owner) {
   return utf8.empty() ? std::nullopt : std::optional<std::string>(utf8);
 }
 
+std::optional<std::string> PickDocumentDialogUtf8(HWND owner) {
+  wchar_t file_buf[MAX_PATH] = {};
+  OPENFILENAMEW ofn = {};
+  ofn.lStructSize = sizeof(ofn);
+  ofn.hwndOwner = owner;
+  ofn.lpstrFilter =
+      L"Word / Text / Cookbook (*.docx;*.txt;*.md;*.json)\0*.docx;*.txt;*.md;*.json\0All Files (*.*)\0*.*\0";
+  ofn.lpstrFile = file_buf;
+  ofn.nMaxFile = MAX_PATH;
+  ofn.Flags = OFN_PATHMUSTEXIST | OFN_FILEMUSTEXIST | OFN_NOCHANGEDIR;
+
+  if (!::GetOpenFileNameW(&ofn)) {
+    return std::nullopt;
+  }
+  std::string utf8 = WideToUtf8(file_buf);
+  return utf8.empty() ? std::nullopt : std::optional<std::string>(utf8);
+}
+
 std::optional<std::string> SaveJsonFileDialogUtf8(
     HWND owner, const std::string& suggested_name) {
   wchar_t file_buf[MAX_PATH] = {};
@@ -286,6 +304,13 @@ bool FlutterWindow::OnCreate() {
           }
         } else if (call.method_name() == "pickJsonFile") {
           auto picked = PickJsonFileDialogUtf8(GetHandle());
+          if (picked.has_value()) {
+            result->Success(flutter::EncodableValue(*picked));
+          } else {
+            result->Success();
+          }
+        } else if (call.method_name() == "pickDocument") {
+          auto picked = PickDocumentDialogUtf8(GetHandle());
           if (picked.has_value()) {
             result->Success(flutter::EncodableValue(*picked));
           } else {

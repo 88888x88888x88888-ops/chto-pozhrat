@@ -502,7 +502,7 @@ class SyncClient {
                 connectTimeout: const Duration(seconds: 10),
                 receiveTimeout: const Duration(seconds: 15),
                 headers: const {
-                  'User-Agent': 'chto-pozhrat/1.3.2',
+                  'User-Agent': 'chto-pozhrat/1.4.0',
                 },
               ),
             );

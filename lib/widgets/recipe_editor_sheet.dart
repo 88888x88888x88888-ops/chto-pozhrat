@@ -42,6 +42,7 @@ class _RecipeEditorSheetState extends State<RecipeEditorSheet> {
 
   late final TextEditingController _titleCtrl;
   late final TextEditingController _stepsCtrl;
+  late final TextEditingController _noteCtrl;
   late final TextEditingController _photoCtrl;
   late final TextEditingController _sourceAuthorCtrl;
   final _prodSearchCtrl = TextEditingController();
@@ -70,6 +71,7 @@ class _RecipeEditorSheetState extends State<RecipeEditorSheet> {
     final r = widget.initialRecipe;
     _titleCtrl = TextEditingController(text: r?.title ?? '');
     _stepsCtrl = TextEditingController(text: r == null ? '' : r.steps.join('\n'));
+    _noteCtrl = TextEditingController(text: r?.note ?? '');
     _photoCtrl = TextEditingController(text: r?.imagePath ?? '');
     _sourceAuthorCtrl = TextEditingController(text: r?.sourceAuthor ?? '');
     _category = r?.category ?? RecipeCategory.mains;
@@ -84,6 +86,7 @@ class _RecipeEditorSheetState extends State<RecipeEditorSheet> {
   void dispose() {
     _titleCtrl.dispose();
     _stepsCtrl.dispose();
+    _noteCtrl.dispose();
     _photoCtrl.dispose();
     _sourceAuthorCtrl.dispose();
     _prodSearchCtrl.dispose();
@@ -441,6 +444,7 @@ class _RecipeEditorSheetState extends State<RecipeEditorSheet> {
       cookMinutes: _cookMin,
       ingredients: _ingredients,
       steps: steps,
+      note: _noteCtrl.text.trim(),
       imagePath: _photoCtrl.text.trim(),
       sourceAuthor: _sourceAuthorCtrl.text.trim(),
       isFavorite: widget.initialRecipe?.isFavorite ?? false,
@@ -868,6 +872,19 @@ class _RecipeEditorSheetState extends State<RecipeEditorSheet> {
                             style: const TextStyle(color: AppColors.textPrimary, fontSize: 13.5),
                             decoration: InputDecoration(
                               labelText: '${s.stepsTitle} (по 1 шагу на строку)',
+                              alignLabelWithHint: true,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          TextField(
+                            key: const ValueKey('editor_note_input'),
+                            controller: _noteCtrl,
+                            maxLines: 3,
+                            style: const TextStyle(color: AppColors.textPrimary, fontSize: 13.5),
+                            decoration: InputDecoration(
+                              labelText: widget.isRu
+                                  ? '📝 Заметки семьи (секреты, замены, подача)'
+                                  : '📝 Family notes (tips, swaps, serving)',
                               alignLabelWithHint: true,
                             ),
                           ),

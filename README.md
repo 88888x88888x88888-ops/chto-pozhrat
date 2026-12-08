@@ -12,7 +12,14 @@
 | :---: | :---: |
 | <img src="assets/screenshot-main-ru.png" alt="Что пожрать? — Windows Desktop (RU)" width="560" /> | <img src="assets/screenshot-android-ru.png" alt="Что пожрать? — Android (RU)" width="220" /> |
 
-### Основные возможности (v1.3.2)
+### Основные возможности (v1.4.0)
+
+- **Что нового в v1.4.0:**
+  - **Живой общий список покупок (`live`) и быстрая облачная синхронизация:** автообновление списка каждые 4 секунды пока открыт экран покупок, отметка кто купил позицию (`✓ имя`), создание или вход в семью по 6-значному коду без лишних настроек.
+  - **Точечный пересчёт порций по дням:** настройка гостей на любой конкретный день недели (например, только на четверг) без пересчёта всей недели и экспорт праздничного меню в покупки без дублей.
+  - **Импорт семейных книг из Word (`.docx`) / `.txt` / `.md`:** встроенный парсер с фото из `word/media/` и предпросмотром рецептов перед добавлением.
+  - **Семейные заметки, ресайз карточки и палитра темы:** заметки прямо в карточке и редакторе рецепта, изменение размера карточки рецепта мышкой на десктопе и настройка цвета темы по HSV-палитре на устройстве.
+  - **Быстрый запуск и защита от дублей на Android:** `singleTask`, фоновый парсинг JSON, оптимизация памяти изображений.
 
 1. **Оболочка для вашей книги рецептов (а не навязанный сборник):**
    - Мы раздаём лёгкую оболочку-конструктор (внутри только **5 стартовых примеров**, чтобы сразу потрогать интерфейс) — каждая семья собирает собственную книгу рецептов под свои вкусы и привычки.
@@ -64,7 +71,14 @@ flutter build apk --release
 
 **Что пожрать?** (*"What's to Eat?"*) is a cross-platform (**Windows Desktop + Android**) **shell for your personal family cookbook**, multi-week & **3-day Holiday Feast planner** with guest allergen filtering and **30% budget swaps**, **KBJU / weight-loss tracker**, and an aisle-grouped shopping checklist, styled in **Frosted Translucent Glass (`RU | EN`)**.
 
-### Key Features (v1.3.2)
+### Key Features (v1.4.0)
+
+- **New in v1.4.0:**
+  - **Live shared shopping list & simpler cloud family sync:** 4-second live polling while viewing the Shopping tab, member attribution (`✓ name`), and instant 6-character family code creation/join.
+  - **Day-targeted guest scaling:** Adjust servings for individual weekdays (e.g., Thursday guests only) without overwriting the rest of the week, plus duplicate-free Holiday Feast shopping export.
+  - **Word (`.docx`) / `.txt` / `.md` cookbook import:** Offline importer supporting embedded `word/media/` photos and selective recipe preview.
+  - **Family notes, desktop resizable recipe dialog & theme picker:** Inline notes in recipe details/editor, mouse edge/corner dialog resizing on desktop, and device-local HSV theme color customization.
+  - **Android startup & memory hardening:** `singleTask` duplicate-process guard, background JSON decoding, and bounded image cache width.
 
 - **Cookbook Shell — Built Around Your Family's Own Recipes:** Instead of forcing a pre-packaged static cookbook, the app ships as a lightweight shell with **5 starter examples**. Find recipes in **Threads** and other open sources (add via builder, text+photo paste, or Threads thread import) and **exchange full cookbooks (`.chtobook.json` packs with photos or compact `CHTOBOOK1:` codes) in our [dedicated Threads thread](https://www.threads.com/share/EOHjN1z5F)**.
 - **190+ Product Nutrition Catalog:** Built-in Russian/English nutrition database with common unit weights and automatic KBJU calculation per serving and per 100g.

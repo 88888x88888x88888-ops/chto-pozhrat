@@ -7,6 +7,7 @@ class AggregatedShoppingEntry {
   final double amount;
   final MeasureUnit unit;
   final bool isChecked;
+  final String checkedBy;
   final bool isManual;
   final bool isPantry;
   final List<String> fromRecipes;
@@ -18,6 +19,7 @@ class AggregatedShoppingEntry {
     required this.amount,
     required this.unit,
     required this.isChecked,
+    this.checkedBy = '',
     required this.isManual,
     required this.isPantry,
     required this.fromRecipes,
@@ -127,7 +129,8 @@ class ShoppingListBuilder {
 
     final results = <AggregatedShoppingEntry>[];
     for (final acc in map.values) {
-      final checked = checkFlags[acc.key]?.checked ?? false;
+      final flag = checkFlags[acc.key];
+      final checked = flag?.checked ?? false;
       results.add(
         AggregatedShoppingEntry(
           key: acc.key,
@@ -136,6 +139,7 @@ class ShoppingListBuilder {
           amount: acc.amount,
           unit: acc.unit,
           isChecked: checked,
+          checkedBy: checked ? (flag?.checkedBy ?? '') : '',
           isManual: false,
           isPantry: acc.isPantry,
           fromRecipes: acc.recipes.toList()..sort(),
@@ -145,7 +149,8 @@ class ShoppingListBuilder {
 
     for (final man in manualItems) {
       if (man.deleted || man.weekKey != weekKey) continue;
-      final checked = checkFlags[man.id]?.checked ?? man.isChecked;
+      final flag = checkFlags[man.id];
+      final checked = flag?.checked ?? man.isChecked;
       results.add(
         AggregatedShoppingEntry(
           key: man.id,
@@ -154,6 +159,7 @@ class ShoppingListBuilder {
           amount: man.amount,
           unit: man.unit,
           isChecked: checked,
+          checkedBy: checked ? (flag?.checkedBy ?? '') : '',
           isManual: true,
           isPantry: false,
           fromRecipes: const [],

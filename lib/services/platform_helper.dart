@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 
 class PlatformHelper {
   static const _channel = MethodChannel('ru.dimsotis.chto_pozhrat/platform');
+  static Directory? _cachedAppDataDir;
   static final Map<String, String> _photoIdCacheIndex = <String, String>{};
   static final RegExp _syncPhotoIdRx =
       RegExp(r'/api/photos/([a-f0-9]{32})$', caseSensitive: false);
@@ -87,7 +88,7 @@ class PlatformHelper {
           followRedirects: true,
           responseType: ResponseType.bytes,
           headers: const {
-            'User-Agent': 'chto-pozhrat/1.3.2',
+            'User-Agent': 'chto-pozhrat/1.4.0',
           },
         ),
       );
@@ -102,11 +103,18 @@ class PlatformHelper {
   }
 
   static Future<Directory> resolveAppDataDir() async {
+    final cached = _cachedAppDataDir;
+    if (cached != null) return cached;
+
     if (Platform.isAndroid) {
       try {
-        final path = await _channel.invokeMethod<String>('getFilesDir');
+        final path = await _channel
+            .invokeMethod<String>('getFilesDir')
+            .timeout(const Duration(seconds: 3));
         if (path != null && path.isNotEmpty) {
-          return Directory(path);
+          final dir = Directory(path);
+          _cachedAppDataDir = dir;
+          return dir;
         }
       } catch (_) {}
       return Directory.systemTemp;
@@ -114,11 +122,15 @@ class PlatformHelper {
     if (Platform.isWindows) {
       final appData = Platform.environment['APPDATA'];
       if (appData != null && appData.isNotEmpty) {
-        return Directory('$appData\\chto_pozhrat');
+        final dir = Directory('$appData\\chto_pozhrat');
+        _cachedAppDataDir = dir;
+        return dir;
       }
       final profile = Platform.environment['USERPROFILE'];
       if (profile != null && profile.isNotEmpty) {
-        return Directory('$profile\\.chto_pozhrat');
+        final dir = Directory('$profile\\.chto_pozhrat');
+        _cachedAppDataDir = dir;
+        return dir;
       }
     }
     return Directory.systemTemp;
@@ -277,7 +289,40 @@ class PlatformHelper {
     return null;
   }
 
+  static Future<({String name, Uint8List bytes})?> pickDocumentFile() async {
+    if (!Platform.isWindows && !Platform.isAndroid) return null;
+    try {
+      final res = await _channel.invokeMethod<dynamic>('pickDocument');
+      String? filePath;
+      String? fileName;
+      if (res is String && res.trim().isNotEmpty) {
+        filePath = res.trim();
+        fileName = p.basename(filePath);
+      } else if (res is Map) {
+        final rawPath = res['path']?.toString().trim() ?? '';
+        final rawName = res['name']?.toString().trim() ?? '';
+        if (rawPath.isNotEmpty) {
+          filePath = rawPath;
+          fileName = rawName.isNotEmpty ? rawName : p.basename(rawPath);
+        }
+      }
+      if (filePath == null || filePath.isEmpty) return null;
+      final file = File(filePath);
+      if (!await file.exists()) return null;
+      final bytes = await file.readAsBytes();
+      if (bytes.isEmpty) return null;
+      return (name: fileName ?? p.basename(filePath), bytes: bytes);
+    } catch (_) {
+      return null;
+    }
+  }
+
   static Future<String?> pickCookbookJsonContent() async {
+    if (Platform.isAndroid) {
+      final doc = await pickDocumentFile();
+      if (doc == null) return null;
+      return utf8.decode(doc.bytes, allowMalformed: true);
+    }
     if (!Platform.isWindows) return null;
     try {
       final picked = await _channel.invokeMethod<String>('pickJsonFile');

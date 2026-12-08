@@ -678,7 +678,8 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
         final matchIng =
             r.ingredients.any((ing) => ing.customName.toLowerCase().contains(query));
         final matchTag = r.tags.any((t) => t.toLowerCase().contains(query));
-        if (!matchTitle && !matchIng && !matchTag) return false;
+        final matchNote = r.note.toLowerCase().contains(query);
+        if (!matchTitle && !matchIng && !matchTag && !matchNote) return false;
       }
       return true;
     }).toList();
@@ -1164,6 +1165,11 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
                                           ),
                                         ),
                                         const Spacer(),
+                                        if (r.note.trim().isNotEmpty)
+                                          const Padding(
+                                            padding: EdgeInsets.only(right: 6),
+                                            child: Text('📝', style: TextStyle(fontSize: 13)),
+                                          ),
                                         if (r.cookedCount > 0)
                                           Padding(
                                             padding: const EdgeInsets.only(right: 6),

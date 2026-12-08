@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
@@ -18,6 +19,35 @@ import 'update_service.dart';
 
 const String _familyCodeAlphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
+Map<String, dynamic>? _decodeJsonMap(String raw) {
+  final decoded = jsonDecode(raw);
+  return decoded is Map<String, dynamic> ? decoded : null;
+}
+
+String generateShortFamilyCode([Random? random]) {
+  final rnd = random ?? Random.secure();
+  String chunk() => List.generate(
+        4,
+        (_) => _familyCodeAlphabet[rnd.nextInt(_familyCodeAlphabet.length)],
+      ).join();
+  return '${chunk()}-${chunk()}';
+}
+
+String extractFamilyCode(String rawInput) {
+  final trimmed = rawInput.trim();
+  if (trimmed.isEmpty) return '';
+  final tokenRe = RegExp(
+    r'\b([A-Za-z0-9]{4}(?:-[A-Za-z0-9]{4}){1,2})\b',
+    caseSensitive: false,
+  );
+  final match = tokenRe.firstMatch(trimmed);
+  if (match != null) {
+    return match.group(1)!.toUpperCase();
+  }
+  final cleaned = trimmed.replaceAll(RegExp(r'\s+'), '').toUpperCase();
+  return cleaned.length >= 4 ? cleaned : '';
+}
+
 String generateFamilySyncCode([Random? random]) {
   final rnd = random ?? Random.secure();
   String chunk() => List.generate(
@@ -28,8 +58,8 @@ String generateFamilySyncCode([Random? random]) {
 }
 
 Duration syncPollIntervalFor(SyncMode mode) => mode == SyncMode.cloud
-    ? const Duration(minutes: 3)
-    : const Duration(seconds: 45);
+    ? const Duration(minutes: 2)
+    : const Duration(seconds: 30);
 
 FamilyStoreState rolloverExpiredWeekVotes(
   FamilyStoreState source, {
@@ -128,6 +158,9 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
   Timer? _autoSyncTimer;
   Timer? _syncDebounceTimer;
   Timer? _autoUpdateTimer;
+  Timer? _startupSyncTimer;
+  Timer? _liveShoppingTimer;
+  bool _liveShoppingActive = false;
   bool _initialized = false;
   final bool _skipDiskIo;
 
@@ -171,34 +204,17 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
     if (_initialized) return;
     _initialized = true;
     if (_skipDiskIo) return;
-    await PlatformHelper.warmPhotoCacheIndex();
+    unawaited(PlatformHelper.warmPhotoCacheIndex());
     try {
       final dir = await PlatformHelper.resolveAppDataDir();
       _stateFile = File(p.join(dir.path, 'chto_pozhrat_state.json'));
       if (await _stateFile!.exists()) {
         final raw = await _stateFile!.readAsString();
-        final decoded = jsonDecode(raw);
-        if (decoded is Map<String, dynamic>) {
+        final decoded = raw.length > 65536
+            ? await compute(_decodeJsonMap, raw)
+            : _decodeJsonMap(raw);
+        if (decoded != null) {
           final loaded = FamilyStoreState.fromJson(decoded);
-          // Extract any legacy inline data:image/ URIs to local files in photos/.
-          var migratedInlinePhotos = false;
-          final migratedRecipes = <Recipe>[];
-          for (final r in loaded.recipes) {
-            final img = r.imagePath.trim();
-            if (!r.deleted && img.startsWith('data:image/')) {
-              final saved = await PlatformHelper.saveDataUriPhoto(
-                img,
-                prefix: 'imp',
-              );
-              if (saved != null && saved.isNotEmpty) {
-                migratedInlinePhotos = true;
-                migratedRecipes.add(r.copyWith(imagePath: saved));
-                continue;
-              }
-            }
-            migratedRecipes.add(r);
-          }
-
           // Backfill any newly added seed products without overwriting user edits
           final existingIds = loaded.products.map((e) => e.id).toSet();
           final extraProducts = [
@@ -210,13 +226,13 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
               : loaded.syncConfig;
           state = loaded.copyWith(
             products: [...loaded.products, ...extraProducts],
-            recipes: migratedRecipes,
             members: loaded.members.isEmpty ? kStarterMembers : loaded.members,
             syncConfig: migratedSync,
           );
-          if (_applyExpiredVotesRollover() || migratedInlinePhotos) {
+          if (_applyExpiredVotesRollover()) {
             await _persist();
           }
+          unawaited(_migrateLegacyInlinePhotosInBackground());
         }
       } else {
         await _persist();
@@ -225,12 +241,20 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
       // Keep clean default seed state if file is inaccessible
     }
 
+    _startupSyncTimer?.cancel();
+    _startupSyncTimer = Timer(const Duration(milliseconds: 1200), () {
+      unawaited(_finishDeferredInit());
+    });
+  }
+
+  Future<void> _finishDeferredInit() async {
     await _applySyncMode();
     lanIps = await LanSyncServer.localLanIps();
     if (lanIps.isNotEmpty) {
       state = state.copyWith();
     }
 
+    _autoUpdateTimer?.cancel();
     _autoUpdateTimer = Timer.periodic(
       const Duration(hours: 6),
       (_) => checkWeeklyUpdateIfDue(),
@@ -238,11 +262,45 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
     Future<void>.delayed(const Duration(seconds: 6), checkWeeklyUpdateIfDue);
   }
 
+  Future<void> _migrateLegacyInlinePhotosInBackground() async {
+    if (_skipDiskIo) return;
+    var migratedAny = false;
+    final nextRecipes = <Recipe>[];
+    var idx = 0;
+    for (final r in state.recipes) {
+      final img = r.imagePath.trim();
+      if (!r.deleted && img.startsWith('data:image/')) {
+        final saved = await PlatformHelper.saveDataUriPhoto(
+          img,
+          prefix: 'imp',
+        );
+        if (saved != null && saved.isNotEmpty) {
+          migratedAny = true;
+          nextRecipes.add(r.copyWith(imagePath: saved));
+        } else {
+          nextRecipes.add(r);
+        }
+      } else {
+        nextRecipes.add(r);
+      }
+      idx++;
+      if (idx % 4 == 0) {
+        await Future<void>.delayed(Duration.zero);
+      }
+    }
+    if (migratedAny) {
+      state = state.copyWith(recipes: nextRecipes);
+      await _persist();
+    }
+  }
+
   @override
   void dispose() {
     _autoSyncTimer?.cancel();
     _syncDebounceTimer?.cancel();
     _autoUpdateTimer?.cancel();
+    _startupSyncTimer?.cancel();
+    _liveShoppingTimer?.cancel();
     unawaited(_lanServer.stop());
     super.dispose();
   }
@@ -250,9 +308,40 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
   void _scheduleDebouncedSync() {
     _syncDebounceTimer?.cancel();
     _syncDebounceTimer = Timer(
-      const Duration(seconds: 5),
+      const Duration(seconds: 4),
       () => unawaited(syncNow()),
     );
+  }
+
+  void _scheduleFastSync() {
+    _syncDebounceTimer?.cancel();
+    _syncDebounceTimer = Timer(
+      const Duration(milliseconds: 500),
+      () => unawaited(syncNow()),
+    );
+  }
+
+  void setLiveShoppingActive(bool active) {
+    if (_liveShoppingActive == active) return;
+    _liveShoppingActive = active;
+    _liveShoppingTimer?.cancel();
+    _liveShoppingTimer = null;
+    if (!active) return;
+
+    final mode = state.syncConfig.mode;
+    if (mode != SyncMode.cloud &&
+        mode != SyncMode.lanClient &&
+        mode != SyncMode.remoteServer) {
+      return;
+    }
+    if (state.syncConfig.familyCode.trim().isEmpty) return;
+
+    unawaited(syncNow());
+    _liveShoppingTimer = Timer.periodic(const Duration(seconds: 4), (_) {
+      if (!syncBusy) {
+        unawaited(syncNow());
+      }
+    });
   }
 
   Future<void> _persist() async {
@@ -262,7 +351,7 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
     try {
       await file.parent.create(recursive: true);
       final tmp = File('${file.path}.tmp');
-      await tmp.writeAsString(state.toPrettyJson(), flush: true);
+      await tmp.writeAsString(jsonEncode(state.toJson()), flush: true);
       await tmp.rename(file.path);
     } catch (_) {}
   }
@@ -271,15 +360,24 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
     FamilyStoreState next, {
     bool bumpSharedTs = true,
     bool triggerSync = true,
+    bool fastSync = false,
   }) async {
     state = bumpSharedTs ? next.copyWith(updatedAt: _nowMs()) : next;
     await _persist();
-    if (triggerSync && state.syncConfig.autoSync) {
+    if (!_skipDiskIo && triggerSync && state.syncConfig.autoSync) {
       if (state.syncConfig.mode == SyncMode.cloud) {
-        _scheduleDebouncedSync();
+        if (fastSync) {
+          _scheduleFastSync();
+        } else {
+          _scheduleDebouncedSync();
+        }
       } else if (state.syncConfig.mode == SyncMode.lanClient ||
           state.syncConfig.mode == SyncMode.remoteServer) {
-        unawaited(syncNow());
+        if (fastSync) {
+          _scheduleFastSync();
+        } else {
+          unawaited(syncNow());
+        }
       }
     }
   }
@@ -330,7 +428,8 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
     }
     state = state.copyWith();
 
-    if (state.syncConfig.autoSync &&
+    if (!_skipDiskIo &&
+        state.syncConfig.autoSync &&
         (state.syncConfig.mode == SyncMode.cloud ||
             state.syncConfig.mode == SyncMode.lanClient ||
             state.syncConfig.mode == SyncMode.remoteServer)) {
@@ -469,6 +568,31 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
     ];
     return _commit(state.copyWith(recipes: nextList));
   }
+
+  Future<void> updateRecipeNote(String recipeId, String note) {
+    final now = _nowMs();
+    final trimmed = note.trim();
+    final nextList = [
+      for (final r in state.recipes)
+        if (r.id == recipeId) r.copyWith(note: trimmed, updatedAt: now) else r,
+    ];
+    return _commit(state.copyWith(recipes: nextList));
+  }
+
+  Future<void> setRecipeDialogSize(double width, double height) => _commit(
+        state.copyWith(
+          recipeDialogWidth: width,
+          recipeDialogHeight: height,
+        ),
+        bumpSharedTs: false,
+        triggerSync: false,
+      );
+
+  Future<void> setThemeSeedColor(int argb) => _commit(
+        state.copyWith(themeSeedColor: argb),
+        bumpSharedTs: false,
+        triggerSync: false,
+      );
 
   // ─── Products ───
   Future<void> saveProduct(ProductItem product) {
@@ -658,12 +782,134 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
   }
 
   // ─── Shopping List ───
+  Future<void> setDayServings({
+    required int dayIndex,
+    required int perMealServings,
+  }) {
+    final target = perMealServings.clamp(1, 60);
+    final now = _nowMs();
+    final next = <MealSlot>[
+      for (final sl in state.mealSlots)
+        if (!sl.deleted &&
+            sl.weekKey == state.currentWeekKey &&
+            sl.dayIndex == dayIndex)
+          sl.copyWith(
+            servings: sl.isLeftover
+                ? target
+                : (target * sl.cookForDays.clamp(1, 4)).clamp(1, 60),
+            updatedAt: now,
+          )
+        else
+          sl,
+    ];
+    return _commit(state.copyWith(mealSlots: next));
+  }
+
+  Future<void> setSlotServings(String slotId, int perMealServings) {
+    final target = perMealServings.clamp(1, 60);
+    final now = _nowMs();
+    final childPrefix = 'leftover:$slotId';
+    final next = <MealSlot>[
+      for (final sl in state.mealSlots)
+        if (sl.id == slotId)
+          sl.copyWith(
+            servings: sl.isLeftover
+                ? target
+                : (target * sl.cookForDays.clamp(1, 4)).clamp(1, 60),
+            updatedAt: now,
+          )
+        else if (!sl.deleted && sl.note == childPrefix)
+          sl.copyWith(servings: target, updatedAt: now)
+        else
+          sl,
+    ];
+    return _commit(state.copyWith(mealSlots: next));
+  }
+
+  Future<void> applyServingsToDays(Set<int> dayIndices, int perMealServings) {
+    if (dayIndices.isEmpty) return Future<void>.value();
+    final target = perMealServings.clamp(1, 60);
+    final now = _nowMs();
+    final next = <MealSlot>[
+      for (final sl in state.mealSlots)
+        if (!sl.deleted &&
+            sl.weekKey == state.currentWeekKey &&
+            dayIndices.contains(sl.dayIndex))
+          sl.copyWith(
+            servings: sl.isLeftover
+                ? target
+                : (target * sl.cookForDays.clamp(1, 4)).clamp(1, 60),
+            updatedAt: now,
+          )
+        else
+          sl,
+    ];
+    return _commit(state.copyWith(mealSlots: next));
+  }
+
+  Future<int> exportHolidayShoppingItems(
+    List<({String key, String name, ProductCategory category, double amount, MeasureUnit unit})>
+        items,
+  ) async {
+    final now = _nowMs();
+    final incomingById = <String, ShoppingItem>{};
+    for (final item in items) {
+      final id = 'hol_${item.key}';
+      incomingById[id] = ShoppingItem(
+        id: id,
+        weekKey: state.currentWeekKey,
+        name: item.name,
+        category: item.category,
+        amount: item.amount,
+        unit: item.unit,
+        isManual: true,
+        updatedAt: now,
+      );
+    }
+
+    final nextManual = <ShoppingItem>[];
+    for (final existing in state.shoppingManualItems) {
+      if (existing.id.startsWith('hol_') &&
+          existing.weekKey == state.currentWeekKey) {
+        final replacement = incomingById.remove(existing.id);
+        if (replacement != null) {
+          nextManual.add(replacement);
+        } else if (!existing.deleted) {
+          nextManual.add(existing.copyWith(deleted: true, updatedAt: now));
+        } else {
+          nextManual.add(existing);
+        }
+      } else {
+        nextManual.add(existing);
+      }
+    }
+    nextManual.addAll(incomingById.values);
+
+    await _commit(state.copyWith(shoppingManualItems: nextManual));
+    return items.length;
+  }
+
   Future<void> toggleShoppingCheck(String key) {
     final now = _nowMs();
     final prev = state.shoppingCheckFlags[key]?.checked ?? false;
+    final nextChecked = !prev;
+    final activeMember = state.members.firstWhere(
+      (m) => !m.deleted && m.id == state.activeMemberId,
+      orElse: () => state.members.isNotEmpty
+          ? state.members.first
+          : const FamilyMember(id: 'mom', name: 'Семья'),
+    );
+    final byLabel = nextChecked
+        ? '${activeMember.emoji} ${activeMember.name}'.trim()
+        : '';
     final nextFlags = Map<String, ShoppingCheckFlag>.from(state.shoppingCheckFlags)
-      ..[key] = ShoppingCheckFlag(id: key, checked: !prev, updatedAt: now);
-    return _commit(state.copyWith(shoppingCheckFlags: nextFlags));
+      ..[key] = ShoppingCheckFlag(
+        id: key,
+        checked: nextChecked,
+        checkedBy: byLabel,
+        updatedAt: now,
+      );
+    return _commit(state.copyWith(shoppingCheckFlags: nextFlags), fastSync: true);
   }
 
   Future<void> addManualShoppingItem({
@@ -685,6 +931,7 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
     );
     return _commit(
       state.copyWith(shoppingManualItems: [...state.shoppingManualItems, item]),
+      fastSync: true,
     );
   }
 
@@ -694,7 +941,7 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
       for (final s in state.shoppingManualItems)
         if (s.id == id) s.copyWith(deleted: true, updatedAt: now) else s,
     ];
-    return _commit(state.copyWith(shoppingManualItems: next));
+    return _commit(state.copyWith(shoppingManualItems: next), fastSync: true);
   }
 
   // ─── Family Members & Weight Tracking ───
@@ -763,6 +1010,44 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
   // ─── Sync & Backups ───
   String generateRandomFamilyCode() => generateFamilySyncCode();
 
+  Future<String> createCloudFamily() async {
+    final code = generateShortFamilyCode();
+    await updateSyncConfig(
+      state.syncConfig.copyWith(
+        mode: SyncMode.cloud,
+        familyCode: code,
+        autoSync: true,
+        lastSyncError: '',
+      ),
+    );
+    return code;
+  }
+
+  Future<bool> joinCloudFamily(String rawInput) async {
+    final code = extractFamilyCode(rawInput);
+    if (code.isEmpty) return false;
+    await updateSyncConfig(
+      state.syncConfig.copyWith(
+        mode: SyncMode.cloud,
+        familyCode: code,
+        autoSync: true,
+        lastSyncError: '',
+      ),
+    );
+    await syncNow();
+    return state.syncConfig.lastSyncError.isEmpty;
+  }
+
+  Future<void> disconnectSync() {
+    setLiveShoppingActive(false);
+    return updateSyncConfig(
+      state.syncConfig.copyWith(
+        mode: SyncMode.offline,
+        lastSyncError: '',
+      ),
+    );
+  }
+
   Future<void> updateSyncConfig(SyncConfig cfg) async {
     await _commit(
       state.copyWith(syncConfig: cfg),
@@ -817,6 +1102,7 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
           onCacheLocal: (photoId, bytes, contentType) =>
               PlatformHelper.cachePhotoBytes(photoId, bytes, contentType),
         );
+        if (!mounted) return;
         if (!identical(uploadedRecipes, state.recipes)) {
           state = state.copyWith(
             recipes: uploadedRecipes,
@@ -830,6 +1116,7 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
         familyCode: cfg.familyCode,
         localState: state,
       );
+      if (!mounted) return;
       state = merged.copyWith(
         syncConfig: cfg.copyWith(lastSyncAt: _nowMs(), lastSyncError: ''),
       );
@@ -838,6 +1125,7 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
         unawaited(_cacheSyncedRemotePhotos(state.recipes));
       }
     } catch (e) {
+      if (!mounted) return;
       final rawErr = e.toString();
       final cleanErr = rawErr.startsWith('Bad state: ')
           ? rawErr.substring('Bad state: '.length)
@@ -847,7 +1135,9 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
       );
     } finally {
       syncBusy = false;
-      state = state.copyWith();
+      if (mounted) {
+        state = state.copyWith();
+      }
     }
   }
 

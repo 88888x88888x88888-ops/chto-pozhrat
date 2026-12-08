@@ -57,6 +57,7 @@ class RecipePhotoBanner extends StatelessWidget {
         fit: BoxFit.cover,
         width: double.infinity,
         height: height,
+        cacheWidth: 480,
         errorBuilder: (_, __, ___) => _PlaceholderArt(category: category, height: height),
       );
     } else if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
@@ -68,6 +69,7 @@ class RecipePhotoBanner extends StatelessWidget {
           fit: BoxFit.cover,
           width: double.infinity,
           height: height,
+          cacheWidth: 480,
           errorBuilder: (_, __, ___) => _PlaceholderArt(category: category, height: height),
         );
       } else {
@@ -77,6 +79,7 @@ class RecipePhotoBanner extends StatelessWidget {
           fit: BoxFit.cover,
           width: double.infinity,
           height: height,
+          cacheWidth: 480,
           errorBuilder: (_, __, ___) => _PlaceholderArt(category: category, height: height),
         );
       }
@@ -89,6 +92,7 @@ class RecipePhotoBanner extends StatelessWidget {
           fit: BoxFit.cover,
           width: double.infinity,
           height: height,
+          cacheWidth: 480,
           errorBuilder: (_, __, ___) =>
               _PlaceholderArt(category: category, height: height),
         );
@@ -104,6 +108,7 @@ class RecipePhotoBanner extends StatelessWidget {
           fit: BoxFit.cover,
           width: double.infinity,
           height: height,
+          cacheWidth: 480,
           errorBuilder: (_, __, ___) => _PlaceholderArt(category: category, height: height),
         );
       } else {

@@ -12,9 +12,12 @@ import 'package:chto_pozhrat/data/seed_recipes.dart';
 import 'package:chto_pozhrat/main.dart';
 import 'package:chto_pozhrat/models/models.dart';
 import 'package:chto_pozhrat/services/cookbook_share_service.dart';
+import 'package:chto_pozhrat/services/shopping_list_builder.dart';
 import 'package:chto_pozhrat/services/store_repository.dart';
 import 'package:chto_pozhrat/services/surprise_menu_generator.dart';
+import 'package:chto_pozhrat/services/sync_service.dart';
 import 'package:chto_pozhrat/services/threads_importer.dart';
+import 'package:chto_pozhrat/theme/app_theme.dart';
 import 'package:chto_pozhrat/data/starter_recipes.dart';
 import 'package:chto_pozhrat/widgets/cookbook_share_dialog.dart';
 import 'package:chto_pozhrat/widgets/recipe_editor_sheet.dart';
@@ -978,5 +981,157 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Показано: 1 из 5 рецептов'), findsOneWidget);
+  });
+
+  test('Shopping check attribution, simple cloud family codes, and live badge',
+      () async {
+    expect(extractFamilyCode('Код семьи: abcd-efgh — заходи!'), 'ABCD-EFGH');
+    expect(extractFamilyCode('  wxyz-1234-9999 '), 'WXYZ-1234-9999');
+
+    final notifier = FamilyStoreNotifier(skipDiskIo: true);
+    addTearDown(notifier.dispose);
+    final code = await notifier.createCloudFamily();
+    expect(code.length, 9);
+    expect(notifier.state.syncConfig.mode, SyncMode.cloud);
+
+    await notifier.toggleShoppingCheck('auto_test_milk');
+    final flag = notifier.state.shoppingCheckFlags['auto_test_milk'];
+    expect(flag?.checked, isTrue);
+    expect(flag?.checkedBy, contains('Мама'));
+
+    final entries = ShoppingListBuilder.buildForWeek(
+      weekKey: notifier.state.currentWeekKey,
+      includedDays: const {0, 1, 2, 3, 4, 5, 6},
+      mealSlots: const [],
+      recipes: notifier.state.recipes,
+      products: notifier.state.products,
+      manualItems: [
+        ShoppingItem(
+          id: 'auto_test_milk',
+          weekKey: notifier.state.currentWeekKey,
+          name: 'Молоко',
+          category: ProductCategory.dairy,
+          amount: 1000,
+          unit: MeasureUnit.ml,
+          isManual: true,
+        ),
+      ],
+      checkFlags: notifier.state.shoppingCheckFlags,
+      hidePantry: false,
+      isRu: true,
+    );
+    expect(entries.single.isChecked, isTrue);
+    expect(entries.single.checkedBy, contains('Мама'));
+  });
+
+  test('Day-targeted guest scaling updates Thursday only without altering Mon-Wed',
+      () async {
+    final notifier = FamilyStoreNotifier(skipDiskIo: true);
+    // Assign 4-serving borscht on Monday (dayIndex 0) and Thursday (dayIndex 3)
+    await notifier.assignMealSlot(
+      dayIndex: 0,
+      mealType: MealType.lunch,
+      recipeId: 'rec_borscht',
+      servings: 4,
+    );
+    await notifier.assignMealSlot(
+      dayIndex: 3,
+      mealType: MealType.dinner,
+      recipeId: 'rec_chicken_veg_bake',
+      servings: 4,
+    );
+
+    await notifier.setDayServings(dayIndex: 3, perMealServings: 8);
+
+    final mon = notifier.state.mealSlots.firstWhere((s) => s.dayIndex == 0);
+    final thu = notifier.state.mealSlots.firstWhere((s) => s.dayIndex == 3);
+    expect(mon.servings, 4);
+    expect(thu.servings, 8);
+
+    // Idempotent holiday shopping export (4 -> 8 guests replaces without duplicates)
+    await notifier.exportHolidayShoppingItems([
+      (
+        key: 'beef',
+        name: 'Говядина',
+        category: ProductCategory.meat,
+        amount: 800,
+        unit: MeasureUnit.g,
+      ),
+    ]);
+    await notifier.exportHolidayShoppingItems([
+      (
+        key: 'beef',
+        name: 'Говядина',
+        category: ProductCategory.meat,
+        amount: 1600,
+        unit: MeasureUnit.g,
+      ),
+    ]);
+    final activeHolidayItems = notifier.state.shoppingManualItems
+        .where((i) => !i.deleted && i.id.startsWith('hol_'))
+        .toList();
+    expect(activeHolidayItems.length, 1);
+    expect(activeHolidayItems.single.amount, 1600);
+  });
+
+  testWidgets('Recipe note editing, desktop maximize toggle, and local theme color persistence',
+      (tester) async {
+    tester.view.physicalSize = const Size(1280, 860);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    final notifier = FamilyStoreNotifier(
+      skipDiskIo: true,
+      initialMemberSelected: true,
+    );
+    await notifier.setThemeSeedColor(0xFF059669);
+    expect(notifier.state.themeSeedColor, 0xFF059669);
+
+    // Theme seed color remains local when merging remote sync state
+    final merged = mergeFamilyStates(
+      notifier.state,
+      FamilyStoreState(
+        updatedAt: notifier.state.updatedAt + 5000,
+        themeSeedColor: 0xFFBE185D,
+      ),
+    );
+    expect(merged.themeSeedColor, 0xFF059669);
+    expect(
+      AppThemePalette.fromSeed(0xFF059669).accent,
+      isNot(AppThemePalette.fromSeed(0).accent),
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [familyStoreProvider.overrideWith((_) => notifier)],
+        child: const ChtoPozhratApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Open first recipe details dialog
+    await tester.tap(find.text('Домашний борщ на говядине'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('recipe_note_card')), findsOneWidget);
+    expect(find.byKey(const ValueKey('recipe_dialog_maximize')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('recipe_note_edit_btn')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('recipe_note_input')),
+      'Добавить чеснок за 2 минуты до готовности',
+    );
+    await tester.tap(find.byKey(const ValueKey('recipe_note_save_btn')));
+    await tester.pumpAndSettle();
+
+    expect(
+      notifier.state.recipes.firstWhere((r) => r.id == 'rec_borscht').note,
+      'Добавить чеснок за 2 минуты до готовности',
+    );
+
+    await tester.tap(find.byKey(const ValueKey('recipe_dialog_maximize')));
+    await tester.pumpAndSettle();
+    expect(notifier.state.recipeDialogWidth, greaterThan(1000));
   });
 }

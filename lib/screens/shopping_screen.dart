@@ -21,6 +21,24 @@ class ShoppingScreen extends ConsumerStatefulWidget {
 class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
   int _rangeMode = 0; // 0 = full week, 1 = Mon-Wed, 2 = Thu-Sun
   bool _budgetMode = false;
+  late final FamilyStoreNotifier _storeNotifier;
+
+  @override
+  void initState() {
+    super.initState();
+    _storeNotifier = ref.read(familyStoreProvider.notifier);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _storeNotifier.setLiveShoppingActive(true);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _storeNotifier.setLiveShoppingActive(false);
+    super.dispose();
+  }
 
   Set<int> get _days => switch (_rangeMode) {
         1 => {0, 1, 2},
@@ -183,6 +201,60 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
+              if (store.syncConfig.mode != SyncMode.offline &&
+                  store.syncConfig.familyCode.trim().isNotEmpty)
+                InkWell(
+                  key: const ValueKey('shopping_live_badge'),
+                  onTap: notifier.syncBusy ? null : () => notifier.syncNow(),
+                  borderRadius: BorderRadius.circular(999),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: store.syncConfig.lastSyncError.isNotEmpty
+                          ? AppColors.rose.withValues(alpha: 0.14)
+                          : AppColors.emerald.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(
+                        color: store.syncConfig.lastSyncError.isNotEmpty
+                            ? AppColors.rose.withValues(alpha: 0.5)
+                            : AppColors.emerald.withValues(alpha: 0.5),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 7,
+                          height: 7,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: store.syncConfig.lastSyncError.isNotEmpty
+                                ? AppColors.rose
+                                : AppColors.emerald,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          notifier.syncBusy
+                              ? (isRu ? 'Синхр...' : 'Syncing...')
+                              : (isRu ? 'Общий · live' : 'Shared · live'),
+                          maxLines: 1,
+                          softWrap: false,
+                          style: TextStyle(
+                            color: store.syncConfig.lastSyncError.isNotEmpty
+                                ? AppColors.rose
+                                : AppColors.emerald,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               Container(
                 decoration: BoxDecoration(
                   color: const Color(0x0EFFFFFF),
@@ -373,13 +445,21 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
                                             : null,
                                       ),
                                     ),
-                                    if (it.fromRecipes.isNotEmpty)
+                                    if (it.fromRecipes.isNotEmpty ||
+                                        (it.isChecked && it.checkedBy.isNotEmpty))
                                       Text(
-                                        it.fromRecipes.join(', '),
+                                        [
+                                          if (it.isChecked && it.checkedBy.isNotEmpty)
+                                            '✓ ${it.checkedBy}',
+                                          if (it.fromRecipes.isNotEmpty)
+                                            it.fromRecipes.join(', '),
+                                        ].join(' · '),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          color: AppColors.textMuted,
+                                        style: TextStyle(
+                                          color: it.isChecked && it.checkedBy.isNotEmpty
+                                              ? AppColors.emerald
+                                              : AppColors.textMuted,
                                           fontSize: 11.5,
                                         ),
                                       ),

@@ -179,10 +179,10 @@ void main() {
     expect(RegExp(r'^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}$').hasMatch(code), isTrue);
   });
 
-  test('syncPollIntervalFor uses 3 minutes for cloud and 45 seconds for LAN/custom', () {
-    expect(syncPollIntervalFor(SyncMode.cloud), equals(const Duration(minutes: 3)));
-    expect(syncPollIntervalFor(SyncMode.lanClient), equals(const Duration(seconds: 45)));
-    expect(syncPollIntervalFor(SyncMode.remoteServer), equals(const Duration(seconds: 45)));
+  test('syncPollIntervalFor uses 2 minutes for cloud and 30 seconds for LAN/custom', () {
+    expect(syncPollIntervalFor(SyncMode.cloud), equals(const Duration(minutes: 2)));
+    expect(syncPollIntervalFor(SyncMode.lanClient), equals(const Duration(seconds: 30)));
+    expect(syncPollIntervalFor(SyncMode.remoteServer), equals(const Duration(seconds: 30)));
   });
 
   test('LanSyncServer.selectLanIpsFromEntries prioritizes Wi-Fi/hotspot and drops cellular/virtual IPs', () {

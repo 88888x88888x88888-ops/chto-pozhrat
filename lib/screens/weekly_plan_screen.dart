@@ -25,6 +25,223 @@ class WeeklyPlanScreen extends ConsumerStatefulWidget {
 class _WeeklyPlanScreenState extends ConsumerState<WeeklyPlanScreen> {
   int _modeTab = 0; // 0 = Week Menu, 1 = Holiday Feast
 
+  Future<void> _openDayServingsDialog(
+    BuildContext context,
+    FamilyStoreState store,
+    FamilyStoreNotifier notifier,
+    S s, {
+    required int dayIndex,
+    required List<MealSlot> daySlots,
+  }) async {
+    final isRu = store.lang == 'ru';
+    var perMeal = daySlots.isNotEmpty
+        ? (daySlots.first.isLeftover
+            ? daySlots.first.servings
+            : (daySlots.first.servings / daySlots.first.cookForDays.clamp(1, 4))
+                .round())
+        : store.effectiveBaseServings;
+    perMeal = perMeal.clamp(1, 40);
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          backgroundColor: AppThemePalette.of(ctx).cardElevated,
+          title: Text(
+            isRu
+                ? '👥 Порции на ${s.weekdayShort(dayIndex)}'
+                : '👥 Servings for ${s.weekdayShort(dayIndex)}',
+            style: const TextStyle(color: AppColors.textTitle, fontSize: 16),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                isRu
+                    ? 'Пересчитаются только блюда этого дня и список покупок «Чё купила?» — остальные дни недели не изменятся.'
+                    : 'Only this day\'s meals and the Shopping List will update — other days stay untouched.',
+                style: const TextStyle(
+                  color: AppColors.textMeta,
+                  fontSize: 12.5,
+                  height: 1.35,
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  IconButton(
+                    key: const ValueKey('day_servings_minus'),
+                    onPressed: perMeal > 1
+                        ? () => setLocal(() => perMeal--)
+                        : null,
+                    icon: const Icon(Icons.remove_circle_outline_rounded),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    '$perMeal ${s.servingsWord}',
+                    style: const TextStyle(
+                      color: AppColors.cyan,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton(
+                    key: const ValueKey('day_servings_plus'),
+                    onPressed: perMeal < 40
+                        ? () => setLocal(() => perMeal++)
+                        : null,
+                    icon: const Icon(Icons.add_circle_outline_rounded),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                alignment: WrapAlignment.center,
+                children: [
+                  for (final quick in [2, 4, 6, 8, 10])
+                    FilterChipPill(
+                      label: '$quick',
+                      active: perMeal == quick,
+                      onTap: () => setLocal(() => perMeal = quick),
+                    ),
+                ],
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: Text(s.cancel),
+            ),
+            FilledButton(
+              key: const ValueKey('day_servings_apply'),
+              onPressed: () async {
+                await notifier.setDayServings(
+                  dayIndex: dayIndex,
+                  perMealServings: perMeal,
+                );
+                if (!ctx.mounted) return;
+                Navigator.of(ctx).pop();
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      isRu
+                          ? 'Порции на ${s.weekdayShort(dayIndex)} обновлены: $perMeal ${s.servingsWord}'
+                          : '${s.weekdayShort(dayIndex)} servings updated: $perMeal',
+                    ),
+                  ),
+                );
+              },
+              child: Text(isRu ? 'Применить к этому дню' : 'Apply to this day'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _changeGlobalGuests(
+    BuildContext context,
+    FamilyStoreState store,
+    FamilyStoreNotifier notifier,
+    S s,
+    int nextExtraGuests,
+  ) async {
+    final clamped = nextExtraGuests.clamp(0, 20);
+    await notifier.setExtraGuestServings(clamped);
+
+    final weekSlots = store.mealSlots
+        .where((sl) => !sl.deleted && sl.weekKey == store.currentWeekKey)
+        .toList();
+    if (weekSlots.isEmpty || !context.mounted) return;
+
+    final isRu = store.lang == 'ru';
+    final nextTotal = (store.familyBaseServings + clamped).clamp(1, 40);
+    final activeDays = {for (final sl in weekSlots) sl.dayIndex};
+    final selectedDays = <int>{};
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          backgroundColor: AppThemePalette.of(ctx).cardElevated,
+          title: Text(
+            isRu
+                ? 'Стало $nextTotal ${s.servingsWord} — пересчитать уже добавленные блюда?'
+                : 'Now $nextTotal ${s.servingsWord} — update existing meals?',
+            style: const TextStyle(color: AppColors.textTitle, fontSize: 16),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                isRu
+                    ? 'Выберите дни, в которые придут гости (остальные дни останутся как раньше):'
+                    : 'Pick the days guests are expected (other days keep current servings):',
+                style: const TextStyle(
+                  color: AppColors.textMeta,
+                  fontSize: 12.5,
+                  height: 1.35,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (var d = 0; d < 7; d++)
+                    if (activeDays.contains(d))
+                      FilterChipPill(
+                        label: s.weekdayShort(d),
+                        active: selectedDays.contains(d),
+                        onTap: () => setLocal(() {
+                          if (!selectedDays.add(d)) {
+                            selectedDays.remove(d);
+                          }
+                        }),
+                      ),
+                ],
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: Text(isRu ? 'Только для новых' : 'New meals only'),
+            ),
+            TextButton(
+              onPressed: () async {
+                await notifier.applyServingsToDays(activeDays, nextTotal);
+                if (ctx.mounted) Navigator.of(ctx).pop();
+              },
+              child: Text(isRu ? 'Всю неделю' : 'Whole week'),
+            ),
+            if (selectedDays.isNotEmpty)
+              FilledButton(
+                onPressed: () async {
+                  await notifier.applyServingsToDays(selectedDays, nextTotal);
+                  if (ctx.mounted) Navigator.of(ctx).pop();
+                },
+                child: Text(
+                  isRu
+                      ? 'Выбранные (${selectedDays.length})'
+                      : 'Selected (${selectedDays.length})',
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _pickRecipeForSlot(
     BuildContext context,
     FamilyStoreState store,
@@ -339,21 +556,23 @@ class _WeeklyPlanScreenState extends ConsumerState<WeeklyPlanScreen> {
           );
         }
       }
-      for (final item in agg.values) {
-        await notifier.addManualShoppingItem(
-          name: item.name,
-          category: item.cat,
-          amount: double.parse(item.amount.toStringAsFixed(1)),
-          unit: item.unit,
-        );
-      }
+      await notifier.exportHolidayShoppingItems([
+        for (final entry in agg.entries)
+          (
+            key: entry.key.replaceAll(RegExp(r'[^a-zA-Z0-9_а-яА-Я]'), '_'),
+            name: entry.value.name,
+            category: entry.value.cat,
+            amount: double.parse(entry.value.amount.toStringAsFixed(1)),
+            unit: entry.value.unit,
+          ),
+      ]);
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
             isRu
-                ? 'Добавлено ${agg.length} позиций в «Чё купила?» (на ${plan.totalGuests} чел.)'
-                : 'Added ${agg.length} items to Shopping List (for ${plan.totalGuests} guests)',
+                ? 'Список покупок обновлён: ${agg.length} поз. на ${plan.totalGuests} чел. (без дублей)'
+                : 'Shopping list updated: ${agg.length} items for ${plan.totalGuests} guests',
           ),
         ),
       );
@@ -936,7 +1155,11 @@ class _WeeklyPlanScreenState extends ConsumerState<WeeklyPlanScreen> {
                       ),
                       IconButton(
                         onPressed: store.extraGuestServings > 0
-                            ? () => notifier.setExtraGuestServings(
+                            ? () => _changeGlobalGuests(
+                                  context,
+                                  store,
+                                  notifier,
+                                  s,
                                   store.extraGuestServings - 1,
                                 )
                             : null,
@@ -944,7 +1167,11 @@ class _WeeklyPlanScreenState extends ConsumerState<WeeklyPlanScreen> {
                         visualDensity: VisualDensity.compact,
                       ),
                       IconButton(
-                        onPressed: () => notifier.setExtraGuestServings(
+                        onPressed: () => _changeGlobalGuests(
+                          context,
+                          store,
+                          notifier,
+                          s,
                           store.extraGuestServings + 1,
                         ),
                         icon: const Icon(Icons.add_rounded, size: 16),
@@ -1115,6 +1342,46 @@ class _WeeklyPlanScreenState extends ConsumerState<WeeklyPlanScreen> {
                             ),
                           ),
                           const SizedBox(width: 8),
+                          Tooltip(
+                            message: isRu
+                                ? 'Порции / гости только на этот день'
+                                : 'Servings / guests for this day only',
+                            child: InkWell(
+                              key: ValueKey('day_servings_btn_$d'),
+                              onTap: () => _openDayServingsDialog(
+                                context,
+                                store,
+                                notifier,
+                                s,
+                                dayIndex: d,
+                                daySlots: daySlots,
+                              ),
+                              borderRadius: BorderRadius.circular(8),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0x14FFFFFF),
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(color: AppColors.border),
+                                ),
+                                child: Text(
+                                  '👥 ${daySlots.isNotEmpty ? (daySlots.first.isLeftover ? daySlots.first.servings : (daySlots.first.servings / daySlots.first.cookForDays.clamp(1, 4)).round()) : store.effectiveBaseServings}',
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  style: const TextStyle(
+                                    color: AppColors.textBody,
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    fontFeatures: [FontFeature.tabularFigures()],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
                           Tooltip(
                             message: isRu ? 'Добавить блюдо на день' : 'Add dish to day',
                             child: InkWell(

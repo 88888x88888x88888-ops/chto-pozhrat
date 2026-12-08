@@ -796,30 +796,40 @@ class ShoppingItem {
 class ShoppingCheckFlag {
   final String id;
   final bool checked;
+  final String checkedBy;
   final int updatedAt;
 
   const ShoppingCheckFlag({
     required this.id,
     required this.checked,
+    this.checkedBy = '',
     required this.updatedAt,
   });
 
-  ShoppingCheckFlag copyWith({String? id, bool? checked, int? updatedAt}) =>
+  ShoppingCheckFlag copyWith({
+    String? id,
+    bool? checked,
+    String? checkedBy,
+    int? updatedAt,
+  }) =>
       ShoppingCheckFlag(
         id: id ?? this.id,
         checked: checked ?? this.checked,
+        checkedBy: checkedBy ?? this.checkedBy,
         updatedAt: updatedAt ?? this.updatedAt,
       );
 
   Map<String, dynamic> toJson() => {
         'id': id,
         'checked': checked,
+        'checkedBy': checkedBy,
         'updatedAt': updatedAt,
       };
 
   factory ShoppingCheckFlag.fromJson(Map<String, dynamic> m) => ShoppingCheckFlag(
         id: (m['id'] as String?) ?? '',
         checked: (m['checked'] as bool?) ?? false,
+        checkedBy: (m['checkedBy'] as String?) ?? '',
         updatedAt: (m['updatedAt'] as num?)?.toInt() ?? 0,
       );
 }
@@ -1115,6 +1125,9 @@ class FamilyStoreState {
   final Map<String, ShoppingCheckFlag> shoppingCheckFlags;
   final List<WeightEntry> weightLog;
   final SyncConfig syncConfig;
+  final int themeSeedColor;
+  final double recipeDialogWidth;
+  final double recipeDialogHeight;
   final int updatedAt;
 
   const FamilyStoreState({
@@ -1141,6 +1154,9 @@ class FamilyStoreState {
     this.shoppingCheckFlags = const {},
     this.weightLog = const [],
     this.syncConfig = const SyncConfig(),
+    this.themeSeedColor = 0,
+    this.recipeDialogWidth = 0,
+    this.recipeDialogHeight = 0,
     this.updatedAt = 0,
   });
 
@@ -1174,6 +1190,9 @@ class FamilyStoreState {
     Map<String, ShoppingCheckFlag>? shoppingCheckFlags,
     List<WeightEntry>? weightLog,
     SyncConfig? syncConfig,
+    int? themeSeedColor,
+    double? recipeDialogWidth,
+    double? recipeDialogHeight,
     int? updatedAt,
   }) =>
       FamilyStoreState(
@@ -1200,6 +1219,9 @@ class FamilyStoreState {
         shoppingCheckFlags: shoppingCheckFlags ?? this.shoppingCheckFlags,
         weightLog: weightLog ?? this.weightLog,
         syncConfig: syncConfig ?? this.syncConfig,
+        themeSeedColor: themeSeedColor ?? this.themeSeedColor,
+        recipeDialogWidth: recipeDialogWidth ?? this.recipeDialogWidth,
+        recipeDialogHeight: recipeDialogHeight ?? this.recipeDialogHeight,
         updatedAt: updatedAt ?? this.updatedAt,
       );
 
@@ -1235,6 +1257,9 @@ class FamilyStoreState {
         'lastUpdateCheckTs': lastUpdateCheckTs,
         'cookbookViewMode': cookbookViewMode.name,
         'syncConfig': syncConfig.toJson(),
+        'themeSeedColor': themeSeedColor,
+        'recipeDialogWidth': recipeDialogWidth,
+        'recipeDialogHeight': recipeDialogHeight,
       };
 
   String toPrettyJson() => const JsonEncoder.withIndent('  ').convert(toJson());
@@ -1302,6 +1327,9 @@ class FamilyStoreState {
       syncConfig: m['syncConfig'] is Map<String, dynamic>
           ? SyncConfig.fromJson(m['syncConfig'] as Map<String, dynamic>)
           : const SyncConfig(),
+      themeSeedColor: (m['themeSeedColor'] as num?)?.toInt() ?? 0,
+      recipeDialogWidth: (m['recipeDialogWidth'] as num?)?.toDouble() ?? 0,
+      recipeDialogHeight: (m['recipeDialogHeight'] as num?)?.toDouble() ?? 0,
       updatedAt: (m['updatedAt'] as num?)?.toInt() ?? 0,
     );
   }

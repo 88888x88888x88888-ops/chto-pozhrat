@@ -98,18 +98,19 @@ class _AppShellState extends ConsumerState<AppShell> {
     final syncActive = store.syncConfig.mode != SyncMode.offline;
     final isWindowsDesktop =
         !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
+    final palette = AppThemePalette.of(context);
 
     return Container(
       decoration: isWindowsDesktop
           ? BoxDecoration(
-              color: AppColors.desktopGlassVeil,
+              color: palette.desktopGlassVeil,
               border: Border.all(color: const Color(0x1EFFFFFF)),
             )
-          : const BoxDecoration(
+          : BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [AppColors.mobileBgTop, AppColors.mobileBgBottom],
+                colors: [palette.mobileBgTop, palette.mobileBgBottom],
               ),
             ),
       child: Scaffold(
