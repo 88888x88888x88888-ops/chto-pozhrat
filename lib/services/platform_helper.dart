@@ -88,7 +88,7 @@ class PlatformHelper {
           followRedirects: true,
           responseType: ResponseType.bytes,
           headers: const {
-            'User-Agent': 'chto-pozhrat/1.4.1',
+            'User-Agent': 'chto-pozhrat/1.5.0',
           },
         ),
       );

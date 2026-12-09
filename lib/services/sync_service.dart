@@ -147,16 +147,21 @@ class LanSyncServer {
   final Future<FamilyStoreState> Function(FamilyStoreState incoming) _onMerge;
   final String Function() _readFamilyCode;
   final Future<Directory> Function()? _resolvePhotosDir;
+  final Future<ShoppingCheckFlag> Function(ShoppingCheckFlag flag)?
+      _onShoppingCheck;
+  final Set<WebSocket> _wsClients = <WebSocket>{};
 
   LanSyncServer({
     required FamilyStoreState Function() readState,
     required Future<FamilyStoreState> Function(FamilyStoreState incoming) onMerge,
     required String Function() readFamilyCode,
     Future<Directory> Function()? resolvePhotosDir,
+    Future<ShoppingCheckFlag> Function(ShoppingCheckFlag flag)? onShoppingCheck,
   })  : _readState = readState,
         _onMerge = onMerge,
         _readFamilyCode = readFamilyCode,
-        _resolvePhotosDir = resolvePhotosDir;
+        _resolvePhotosDir = resolvePhotosDir,
+        _onShoppingCheck = onShoppingCheck;
 
   Future<Directory> _sharedPhotosDir() async {
     final base = _resolvePhotosDir != null
@@ -218,6 +223,12 @@ class LanSyncServer {
   }
 
   Future<void> stop() async {
+    for (final ws in _wsClients.toList()) {
+      try {
+        await ws.close();
+      } catch (_) {}
+    }
+    _wsClients.clear();
     final s = _server;
     _server = null;
     if (s != null) {
@@ -225,9 +236,89 @@ class LanSyncServer {
     }
   }
 
+  void broadcastShoppingCheck(ShoppingCheckFlag flag) {
+    if (_wsClients.isEmpty) return;
+    final frame = jsonEncode({
+      'type': 'shopping_check',
+      'itemKey': flag.id,
+      'checked': flag.checked,
+      'checkedBy': flag.checkedBy,
+      'updatedAt': flag.updatedAt,
+    });
+    for (final ws in _wsClients.toList()) {
+      try {
+        ws.add(frame);
+      } catch (_) {
+        _wsClients.remove(ws);
+      }
+    }
+  }
+
   Future<void> _handleRequest(HttpRequest req) async {
     try {
+      if (req.method == 'GET' && req.uri.path == '/api/shopping/ws') {
+        final configuredCode = _readFamilyCode().trim();
+        final token = (req.uri.queryParameters['token'] ?? '').trim().toLowerCase();
+        if (configuredCode.isEmpty || token != hashFamilyCode(configuredCode)) {
+          req.response.headers.set('Content-Type', 'application/json; charset=utf-8');
+          req.response.statusCode = 401;
+          req.response.write(jsonEncode({'ok': false, 'error': 'Invalid token'}));
+          await req.response.close();
+          return;
+        }
+        final ws = await WebSocketTransformer.upgrade(req);
+        _wsClients.add(ws);
+        ws.listen(
+          (msg) {
+            if (msg == 'ping') {
+              try {
+                ws.add('pong');
+              } catch (_) {}
+            }
+          },
+          onDone: () => _wsClients.remove(ws),
+          onError: (_) => _wsClients.remove(ws),
+          cancelOnError: true,
+        );
+        return;
+      }
+
       req.response.headers.set('Content-Type', 'application/json; charset=utf-8');
+
+      if (req.method == 'POST' && req.uri.path == '/api/shopping/check') {
+        if (!await _requireAuth(req)) return;
+        final bodyStr = await utf8.decoder.bind(req).join();
+        final decoded = jsonDecode(bodyStr);
+        if (decoded is! Map<String, dynamic>) {
+          req.response.statusCode = 400;
+          req.response.write(jsonEncode({'ok': false, 'error': 'Invalid JSON'}));
+          await req.response.close();
+          return;
+        }
+        final itemKey = ('${decoded['itemKey'] ?? decoded['id'] ?? ''}').trim();
+        if (itemKey.isEmpty) {
+          req.response.statusCode = 400;
+          req.response.write(jsonEncode({'ok': false, 'error': 'Missing itemKey'}));
+          await req.response.close();
+          return;
+        }
+        final incoming = ShoppingCheckFlag(
+          id: itemKey,
+          checked: decoded['checked'] == true,
+          checkedBy: ('${decoded['checkedBy'] ?? ''}').trim(),
+          updatedAt: (decoded['updatedAt'] as num?)?.toInt() ??
+              DateTime.now().millisecondsSinceEpoch,
+        );
+        final resolved =
+            _onShoppingCheck != null ? await _onShoppingCheck(incoming) : incoming;
+        broadcastShoppingCheck(resolved);
+        req.response.statusCode = 200;
+        req.response.write(
+          jsonEncode({'ok': true, 'flag': resolved.toJson(), 'pushed': true}),
+        );
+        await req.response.close();
+        return;
+      }
 
       if (req.method == 'GET' && req.uri.path == '/api/health') {
         req.response.statusCode = 200;
@@ -502,10 +593,59 @@ class SyncClient {
                 connectTimeout: const Duration(seconds: 10),
                 receiveTimeout: const Duration(seconds: 15),
                 headers: const {
-                  'User-Agent': 'chto-pozhrat/1.4.1',
+                  'User-Agent': 'chto-pozhrat/1.5.0',
                 },
               ),
             );
+
+  static String normalizeBaseUrl(String baseUrl) {
+    var cleanUrl = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    if (cleanUrl.isEmpty) return '';
+    if (!cleanUrl.startsWith('http://') && !cleanUrl.startsWith('https://')) {
+      cleanUrl = 'http://$cleanUrl';
+    }
+    return cleanUrl;
+  }
+
+  static String buildShoppingWsUrl(String baseUrl, String familyCode) {
+    final cleanUrl = normalizeBaseUrl(baseUrl);
+    final code = familyCode.trim();
+    if (cleanUrl.isEmpty || code.isEmpty) return '';
+    final wsBase = cleanUrl.startsWith('https://')
+        ? 'wss://${cleanUrl.substring('https://'.length)}'
+        : 'ws://${cleanUrl.substring('http://'.length)}';
+    return '$wsBase/api/shopping/ws?token=${hashFamilyCode(code)}';
+  }
+
+  Future<bool> sendShoppingCheckSignal({
+    required String baseUrl,
+    required String familyCode,
+    required ShoppingCheckFlag flag,
+  }) async {
+    final cleanUrl = normalizeBaseUrl(baseUrl);
+    final code = familyCode.trim();
+    if (cleanUrl.isEmpty || code.isEmpty) return false;
+    try {
+      final resp = await _dio.post<Map<String, dynamic>>(
+        '$cleanUrl/api/shopping/check',
+        data: {
+          'itemKey': flag.id,
+          'checked': flag.checked,
+          'checkedBy': flag.checkedBy,
+          'updatedAt': flag.updatedAt,
+        },
+        options: Options(
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Family-Token': hashFamilyCode(code),
+          },
+        ),
+      );
+      return resp.statusCode == 200 && resp.data?['ok'] == true;
+    } catch (_) {
+      return false;
+    }
+  }
 
   Future<List<Recipe>> syncLocalPhotosToEndpoint({
     required String baseUrl,

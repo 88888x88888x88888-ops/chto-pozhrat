@@ -12,10 +12,12 @@
 | :---: | :---: |
 | <img src="assets/screenshot-main-ru.png" alt="Что пожрать? — Windows Desktop (RU)" width="560" /> | <img src="assets/screenshot-android-ru.png" alt="Что пожрать? — Android (RU)" width="220" /> |
 
-### Основные возможности (v1.4.1)
+### Основные возможности (v1.5.0)
 
-- **Что нового в v1.4.1 / v1.4.0:**
-  - **Удобный ввод и смена кода семьи:** исправлено удаление старого кода семьи, добавлены кнопки очистки и вставки из буфера обмена, а также устранена гонка при переключении в новую семью.
+- **Что нового в v1.5.0:**
+  - **Обмен книгами рецептов с фото по коду (`BOOK-XXXX`), по ссылке и через общий Каталог:** публикация книг в облако Cloudflare Workers + D1 с автоматической выдачей короткого номера `BOOK-XXXX`, витриной `/book/BOOK-XXXX` для постов в Threads, загрузкой по ссылкам **Яндекс.Диска / Google Диска / GitHub / HTTPS** (`.chtobook.json`, `.docx`, `.txt`) и встроенной вкладкой **«Каталог книг»** с поиском.
+  - **Мгновенная событийная синхронизация покупок («Чё купила?»):** при открытии вкладки покупок выполняется однократная автосинхронизация, а каждая отметка рассылается семье мгновенным WebSocket-сигналом через `FamilySignalHub` без постоянного 4-секундного опроса.
+  - **Исправление ввода и смены кода семьи (v1.4.1):** кнопки очистки и вставки, корректное обновление кода без возврата старого значения.
   - **Живой общий список покупок (`live`) и быстрая облачная синхронизация:** автообновление списка каждые 4 секунды пока открыт экран покупок, отметка кто купил позицию (`✓ имя`), создание или вход в семью по 6-значному коду без лишних настроек.
   - **Точечный пересчёт порций по дням:** настройка гостей на любой конкретный день недели (например, только на четверг) без пересчёта всей недели и экспорт праздничного меню в покупки без дублей.
   - **Импорт семейных книг из Word (`.docx`) / `.txt` / `.md`:** встроенный парсер с фото из `word/media/` и предпросмотром рецептов перед добавлением.
@@ -72,10 +74,12 @@ flutter build apk --release
 
 **Что пожрать?** (*"What's to Eat?"*) is a cross-platform (**Windows Desktop + Android**) **shell for your personal family cookbook**, multi-week & **3-day Holiday Feast planner** with guest allergen filtering and **30% budget swaps**, **KBJU / weight-loss tracker**, and an aisle-grouped shopping checklist, styled in **Frosted Translucent Glass (`RU | EN`)**.
 
-### Key Features (v1.4.1)
+### Key Features (v1.5.0)
 
-- **New in v1.4.1 / v1.4.0:**
-  - **Smooth family code editing & switching:** fixed old family code snap-back when clearing the input field, added clear & clipboard paste buttons, and eliminated stale-state overwrite when joining a new family.
+- **New in v1.5.0:**
+  - **Cloud cookbook sharing (`BOOK-XXXX`), URL import & public Catalog:** publish cookbooks with deduplicated photos to Cloudflare Workers + D1 for a short `BOOK-XXXX` code and `/book/BOOK-XXXX` Threads preview card, import from **Yandex Disk / Google Drive / GitHub / HTTPS** links (`.chtobook.json`, `.docx`, `.txt`), or browse the built-in **Community Catalog**.
+  - **Event-driven shopping list sync:** syncs once on opening the Shopping tab, then pushes checkbox toggles across all family devices immediately via WebSocket (`FamilySignalHub`) without constant 4-second full polling.
+  - **Smooth family code editing & switching (v1.4.1):** fixed old family code snap-back when clearing the input field, added clear & clipboard paste buttons, and eliminated stale-state overwrite when joining a new family.
   - **Live shared shopping list & simpler cloud family sync:** 4-second live polling while viewing the Shopping tab, member attribution (`✓ name`), and instant 6-character family code creation/join.
   - **Day-targeted guest scaling:** Adjust servings for individual weekdays (e.g., Thursday guests only) without overwriting the rest of the week, plus duplicate-free Holiday Feast shopping export.
   - **Word (`.docx`) / `.txt` / `.md` cookbook import:** Offline importer supporting embedded `word/media/` photos and selective recipe preview.

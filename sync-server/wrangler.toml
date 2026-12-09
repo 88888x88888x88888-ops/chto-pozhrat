@@ -12,3 +12,11 @@ enabled = true
 binding = "FAMILY_SYNC_DB"
 database_name = "chto-pozhrat-sync-db"
 database_id = "57ebf8af-2579-400e-a721-06770d4b3e53"
+
+[[durable_objects.bindings]]
+name = "FAMILY_SIGNAL_HUB"
+class_name = "FamilySignalHub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["FamilySignalHub"]

@@ -362,6 +362,8 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
         initialTab: initialTab,
         onImport: (pack, ids) =>
             notifier.importCookbookPack(pack, selectedRecipeIds: ids),
+        onSavePublishedBook: notifier.savePublishedBook,
+        onRemovePublishedBook: notifier.removePublishedBook,
         onOpenSupporter: () => _openSupporterDialog(store),
       ),
     );

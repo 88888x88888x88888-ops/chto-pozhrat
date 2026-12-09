@@ -167,13 +167,16 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
   Timer? _syncDebounceTimer;
   Timer? _autoUpdateTimer;
   Timer? _startupSyncTimer;
-  Timer? _liveShoppingTimer;
+  WebSocket? _shoppingWs;
+  StreamSubscription? _shoppingWsSub;
+  Timer? _wsReconnectTimer;
   bool _liveShoppingActive = false;
   bool _initialized = false;
   final bool _skipDiskIo;
 
   AppUpdateInfo? availableUpdate;
   bool syncBusy = false;
+  bool shoppingLiveConnected = false;
   List<String> lanIps = const [];
   bool get isLanHubRunning => _lanServer.isRunning;
   int get activeLanPort =>
@@ -202,6 +205,7 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
         final appDir = await PlatformHelper.resolveAppDataDir();
         return Directory(p.join(appDir.path, 'photos'));
       },
+      onShoppingCheck: _handleIncomingShoppingCheck,
     );
   }
 
@@ -308,9 +312,131 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
     _syncDebounceTimer?.cancel();
     _autoUpdateTimer?.cancel();
     _startupSyncTimer?.cancel();
-    _liveShoppingTimer?.cancel();
+    _disconnectShoppingSignalWs();
     unawaited(_lanServer.stop());
     super.dispose();
+  }
+
+  void _disconnectShoppingSignalWs() {
+    _wsReconnectTimer?.cancel();
+    _wsReconnectTimer = null;
+    unawaited(_shoppingWsSub?.cancel());
+    _shoppingWsSub = null;
+    final ws = _shoppingWs;
+    _shoppingWs = null;
+    if (ws != null) {
+      unawaited(ws.close());
+    }
+    shoppingLiveConnected = false;
+  }
+
+  Future<ShoppingCheckFlag> _handleIncomingShoppingCheck(
+    ShoppingCheckFlag incoming,
+  ) async {
+    final prev = state.shoppingCheckFlags[incoming.id];
+    if (prev != null && prev.updatedAt > incoming.updatedAt) {
+      return prev;
+    }
+    final nextFlags = Map<String, ShoppingCheckFlag>.from(state.shoppingCheckFlags)
+      ..[incoming.id] = incoming;
+    final nextUpdated =
+        incoming.updatedAt > state.updatedAt ? incoming.updatedAt : state.updatedAt;
+    if (mounted) {
+      state = state.copyWith(
+        shoppingCheckFlags: nextFlags,
+        updatedAt: nextUpdated,
+      );
+    }
+    await _persist();
+    return incoming;
+  }
+
+  void _applyRemoteShoppingCheckFrame(dynamic rawData) {
+    if (rawData is! String) return;
+    try {
+      final decoded = jsonDecode(rawData);
+      if (decoded is! Map<String, dynamic>) return;
+      if (decoded['type'] != 'shopping_check') return;
+      final itemKey = ('${decoded['itemKey'] ?? decoded['id'] ?? ''}').trim();
+      if (itemKey.isEmpty) return;
+      final flag = ShoppingCheckFlag(
+        id: itemKey,
+        checked: decoded['checked'] == true,
+        checkedBy: ('${decoded['checkedBy'] ?? ''}').trim(),
+        updatedAt: (decoded['updatedAt'] as num?)?.toInt() ?? _nowMs(),
+      );
+      unawaited(_handleIncomingShoppingCheck(flag));
+    } catch (_) {}
+  }
+
+  Future<void> _connectShoppingSignalWs() async {
+    if (_skipDiskIo || !_liveShoppingActive || !mounted) return;
+    final cfg = state.syncConfig;
+    if (cfg.mode == SyncMode.lanHub) {
+      shoppingLiveConnected = true;
+      if (mounted) state = state.copyWith();
+      return;
+    }
+    if (cfg.mode != SyncMode.cloud &&
+        cfg.mode != SyncMode.lanClient &&
+        cfg.mode != SyncMode.remoteServer) {
+      return;
+    }
+    if (cfg.familyCode.trim().isEmpty) return;
+    final endpoint = resolveSyncEndpointUrl(cfg);
+    final wsUrl = SyncClient.buildShoppingWsUrl(endpoint, cfg.familyCode);
+    if (wsUrl.isEmpty) return;
+
+    _disconnectShoppingSignalWs();
+    try {
+      final ws = await WebSocket.connect(wsUrl).timeout(const Duration(seconds: 8));
+      if (!_liveShoppingActive || !mounted) {
+        unawaited(ws.close());
+        return;
+      }
+      _shoppingWs = ws;
+      shoppingLiveConnected = true;
+      state = state.copyWith();
+      _shoppingWsSub = ws.listen(
+        _applyRemoteShoppingCheckFrame,
+        onDone: _onShoppingWsClosed,
+        onError: (_) => _onShoppingWsClosed(),
+        cancelOnError: true,
+      );
+    } catch (_) {
+      shoppingLiveConnected = false;
+      if (mounted) state = state.copyWith();
+      _scheduleWsReconnect();
+    }
+  }
+
+  void _onShoppingWsClosed() {
+    _shoppingWsSub = null;
+    _shoppingWs = null;
+    shoppingLiveConnected = false;
+    if (mounted) state = state.copyWith();
+    _scheduleWsReconnect();
+  }
+
+  void _scheduleWsReconnect() {
+    if (!_liveShoppingActive || _skipDiskIo || !mounted) return;
+    _wsReconnectTimer?.cancel();
+    _wsReconnectTimer = Timer(const Duration(seconds: 5), () {
+      unawaited(_connectShoppingSignalWs());
+    });
+  }
+
+  Future<void> _sendShoppingCheckOrFallback(ShoppingCheckFlag flag) async {
+    final cfg = state.syncConfig;
+    final endpoint = resolveSyncEndpointUrl(cfg);
+    final ok = await _syncClient.sendShoppingCheckSignal(
+      baseUrl: endpoint,
+      familyCode: cfg.familyCode,
+      flag: flag,
+    );
+    if (!ok && mounted) {
+      _scheduleFastSync();
+    }
   }
 
   void _scheduleDebouncedSync() {
@@ -332,24 +458,26 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
   void setLiveShoppingActive(bool active) {
     if (_liveShoppingActive == active) return;
     _liveShoppingActive = active;
-    _liveShoppingTimer?.cancel();
-    _liveShoppingTimer = null;
-    if (!active) return;
-
-    final mode = state.syncConfig.mode;
-    if (mode != SyncMode.cloud &&
-        mode != SyncMode.lanClient &&
-        mode != SyncMode.remoteServer) {
+    if (!active) {
+      _disconnectShoppingSignalWs();
       return;
     }
+
+    final mode = state.syncConfig.mode;
+    if (mode == SyncMode.offline) return;
     if (state.syncConfig.familyCode.trim().isEmpty) return;
 
-    unawaited(syncNow());
-    _liveShoppingTimer = Timer.periodic(const Duration(seconds: 4), (_) {
-      if (!syncBusy) {
-        unawaited(syncNow());
-      }
-    });
+    if (mode == SyncMode.lanHub) {
+      shoppingLiveConnected = true;
+      if (mounted) state = state.copyWith();
+      return;
+    }
+
+    // Event-driven: sync once on opening «Чё купила?», then listen to WebSocket check push signals.
+    if (!_skipDiskIo) {
+      unawaited(syncNow());
+      unawaited(_connectShoppingSignalWs());
+    }
   }
 
   Future<void> _persist() async {
@@ -899,7 +1027,7 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
     return items.length;
   }
 
-  Future<void> toggleShoppingCheck(String key) {
+  Future<void> toggleShoppingCheck(String key) async {
     final now = _nowMs();
     final prev = state.shoppingCheckFlags[key]?.checked ?? false;
     final nextChecked = !prev;
@@ -912,14 +1040,29 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
     final byLabel = nextChecked
         ? '${activeMember.emoji} ${activeMember.name}'.trim()
         : '';
+    final newFlag = ShoppingCheckFlag(
+      id: key,
+      checked: nextChecked,
+      checkedBy: byLabel,
+      updatedAt: now,
+    );
     final nextFlags = Map<String, ShoppingCheckFlag>.from(state.shoppingCheckFlags)
-      ..[key] = ShoppingCheckFlag(
-        id: key,
-        checked: nextChecked,
-        checkedBy: byLabel,
-        updatedAt: now,
-      );
-    return _commit(state.copyWith(shoppingCheckFlags: nextFlags), fastSync: true);
+      ..[key] = newFlag;
+    await _commit(
+      state.copyWith(shoppingCheckFlags: nextFlags),
+      triggerSync: false,
+    );
+
+    if (_skipDiskIo) return;
+    final cfg = state.syncConfig;
+    if (cfg.familyCode.trim().isEmpty) return;
+    if (cfg.mode == SyncMode.lanHub) {
+      _lanServer.broadcastShoppingCheck(newFlag);
+    } else if (cfg.mode == SyncMode.cloud ||
+        cfg.mode == SyncMode.lanClient ||
+        cfg.mode == SyncMode.remoteServer) {
+      unawaited(_sendShoppingCheckOrFallback(newFlag));
+    }
   }
 
   Future<void> addManualShoppingItem({
@@ -1481,6 +1624,32 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
       ),
     );
     return changedCount;
+  }
+
+  Future<void> savePublishedBook(PublishedCookbookRecord record) {
+    final next = [
+      record,
+      for (final b in state.publishedBooks)
+        if (b.code.toUpperCase() != record.code.toUpperCase()) b,
+    ];
+    return _commit(
+      state.copyWith(publishedBooks: next),
+      bumpSharedTs: false,
+      triggerSync: false,
+    );
+  }
+
+  Future<void> removePublishedBook(String code) {
+    final norm = code.trim().toUpperCase();
+    final next = [
+      for (final b in state.publishedBooks)
+        if (b.code.toUpperCase() != norm) b,
+    ];
+    return _commit(
+      state.copyWith(publishedBooks: next),
+      bumpSharedTs: false,
+      triggerSync: false,
+    );
   }
 }
 

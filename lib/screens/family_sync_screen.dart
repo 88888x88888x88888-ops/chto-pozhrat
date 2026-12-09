@@ -978,6 +978,8 @@ class _FamilySyncScreenState extends ConsumerState<FamilySyncScreen> {
                             pack,
                             selectedRecipeIds: ids,
                           ),
+                          onSavePublishedBook: notifier.savePublishedBook,
+                          onRemovePublishedBook: notifier.removePublishedBook,
                           onOpenSupporter: () => showDialog(
                             context: context,
                             builder: (_) => SupporterDialog(

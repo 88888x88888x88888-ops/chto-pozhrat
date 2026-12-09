@@ -240,7 +240,9 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
                         Text(
                           notifier.syncBusy
                               ? (isRu ? 'Синхр...' : 'Syncing...')
-                              : (isRu ? 'Общий · live' : 'Shared · live'),
+                              : notifier.shoppingLiveConnected
+                                  ? (isRu ? 'Онлайн · сигналы' : 'Live push')
+                                  : (isRu ? 'Общий список' : 'Shared list'),
                           maxLines: 1,
                           softWrap: false,
                           style: TextStyle(

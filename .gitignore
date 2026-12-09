@@ -47,6 +47,7 @@ app.*.map.json
 /cookbooks/
 /sync-server/data/
 /sync-server/node_modules/
+/sync-server/.wrangler/
 
 # Widget Preview related
 .widget_preview/

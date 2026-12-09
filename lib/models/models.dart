@@ -1101,6 +1101,78 @@ class HolidayPlan {
       );
 }
 
+class PublishedCookbookRecord {
+  final String code;
+  final String editToken;
+  final String title;
+  final String authorName;
+  final String description;
+  final int recipeCount;
+  final bool isPublic;
+  final String shareUrl;
+  final int updatedAt;
+
+  const PublishedCookbookRecord({
+    required this.code,
+    required this.editToken,
+    required this.title,
+    this.authorName = '',
+    this.description = '',
+    this.recipeCount = 0,
+    this.isPublic = false,
+    this.shareUrl = '',
+    this.updatedAt = 0,
+  });
+
+  PublishedCookbookRecord copyWith({
+    String? code,
+    String? editToken,
+    String? title,
+    String? authorName,
+    String? description,
+    int? recipeCount,
+    bool? isPublic,
+    String? shareUrl,
+    int? updatedAt,
+  }) =>
+      PublishedCookbookRecord(
+        code: code ?? this.code,
+        editToken: editToken ?? this.editToken,
+        title: title ?? this.title,
+        authorName: authorName ?? this.authorName,
+        description: description ?? this.description,
+        recipeCount: recipeCount ?? this.recipeCount,
+        isPublic: isPublic ?? this.isPublic,
+        shareUrl: shareUrl ?? this.shareUrl,
+        updatedAt: updatedAt ?? this.updatedAt,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'code': code,
+        'editToken': editToken,
+        'title': title,
+        'authorName': authorName,
+        'description': description,
+        'recipeCount': recipeCount,
+        'isPublic': isPublic,
+        'shareUrl': shareUrl,
+        'updatedAt': updatedAt,
+      };
+
+  factory PublishedCookbookRecord.fromJson(Map<String, dynamic> m) =>
+      PublishedCookbookRecord(
+        code: (m['code'] as String?) ?? '',
+        editToken: (m['editToken'] as String?) ?? '',
+        title: (m['title'] as String?) ?? '',
+        authorName: (m['authorName'] as String?) ?? '',
+        description: (m['description'] as String?) ?? '',
+        recipeCount: (m['recipeCount'] as num?)?.toInt() ?? 0,
+        isPublic: (m['isPublic'] as bool?) ?? false,
+        shareUrl: (m['shareUrl'] as String?) ?? '',
+        updatedAt: (m['updatedAt'] as num?)?.toInt() ?? 0,
+      );
+}
+
 class FamilyStoreState {
   final int schemaVersion;
   final String lang;
@@ -1128,6 +1200,7 @@ class FamilyStoreState {
   final int themeSeedColor;
   final double recipeDialogWidth;
   final double recipeDialogHeight;
+  final List<PublishedCookbookRecord> publishedBooks;
   final int updatedAt;
 
   const FamilyStoreState({
@@ -1157,6 +1230,7 @@ class FamilyStoreState {
     this.themeSeedColor = 0,
     this.recipeDialogWidth = 0,
     this.recipeDialogHeight = 0,
+    this.publishedBooks = const [],
     this.updatedAt = 0,
   });
 
@@ -1193,6 +1267,7 @@ class FamilyStoreState {
     int? themeSeedColor,
     double? recipeDialogWidth,
     double? recipeDialogHeight,
+    List<PublishedCookbookRecord>? publishedBooks,
     int? updatedAt,
   }) =>
       FamilyStoreState(
@@ -1222,6 +1297,7 @@ class FamilyStoreState {
         themeSeedColor: themeSeedColor ?? this.themeSeedColor,
         recipeDialogWidth: recipeDialogWidth ?? this.recipeDialogWidth,
         recipeDialogHeight: recipeDialogHeight ?? this.recipeDialogHeight,
+        publishedBooks: publishedBooks ?? this.publishedBooks,
         updatedAt: updatedAt ?? this.updatedAt,
       );
 
@@ -1260,6 +1336,7 @@ class FamilyStoreState {
         'themeSeedColor': themeSeedColor,
         'recipeDialogWidth': recipeDialogWidth,
         'recipeDialogHeight': recipeDialogHeight,
+        'publishedBooks': publishedBooks.map((e) => e.toJson()).toList(),
       };
 
   String toPrettyJson() => const JsonEncoder.withIndent('  ').convert(toJson());
@@ -1330,6 +1407,11 @@ class FamilyStoreState {
       themeSeedColor: (m['themeSeedColor'] as num?)?.toInt() ?? 0,
       recipeDialogWidth: (m['recipeDialogWidth'] as num?)?.toDouble() ?? 0,
       recipeDialogHeight: (m['recipeDialogHeight'] as num?)?.toDouble() ?? 0,
+      publishedBooks: ((m['publishedBooks'] as List?) ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map(PublishedCookbookRecord.fromJson)
+          .where((b) => b.code.isNotEmpty)
+          .toList(),
       updatedAt: (m['updatedAt'] as num?)?.toInt() ?? 0,
     );
   }
