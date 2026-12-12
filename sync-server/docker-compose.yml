@@ -1,0 +1,9 @@
+services:
+  chto-pozhrat-sync:
+    build: .
+    container_name: chto-pozhrat-sync
+    restart: unless-stopped
+    ports:
+      - "18550:18550"
+    volumes:
+      - ./data:/data
