@@ -11,7 +11,6 @@ import '../services/update_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/cookbook_share_dialog.dart';
 import '../widgets/glass_card.dart';
-import '../widgets/supporter_dialog.dart';
 import '../widgets/theme_color_picker_card.dart';
 
 class FamilySyncScreen extends ConsumerStatefulWidget {
@@ -644,62 +643,6 @@ class _FamilySyncScreenState extends ConsumerState<FamilySyncScreen> {
             ),
           ),
           const SizedBox(height: 14),
-          FrostedCard(
-            borderColor: store.supporterUnlocked
-                ? AppColors.emerald.withValues(alpha: 0.38)
-                : AppColors.amber.withValues(alpha: 0.38),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        s.supporterTitle,
-                        style: const TextStyle(
-                          color: AppColors.textTitle,
-                          fontSize: 15.5,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        store.supporterUnlocked
-                            ? (isRu
-                                ? (store.supporterKind == 'smile'
-                                    ? 'Открыто с улыбкой для всей семьи 😊'
-                                    : 'Спасибо за поддержку! Скидка 30%, импорты и безлимитная книга открыты 💛')
-                                : 'Unlocked for your entire family ✨')
-                            : (isRu
-                                ? 'Свободный донат на любую сумму или с улыбкой — открывает скидку 30%, импорт текста+фото, импорт из Threads и безлимитную книгу (>50 рецептов).'
-                                : 'Pay what you want or unlock with a smile — 30% savings, text+photo import, Threads import & unlimited cookbook (>50 recipes).'),
-                        style: const TextStyle(
-                            color: AppColors.textMeta, fontSize: 12.5, height: 1.4),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 12),
-                ActionPillButton(
-                  label: store.supporterUnlocked
-                      ? (isRu ? 'Открыто ✓' : 'Unlocked ✓')
-                      : (isRu ? 'Подробнее' : 'Open'),
-                  accent: store.supporterUnlocked ? AppColors.emerald : AppColors.amber,
-                  filled: !store.supporterUnlocked,
-                  onTap: () => showDialog(
-                    context: context,
-                    builder: (_) => SupporterDialog(
-                      isRu: isRu,
-                      alreadyUnlocked: store.supporterUnlocked,
-                      currentKind: store.supporterKind,
-                      onUnlock: (k) => notifier.unlockSupporter(k),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
           ThemeColorPickerCard(
             currentSeedArgb: store.themeSeedColor,
             isRu: isRu,
@@ -792,7 +735,7 @@ class _FamilySyncScreenState extends ConsumerState<FamilySyncScreen> {
                               onTap: () async {
                                 final code = store.syncConfig.familyCode;
                                 final invite = isRu
-                                    ? 'Заходи в нашу семейную книгу «Что пожрать?» — Код семьи: $code'
+                                    ? 'Заходи в нашу семейную книгу «ЧЁ пожрать?» — Код семьи: $code'
                                     : 'Join our "What\'s to Eat?" family — Code: $code';
                                 await Clipboard.setData(ClipboardData(text: invite));
                                 if (!context.mounted) return;
@@ -853,7 +796,7 @@ class _FamilySyncScreenState extends ConsumerState<FamilySyncScreen> {
                           _lastSyncedCode = code;
                           _codeCtrl.text = code;
                           final invite = isRu
-                              ? 'Заходи в нашу семейную книгу «Что пожрать?» — Код семьи: $code'
+                              ? 'Заходи в нашу семейную книгу «ЧЁ пожрать?» — Код семьи: $code'
                               : 'Join our "What\'s to Eat?" family — Code: $code';
                           await Clipboard.setData(ClipboardData(text: invite));
                           if (!context.mounted) return;
@@ -980,15 +923,6 @@ class _FamilySyncScreenState extends ConsumerState<FamilySyncScreen> {
                           ),
                           onSavePublishedBook: notifier.savePublishedBook,
                           onRemovePublishedBook: notifier.removePublishedBook,
-                          onOpenSupporter: () => showDialog(
-                            context: context,
-                            builder: (_) => SupporterDialog(
-                              isRu: isRu,
-                              alreadyUnlocked: store.supporterUnlocked,
-                              currentKind: store.supporterKind,
-                              onUnlock: (k) => notifier.unlockSupporter(k),
-                            ),
-                          ),
                         ),
                       ),
                     ),
@@ -1273,14 +1207,6 @@ class _FamilySyncScreenState extends ConsumerState<FamilySyncScreen> {
                       icon: Icons.open_in_new_rounded,
                       onTap: () => PlatformHelper.openExternalUrl(
                         'https://github.com/$kGithubRepo',
-                      ),
-                    ),
-                    ActionPillButton(
-                      label: isRu ? 'ЮMoney (поддержка)' : 'YooMoney (donate)',
-                      icon: Icons.favorite_outline_rounded,
-                      accent: AppColors.amber,
-                      onTap: () => PlatformHelper.openExternalUrl(
-                        kYooMoneyFundraiseUrl,
                       ),
                     ),
                   ],

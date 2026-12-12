@@ -114,12 +114,9 @@ bool hasUsableRecipePhoto(String path) {
   return File(trimmed).existsSync();
 }
 
-const int kFreeRecipeLimit = 50;
-
 extension FamilyStoreRecipeLimits on FamilyStoreState {
   int get activeRecipeCount => recipes.where((r) => !r.deleted).length;
-  bool get canAddMoreRecipes =>
-      supporterUnlocked || activeRecipeCount < kFreeRecipeLimit;
+  bool get canAddMoreRecipes => true;
 }
 
 String isoWeekKey(DateTime dt) {
@@ -1310,23 +1307,12 @@ class FamilyStoreNotifier extends StateNotifier<FamilyStoreState> {
     await _commit(merged, bumpSharedTs: true, triggerSync: true);
   }
 
-  // ─── v1.1.0 Cookbook View, Supporter & Holiday Planner ───
+  // ─── v1.1.0 Cookbook View & Holiday Planner ───
   Future<void> setCookbookViewMode(CookbookViewMode mode) => _commit(
         state.copyWith(cookbookViewMode: mode),
         bumpSharedTs: false,
         triggerSync: false,
       );
-
-  Future<void> unlockSupporter(String kind) {
-    final now = _nowMs();
-    return _commit(
-      state.copyWith(
-        supporterUnlocked: true,
-        supporterKind: kind,
-        supporterUpdatedAt: now,
-      ),
-    );
-  }
 
   Future<void> markRecipeCooked(String recipeId) {
     final now = _nowMs();

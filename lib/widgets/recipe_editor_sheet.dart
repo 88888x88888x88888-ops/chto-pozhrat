@@ -18,8 +18,6 @@ class RecipeEditorSheet extends StatefulWidget {
   final bool isRu;
   final Recipe? initialRecipe;
   final ValueChanged<Recipe> onSave;
-  final bool supporterUnlocked;
-  final VoidCallback? onRequestSupporter;
 
   const RecipeEditorSheet({
     super.key,
@@ -28,8 +26,6 @@ class RecipeEditorSheet extends StatefulWidget {
     required this.isRu,
     required this.onSave,
     this.initialRecipe,
-    this.supporterUnlocked = true,
-    this.onRequestSupporter,
   });
 
   @override
@@ -266,10 +262,6 @@ class _RecipeEditorSheetState extends State<RecipeEditorSheet> {
   }
 
   void _selectTab(int next) {
-    if ((next == 1 || next == 2) && !widget.supporterUnlocked) {
-      widget.onRequestSupporter?.call();
-      return;
-    }
     setState(() => _tab = next);
   }
 

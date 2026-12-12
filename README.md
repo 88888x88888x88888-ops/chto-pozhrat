@@ -1,4 +1,4 @@
-# Что пожрать? (Family Menu, Recipes, KBJU & Shopping)
+# ЧЁ пожрать? (Family Menu, Recipes, KBJU & Shopping)
 
 Семейное кроссплатформенное приложение (**Windows Desktop + Android**) — удобная **оболочка для вашей семейной книги рецептов**, планирования меню на недели вперёд и праздники, расчёта **КБЖУ / похудения** и умного списка покупок **«Чё купила?»**.
 
@@ -10,11 +10,14 @@
 
 | Windows Desktop | Android |
 | :---: | :---: |
-| <img src="assets/screenshot-main-ru.png" alt="Что пожрать? — Windows Desktop (RU)" width="560" /> | <img src="assets/screenshot-android-ru.png" alt="Что пожрать? — Android (RU)" width="220" /> |
+| <img src="assets/screenshot-main-ru.png" alt="ЧЁ пожрать? — Windows Desktop (RU)" width="560" /> | <img src="assets/screenshot-android-ru.png" alt="ЧЁ пожрать? — Android (RU)" width="220" /> |
 
-### Основные возможности (v1.5.0)
+### Основные возможности (v1.5.1)
 
-- **Что нового в v1.5.0:**
+- **Что нового в v1.5.1:**
+  - Переименование приложения в **«ЧЁ пожрать?»**.
+  - **100% бесплатно и без ограничений:** полностью убраны любые ограничения на число рецептов, а экономия до 30%, импорт текста с фото и импорт из веток Threads доступны сразу всем пользователям без каких-либо сборов и разблокировок.
+- **Возможности v1.5.0:**
   - **Обмен книгами рецептов с фото по коду (`BOOK-XXXX`), по ссылке и через общий Каталог:** публикация книг в облако Cloudflare Workers + D1 с автоматической выдачей короткого номера `BOOK-XXXX`, витриной `/book/BOOK-XXXX` для постов в Threads, загрузкой по ссылкам **Яндекс.Диска / Google Диска / GitHub / HTTPS** (`.chtobook.json`, `.docx`, `.txt`) и встроенной вкладкой **«Каталог книг»** с поиском.
   - **Мгновенная событийная синхронизация покупок («Чё купила?»):** при открытии вкладки покупок выполняется однократная автосинхронизация, а каждая отметка рассылается семье мгновенным WebSocket-сигналом через `FamilySignalHub` без постоянного 4-секундного опроса.
   - **Исправление ввода и смены кода семьи (v1.4.1):** кнопки очистки и вставки, корректное обновление кода без возврата старого значения.
@@ -38,14 +41,12 @@
    - Собирает ингредиенты из выбранной недели или праздничного плана, пересчитывает порции, переводит граммы в кг, скрывает запасы и группирует товары по отделам магазина.
 5. **КБЖУ и похудение для каждого члена семьи**:
    - Расчёт дневной нормы по формуле **Миффлина — Сан-Жеора**, советчик порции в граммах и график динамики веса.
-6. **Свободный донат на доверии («✨ Семейный Плюс»)**:
-   - Первые **50 рецептов** в семейной книге бесплатны навсегда, без рекламы и подписок. Свободный донат на любую сумму через **ЮMoney** (или бесплатно «с улыбкой», если сейчас непростой период) открывает на всех устройствах семьи экономию до 30%, импорт текстовых рецептов с фото, импорт из веток Threads и книгу более 50 рецептов без ограничений.
-7. **Синхронизация устройств (`Windows + Android`)**:
+6. **Синхронизация устройств (`Windows + Android`)**:
    - **☁️ Через интернет (Облако) — работает «из коробки»:** встроенный облачный сервер на Cloudflare Workers + D1 синхронизирует рецепты, меню, голоса и покупки через 4G и Wi‑Fi по единому **Коду семьи** (`XXXX-XXXX-XXXX`), без настройки роутера или своего сервера.
    - **Домашний Wi‑Fi Hub:** любое устройство семьи (телефон или ПК) поднимает локальный HTTP-сервер (`:18550`) с защитой по Коду семьи; остальные устройства синхронизируются по домашнему Wi‑Fi или точке доступа.
    - **Свой сервер (`sync-server/`):** для автономного хостинга — шаблоны для **Docker / Synology NAS** и **Cloudflare Workers + D1**.
 
-![Что пожрать? — Меню недели (RU)](assets/screenshot-menu-ru.png)
+![ЧЁ пожрать? — Меню недели (RU)](assets/screenshot-menu-ru.png)
 
 ### Быстрая сборка
 
@@ -55,12 +56,11 @@ flutter build windows --release
 flutter build apk --release
 ```
 
-### Поддержать разработку и обратная связь
+### Обратная связь и другие проекты
 
-Утилита бесплатна и с открытым исходным кодом. Если она оказалась полезной и экономит вам время, вы можете поддержать выход новых бесплатных утилит для Windows и Android:
+Утилита бесплатна и с открытым исходным кодом:
 
-- Поставьте звезду (`★ Star`) этому репозиторию — это сильно помогает другим пользователям найти утилиту.
-- Донат / Поддержка автора (ЮMoney): [Поддержать разработку](https://yoomoney.ru/fundraise/1LP6PQKIMJN.261125)
+- Поставьте звезду (`★ Star`) этому репозиторию — это помогает другим пользователям найти утилиту.
 - Загляните в наш общий каталог релизов: [88888x88888x88888-ops/apps-catalog](https://github.com/88888x88888x88888-ops/apps-catalog) ([Веб-витрина](https://88888x88888x88888-ops.github.io/apps-catalog/))
 - Нашли баг или есть идея для новой функции? Создайте [Issue](https://github.com/88888x88888x88888-ops/chto-pozhrat/issues).
 
@@ -72,11 +72,14 @@ flutter build apk --release
 | :---: | :---: |
 | <img src="assets/screenshot-main-en.png" alt="What's to Eat? — Windows Desktop (EN)" width="560" /> | <img src="assets/screenshot-android-en.png" alt="What's to Eat? — Android (EN)" width="220" /> |
 
-**Что пожрать?** (*"What's to Eat?"*) is a cross-platform (**Windows Desktop + Android**) **shell for your personal family cookbook**, multi-week & **3-day Holiday Feast planner** with guest allergen filtering and **30% budget swaps**, **KBJU / weight-loss tracker**, and an aisle-grouped shopping checklist, styled in **Frosted Translucent Glass (`RU | EN`)**.
+**ЧЁ пожрать?** (*"What's to Eat?"*) is a cross-platform (**Windows Desktop + Android**) **shell for your personal family cookbook**, multi-week & **3-day Holiday Feast planner** with guest allergen filtering and **30% budget swaps**, **KBJU / weight-loss tracker**, and an aisle-grouped shopping checklist, styled in **Frosted Translucent Glass (`RU | EN`)**.
 
-### Key Features (v1.5.0)
+### Key Features (v1.5.1)
 
-- **New in v1.5.0:**
+- **New in v1.5.1:**
+  - Updated the Russian app title to **«ЧЁ пожрать?»**.
+  - **100% Free & Unrestricted:** Removed all recipe count limits and paywall gates — unlimited recipes, 30% budget swaps, text+photo paste import, and Threads import are available to every user out of the box.
+- **Features from v1.5.0:**
   - **Cloud cookbook sharing (`BOOK-XXXX`), URL import & public Catalog:** publish cookbooks with deduplicated photos to Cloudflare Workers + D1 for a short `BOOK-XXXX` code and `/book/BOOK-XXXX` Threads preview card, import from **Yandex Disk / Google Drive / GitHub / HTTPS** links (`.chtobook.json`, `.docx`, `.txt`), or browse the built-in **Community Catalog**.
   - **Event-driven shopping list sync:** syncs once on opening the Shopping tab, then pushes checkbox toggles across all family devices immediately via WebSocket (`FamilySignalHub`) without constant 4-second full polling.
   - **Smooth family code editing & switching (v1.4.1):** fixed old family code snap-back when clearing the input field, added clear & clipboard paste buttons, and eliminated stale-state overwrite when joining a new family.
@@ -90,11 +93,10 @@ flutter build apk --release
 - **190+ Product Nutrition Catalog:** Built-in Russian/English nutrition database with common unit weights and automatic KBJU calculation per serving and per 100g.
 - **Family Voting, Multi-Week Planner & Holiday Feast Mode:** Vote *"Want 👍"* on dishes (weekly votes automatically clear once the week ends) while permanently marking staples as **❤️ Favorite dish**, plan multiple weeks ahead, use *"Surprise me"* auto-fill, or split holiday prep across `-2 / -1 / Day 0` with member delegation and cheaper ingredient swaps.
 - **Aisle-Grouped Shopping List:** Aggregates ingredients across chosen weeks/days or holiday menus, converts units, hides pantry staples, and supports manual items.
-- **Pay-What-You-Want Trust Unlock (`Family Plus`):** First 50 recipes are free forever with zero ads or subscriptions. Supporting with any amount (or unlocking with a smile) enables 30% budget swaps, text+photo import, Threads import, and unlimited recipes across all family devices via zero-config Cloud Sync (Cloudflare Workers + D1), Home Wi‑Fi Hub, or self-hosted Docker/NAS sync.
+- **100% Free Family Sync (`Cloud / Wi-Fi / Self-Hosted`):** Unlimited recipes, 30% budget swaps, text+photo import, and Threads import work across all family devices via zero-config Cloud Sync (Cloudflare Workers + D1), Home Wi‑Fi Hub, or self-hosted Docker/NAS sync — with zero ads or subscriptions.
 
-### Support & Feedback
+### Feedback & Other Projects
 
 - Give this repository a `★ Star` to help others discover the utility.
-- Support development (YooMoney): [Donate](https://yoomoney.ru/fundraise/1LP6PQKIMJN.261125)
 - Explore our catalog of other free releases: [88888x88888x88888-ops/apps-catalog](https://github.com/88888x88888x88888-ops/apps-catalog)
 - Found a bug or have a feature idea? Open an [Issue](https://github.com/88888x88888x88888-ops/chto-pozhrat/issues).

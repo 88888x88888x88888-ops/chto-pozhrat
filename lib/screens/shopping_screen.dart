@@ -9,7 +9,6 @@ import '../services/shopping_list_builder.dart';
 import '../services/store_repository.dart';
 import '../theme/app_theme.dart';
 import '../widgets/glass_card.dart';
-import '../widgets/supporter_dialog.dart';
 
 class ShoppingScreen extends ConsumerStatefulWidget {
   const ShoppingScreen({super.key});
@@ -139,7 +138,7 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
     final isRu = store.lang == 'ru';
     final s = S(isRu);
 
-    final activeBudget = _budgetMode && store.supporterUnlocked;
+    final activeBudget = _budgetMode;
     final weekSlots = store.mealSlots
         .where((slot) =>
             !slot.deleted &&
@@ -345,21 +344,7 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
             FilterChipPill(
               label: isRu ? '💸 Экономия до 30%' : '💸 Save up to 30%',
               active: activeBudget,
-              onTap: () {
-                if (!store.supporterUnlocked) {
-                  showDialog(
-                    context: context,
-                    builder: (_) => SupporterDialog(
-                      isRu: isRu,
-                      alreadyUnlocked: store.supporterUnlocked,
-                      currentKind: store.supporterKind,
-                      onUnlock: (k) => notifier.unlockSupporter(k),
-                    ),
-                  );
-                  return;
-                }
-                setState(() => _budgetMode = !_budgetMode);
-              },
+              onTap: () => setState(() => _budgetMode = !_budgetMode),
             ),
           ],
         ),

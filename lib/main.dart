@@ -19,7 +19,7 @@ class ChtoPozhratApp extends ConsumerWidget {
       familyStoreProvider.select((s) => s.themeSeedColor),
     );
     return MaterialApp(
-      title: 'Что пожрать?',
+      title: 'ЧЁ пожрать?',
       debugShowCheckedModeBanner: false,
       theme: buildCosmicFrostedTheme(seedColorArgb: seedColor),
       home: const AppShell(),

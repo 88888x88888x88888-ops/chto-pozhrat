@@ -1,7 +1,7 @@
 {
   "name": "chto-pozhrat-sync-server",
   "version": "1.0.0",
-  "description": "Lightweight NAS/Docker sync relay server for Что пожрать? family app",
+  "description": "Lightweight NAS/Docker sync relay server for ЧЁ пожрать? family app",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"

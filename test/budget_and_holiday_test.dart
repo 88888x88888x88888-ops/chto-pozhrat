@@ -94,12 +94,9 @@ void main() {
     expect(tasks.any((t) => t.dayOffset == 0), isTrue);
   });
 
-  test('LWW sync propagates supporterUnlocked and newer holidayPlan across devices', () {
+  test('LWW sync propagates newer holidayPlan across devices and legacy supporter JSON loads cleanly', () {
     const base = FamilyStoreState();
     final local = base.copyWith(
-      supporterUnlocked: true,
-      supporterKind: 'smile',
-      supporterUpdatedAt: 200,
       holidayPlan: const HolidayPlan(
         eventTitle: 'Старый план',
         adultsCount: 4,
@@ -107,8 +104,6 @@ void main() {
       ),
     );
     final remote = base.copyWith(
-      supporterUnlocked: false,
-      supporterUpdatedAt: 50,
       holidayPlan: const HolidayPlan(
         eventTitle: 'Новый год',
         adultsCount: 8,
@@ -120,13 +115,18 @@ void main() {
     final mergedA = mergeFamilyStates(local, remote);
     final mergedB = mergeFamilyStates(remote, local);
 
-    expect(mergedA.supporterUnlocked, isTrue);
-    expect(mergedB.supporterUnlocked, isTrue);
-    expect(mergedA.supporterKind, equals('smile'));
     expect(mergedA.holidayPlan.eventTitle, equals('Новый год'));
     expect(mergedA.holidayPlan.adultsCount, equals(8));
     expect(mergedA.holidayPlan.budgetMode, isTrue);
     expect(mergedB.holidayPlan.eventTitle, equals('Новый год'));
+
+    final fromLegacy = FamilyStoreState.fromJson({
+      'lang': 'ru',
+      'supporterUnlocked': true,
+      'supporterKind': 'legacy',
+      'supporterUpdatedAt': 123,
+    });
+    expect(fromLegacy.lang, equals('ru'));
   });
 
   testWidgets('Weekly planner picker uses collapsible category accordion',

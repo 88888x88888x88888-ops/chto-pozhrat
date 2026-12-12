@@ -272,7 +272,6 @@ void main() {
             onSavePublishedBook: (rec) async {
               savedRecord = rec;
             },
-            onOpenSupporter: () {},
           ),
         ),
       ),

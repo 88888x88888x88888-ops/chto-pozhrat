@@ -4,7 +4,7 @@ class S {
   final bool isRu;
   const S(this.isRu);
 
-  String get appTitle => isRu ? 'Что пожрать?' : "What's to Eat?";
+  String get appTitle => isRu ? 'ЧЁ пожрать?' : "What's to Eat?";
   String get appTagline => isRu
       ? 'Семейное меню, рецепты, КБЖУ и список покупок'
       : 'Family Menu, Recipes, KBJU & Shopping';
@@ -192,13 +192,12 @@ class S {
         SyncMode.remoteServer => isRu ? 'Свой сервер / NAS' : 'Custom Server / NAS',
       };
 
-  // v1.1.0 Cookbook views, Secrets, Holiday mode & Supporter
+  // v1.1.0 Cookbook views, Secrets & Holiday mode
   String get recipesSubTab => isRu ? '📖 Рецепты' : '📖 Recipes';
   String get secretsSubTab => isRu ? '💡 Секреты' : '💡 Secrets';
   String get weekModeTab => isRu ? '📅 Меню недели' : '📅 Week Menu';
   String get holidayModeTab => isRu ? '🎉 Праздничный стол' : '🎉 Holiday Feast';
   String get cookbookViewLabel => isRu ? 'Вид книги рецептов' : 'Cookbook View Layout';
-  String get supporterTitle => isRu ? '✨ Семейный Плюс' : '✨ Family Plus';
   String get cookedToday => isRu ? 'Приготовили сегодня' : 'Cooked today';
   String get chefSecretsTitle => isRu ? 'Секреты шефа' : 'Chef Secrets';
 

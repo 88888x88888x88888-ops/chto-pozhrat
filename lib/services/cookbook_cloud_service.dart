@@ -183,7 +183,7 @@ class CookbookCloudService {
         : '📖 "$title"$authorPart ($totalRecipes dishes$photosPart)';
     final bullets = previewTitles.take(4).map((t) => '• $t').join('\n');
     final tail = isRu
-        ? 'Откройте «Что пожрать?» → Обмен книгами → вставьте код $code (или ссылку $shareUrl)'
+        ? 'Откройте «ЧЁ пожрать?» → Обмен книгами → вставьте код $code (или ссылку $shareUrl)'
         : 'Open "What\'s to Eat?" → Cookbook Exchange → paste code $code (or $shareUrl)';
     return bullets.isNotEmpty ? '$header\n$bullets\n\n$tail' : '$header\n\n$tail';
   }

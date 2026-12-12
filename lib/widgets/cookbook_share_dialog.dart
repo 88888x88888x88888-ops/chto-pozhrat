@@ -18,7 +18,6 @@ import 'glass_card.dart';
 class CookbookShareDialog extends StatefulWidget {
   final FamilyStoreState store;
   final Future<int> Function(CookbookPack pack, Set<String> selectedIds) onImport;
-  final VoidCallback onOpenSupporter;
   final Future<void> Function(PublishedCookbookRecord record)?
       onSavePublishedBook;
   final Future<void> Function(String code)? onRemovePublishedBook;
@@ -29,7 +28,6 @@ class CookbookShareDialog extends StatefulWidget {
     super.key,
     required this.store,
     required this.onImport,
-    required this.onOpenSupporter,
     this.onSavePublishedBook,
     this.onRemovePublishedBook,
     this.cloudService,
@@ -707,24 +705,6 @@ class _CookbookShareDialogState extends State<CookbookShareDialog> {
                         onTap: (_decodedPack == null || _importSelectedIds.isEmpty)
                             ? () {}
                             : () async {
-                                final currentCount = widget.store.activeRecipeCount;
-                                final newCount = _decodedPack!.recipes
-                                    .where((r) =>
-                                        _importSelectedIds.contains(r.id) &&
-                                        _findExistingMatch(
-                                              r,
-                                              byId: byId,
-                                              byTitle: byTitle,
-                                            ) ==
-                                            null)
-                                    .length;
-                                final projected = currentCount + newCount;
-                                if (!widget.store.supporterUnlocked &&
-                                    projected > kFreeRecipeLimit) {
-                                  Navigator.of(context).pop();
-                                  widget.onOpenSupporter();
-                                  return;
-                                }
                                 final imported = await widget.onImport(
                                   _decodedPack!,
                                   _importSelectedIds,

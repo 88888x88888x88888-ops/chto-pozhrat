@@ -11,7 +11,6 @@ import '../theme/app_theme.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/recipe_details_dialog.dart';
 import '../widgets/recipe_photo.dart';
-import '../widgets/supporter_dialog.dart';
 
 class WeeklyPlanScreen extends ConsumerStatefulWidget {
   final VoidCallback onOpenShopping;
@@ -708,42 +707,6 @@ class _WeeklyPlanScreenState extends ConsumerState<WeeklyPlanScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (!store.supporterUnlocked)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: FrostedCard(
-              padding: const EdgeInsets.all(14),
-              borderColor: AppColors.amber.withValues(alpha: 0.45),
-              child: Row(
-                children: [
-                  const Text('✨ ', style: TextStyle(fontSize: 20)),
-                  Expanded(
-                    child: Text(
-                      isRu
-                          ? 'Экономия до 30% без потери вкуса открывается в «Семейном Плюсе» — поддержите проект или откройте с улыбкой!'
-                          : '30% Smart Budget Savings is part of Family Plus — support freely or unlock with a smile!',
-                      style: const TextStyle(color: AppColors.textPrimary, fontSize: 13),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  ActionPillButton(
-                    label: isRu ? 'Открыть ✨' : 'Unlock ✨',
-                    accent: AppColors.amber,
-                    filled: true,
-                    onTap: () => showDialog(
-                      context: context,
-                      builder: (_) => SupporterDialog(
-                        isRu: isRu,
-                        alreadyUnlocked: store.supporterUnlocked,
-                        currentKind: store.supporterKind,
-                        onUnlock: (k) => notifier.unlockSupporter(k),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
         FrostedCard(
           padding: const EdgeInsets.all(14),
           borderColor: AppColors.cyan.withValues(alpha: 0.30),
@@ -864,18 +827,6 @@ class _WeeklyPlanScreenState extends ConsumerState<WeeklyPlanScreen> {
                     accent: AppColors.emerald,
                     filled: plan.budgetMode,
                     onTap: () {
-                      if (!store.supporterUnlocked) {
-                        showDialog(
-                          context: context,
-                          builder: (_) => SupporterDialog(
-                            isRu: isRu,
-                            alreadyUnlocked: store.supporterUnlocked,
-                            currentKind: store.supporterKind,
-                            onUnlock: (k) => notifier.unlockSupporter(k),
-                          ),
-                        );
-                        return;
-                      }
                       commitHoliday(
                         plan.copyWith(
                           selectedRecipeIds: effectiveIds,

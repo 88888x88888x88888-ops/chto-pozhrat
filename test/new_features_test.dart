@@ -22,7 +22,6 @@ import 'package:chto_pozhrat/data/starter_recipes.dart';
 import 'package:chto_pozhrat/widgets/cookbook_share_dialog.dart';
 import 'package:chto_pozhrat/widgets/recipe_editor_sheet.dart';
 import 'package:chto_pozhrat/widgets/recipe_photo.dart';
-import 'package:chto_pozhrat/widgets/supporter_dialog.dart';
 
 Widget _testApp({bool memberSelected = true}) => ProviderScope(
       overrides: [
@@ -218,26 +217,19 @@ void main() {
     );
   });
 
-  testWidgets('SupporterDialog shows updated perks and WeeklyPlanScreen opens Surprise Me',
+  testWidgets('App allows unlimited recipes without paywall and WeeklyPlanScreen opens Surprise Me',
       (tester) async {
+    final manyRecipes = [
+      for (var i = 0; i < 65; i++)
+        Recipe(id: 'rec_extra_$i', title: 'Блюдо $i'),
+    ];
+    final largeStore = FamilyStoreState(recipes: manyRecipes);
+    expect(largeStore.activeRecipeCount, 65);
+    expect(largeStore.canAddMoreRecipes, isTrue);
+
     tester.view.physicalSize = const Size(1280, 800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() => tester.view.resetPhysicalSize());
-
-    await tester.pumpWidget(
-      MaterialApp(
-        home: SupporterDialog(
-          isRu: true,
-          alreadyUnlocked: false,
-          currentKind: '',
-          onUnlock: (_) async {},
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.textContaining('42 рецепта'), findsNothing);
-    expect(find.textContaining('Первые 50 рецептов'), findsOneWidget);
-    expect(find.textContaining('из веток Threads'), findsOneWidget);
 
     await tester.pumpWidget(_testApp());
     await tester.pumpAndSettle();
@@ -828,7 +820,6 @@ void main() {
     final store = FamilyStoreState(
       currentWeekKey: '2026-W50',
       lang: 'ru',
-      supporterUnlocked: false,
       products: kSeedProducts,
       members: kStarterMembers,
       recipes: const [
@@ -876,7 +867,6 @@ void main() {
             store: store,
             initialTab: 1,
             onImport: (_, __) async => 2,
-            onOpenSupporter: () {},
           ),
         ),
       ),

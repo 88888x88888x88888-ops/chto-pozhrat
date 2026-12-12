@@ -1182,9 +1182,6 @@ class FamilyStoreState {
   final bool hidePantryInShopping;
   final int lastUpdateCheckTs;
   final CookbookViewMode cookbookViewMode;
-  final bool supporterUnlocked;
-  final String supporterKind;
-  final int supporterUpdatedAt;
   final HolidayPlan holidayPlan;
   final int extraGuestServings;
   final int extraGuestUpdatedAt;
@@ -1212,9 +1209,6 @@ class FamilyStoreState {
     this.hidePantryInShopping = true,
     this.lastUpdateCheckTs = 0,
     this.cookbookViewMode = CookbookViewMode.hybrid,
-    this.supporterUnlocked = false,
-    this.supporterKind = '',
-    this.supporterUpdatedAt = 0,
     this.holidayPlan = const HolidayPlan(),
     this.extraGuestServings = 0,
     this.extraGuestUpdatedAt = 0,
@@ -1249,9 +1243,6 @@ class FamilyStoreState {
     bool? hidePantryInShopping,
     int? lastUpdateCheckTs,
     CookbookViewMode? cookbookViewMode,
-    bool? supporterUnlocked,
-    String? supporterKind,
-    int? supporterUpdatedAt,
     HolidayPlan? holidayPlan,
     int? extraGuestServings,
     int? extraGuestUpdatedAt,
@@ -1279,9 +1270,6 @@ class FamilyStoreState {
         hidePantryInShopping: hidePantryInShopping ?? this.hidePantryInShopping,
         lastUpdateCheckTs: lastUpdateCheckTs ?? this.lastUpdateCheckTs,
         cookbookViewMode: cookbookViewMode ?? this.cookbookViewMode,
-        supporterUnlocked: supporterUnlocked ?? this.supporterUnlocked,
-        supporterKind: supporterKind ?? this.supporterKind,
-        supporterUpdatedAt: supporterUpdatedAt ?? this.supporterUpdatedAt,
         holidayPlan: holidayPlan ?? this.holidayPlan,
         extraGuestServings: extraGuestServings ?? this.extraGuestServings,
         extraGuestUpdatedAt: extraGuestUpdatedAt ?? this.extraGuestUpdatedAt,
@@ -1305,9 +1293,6 @@ class FamilyStoreState {
   /// (excludes per-device local UI/transport settings).
   Map<String, dynamic> toSyncPayloadJson() => {
         'schemaVersion': schemaVersion,
-        'supporterUnlocked': supporterUnlocked,
-        'supporterKind': supporterKind,
-        'supporterUpdatedAt': supporterUpdatedAt,
         'holidayPlan': holidayPlan.toJson(),
         'extraGuestServings': extraGuestServings,
         'extraGuestUpdatedAt': extraGuestUpdatedAt,
@@ -1363,9 +1348,6 @@ class FamilyStoreState {
         m['cookbookViewMode'],
         CookbookViewMode.hybrid,
       ),
-      supporterUnlocked: (m['supporterUnlocked'] as bool?) ?? false,
-      supporterKind: (m['supporterKind'] as String?) ?? '',
-      supporterUpdatedAt: (m['supporterUpdatedAt'] as num?)?.toInt() ?? 0,
       holidayPlan: m['holidayPlan'] is Map<String, dynamic>
           ? HolidayPlan.fromJson(m['holidayPlan'] as Map<String, dynamic>)
           : const HolidayPlan(),

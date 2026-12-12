@@ -718,12 +718,12 @@ export default {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>${safeTitle} — Что пожрать?</title>
+  <title>${safeTitle} — ЧЁ пожрать?</title>
 </head>
 <body style="margin:0;background:#0c111a;color:#f1f5f9;font-family:system-ui,-apple-system,Segoe UI,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:20px;">
   <div style="max-width:480px;width:100%;background:rgba(20,27,40,0.9);border:1px solid rgba(255,255,255,0.12);border-radius:18px;padding:24px;box-sizing:border-box;">
     ${cover}
-    <div style="font-size:12px;color:#38bdf8;font-weight:700;letter-spacing:1px;text-transform:uppercase;margin-bottom:6px;">Что пожрать? · Книга рецептов</div>
+    <div style="font-size:12px;color:#38bdf8;font-weight:700;letter-spacing:1px;text-transform:uppercase;margin-bottom:6px;">ЧЁ пожрать? · Книга рецептов</div>
     <h1 style="margin:0 0 8px;font-size:22px;line-height:1.25;">${safeTitle}</h1>
     <div style="color:#94a3b8;font-size:14px;margin-bottom:12px;">Автор: ${safeAuthor} · ${Number(row.recipe_count || 0)} рецептов · ${Number(row.photo_count || 0)} фото</div>
     ${safeDesc ? `<p style="color:#cbd5e1;font-size:14px;line-height:1.45;margin:0 0 16px;">${safeDesc}</p>` : ''}
@@ -731,7 +731,7 @@ export default {
       <div style="font-size:12px;color:#6ee7b7;margin-bottom:4px;">Скопируйте код и вставьте в приложении → Обмен книгами</div>
       <div style="font-size:26px;font-weight:800;letter-spacing:2px;color:#ecfdf5;user-select:all;">${safeCode}</div>
     </div>
-    <a href="https://github.com/88888x88888x88888-ops/chto-pozhrat" style="display:block;text-align:center;padding:12px 16px;border-radius:999px;background:#38bdf8;color:#082f49;font-weight:700;text-decoration:none;">Скачать «Что пожрать?» (Windows + Android)</a>
+    <a href="https://github.com/88888x88888x88888-ops/chto-pozhrat" style="display:block;text-align:center;padding:12px 16px;border-radius:999px;background:#38bdf8;color:#082f49;font-weight:700;text-decoration:none;">Скачать «ЧЁ пожрать?» (Windows + Android)</a>
   </div>
 </body>
 </html>`;
@@ -818,17 +818,6 @@ function mergePayloads(local = {}, remote = {}) {
     }
   }
 
-  const supporterUnlocked = Boolean(local.supporterUnlocked || remote.supporterUnlocked);
-  const localSupTs = Number(local.supporterUpdatedAt || 0);
-  const remoteSupTs = Number(remote.supporterUpdatedAt || 0);
-  const useRemoteSupporter = remoteSupTs > localSupTs;
-  const supporterKind = supporterUnlocked
-    ? useRemoteSupporter
-      ? String(remote.supporterKind || '')
-      : String(local.supporterKind || remote.supporterKind || '')
-    : '';
-  const supporterUpdatedAt = Math.max(localSupTs, remoteSupTs);
-
   const localHoliday = local.holidayPlan && typeof local.holidayPlan === 'object' ? local.holidayPlan : {};
   const remoteHoliday = remote.holidayPlan && typeof remote.holidayPlan === 'object' ? remote.holidayPlan : {};
   const holidayPlan =
@@ -848,9 +837,6 @@ function mergePayloads(local = {}, remote = {}) {
 
   return {
     schemaVersion: Math.max(Number(local.schemaVersion || 2), Number(remote.schemaVersion || 2)),
-    supporterUnlocked,
-    supporterKind,
-    supporterUpdatedAt,
     holidayPlan,
     extraGuestServings,
     extraGuestUpdatedAt,

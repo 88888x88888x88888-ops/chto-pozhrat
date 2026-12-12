@@ -12,7 +12,6 @@ import '../widgets/glass_card.dart';
 import '../widgets/recipe_details_dialog.dart';
 import '../widgets/recipe_editor_sheet.dart';
 import '../widgets/recipe_photo.dart';
-import '../widgets/supporter_dialog.dart';
 
 class RecipesScreen extends ConsumerStatefulWidget {
   const RecipesScreen({super.key});
@@ -308,36 +307,7 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
     return false;
   }
 
-  void _openSupporterDialog(FamilyStoreState store) {
-    final notifier = ref.read(familyStoreProvider.notifier);
-    showDialog(
-      context: context,
-      builder: (_) => SupporterDialog(
-        isRu: store.lang == 'ru',
-        alreadyUnlocked: store.supporterUnlocked,
-        currentKind: store.supporterKind,
-        onUnlock: (kind) async {
-          await notifier.unlockSupporter(kind);
-          if (!mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                store.lang == 'ru'
-                    ? 'Семейный Плюс открыт для всей семьи! Спасибо за тепло ✨'
-                    : 'Family Plus unlocked for your whole family! Thank you ✨',
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-
   void _openEditor(FamilyStoreState store, {Recipe? initial}) {
-    if (initial == null && !store.canAddMoreRecipes) {
-      _openSupporterDialog(store);
-      return;
-    }
     final notifier = ref.read(familyStoreProvider.notifier);
     showDialog(
       context: context,
@@ -346,8 +316,6 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
         authorMemberId: store.activeMemberId,
         isRu: store.lang == 'ru',
         initialRecipe: initial,
-        supporterUnlocked: store.supporterUnlocked,
-        onRequestSupporter: () => _openSupporterDialog(store),
         onSave: (r) => notifier.saveRecipe(r),
       ),
     );
@@ -364,7 +332,6 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
             notifier.importCookbookPack(pack, selectedRecipeIds: ids),
         onSavePublishedBook: notifier.savePublishedBook,
         onRemovePublishedBook: notifier.removePublishedBook,
-        onOpenSupporter: () => _openSupporterDialog(store),
       ),
     );
   }
@@ -812,15 +779,6 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
                             icon: Icons.ios_share_rounded,
                             accent: AppColors.cyan,
                             onTap: () => _openShareDialog(store),
-                          ),
-                          ActionPillButton(
-                            label: store.supporterUnlocked
-                                ? (isRu ? 'Плюс ✓' : 'Plus ✓')
-                                : s.supporterTitle,
-                            accent: store.supporterUnlocked
-                                ? AppColors.emerald
-                                : AppColors.amber,
-                            onTap: () => _openSupporterDialog(store),
                           ),
                           ActionPillButton(
                             label: s.newRecipe,

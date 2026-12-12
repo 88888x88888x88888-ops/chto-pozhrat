@@ -255,7 +255,7 @@ class CookbookShareService {
         ? '📖 Книга рецептов «${pack.bookTitle}»${pack.authorName.isNotEmpty ? ' от ${pack.authorName}' : ''}'
         : '📖 Cookbook «${pack.bookTitle}»${pack.authorName.isNotEmpty ? ' by ${pack.authorName}' : ''}';
     final hint = isRu
-        ? 'Скопируйте пост и вставьте в приложении «Что пожрать?» → «Обмен книгами»:'
+        ? 'Скопируйте пост и вставьте в приложении «ЧЁ пожрать?» → «Обмен книгами»:'
         : 'Copy this post into "What\'s to Eat?" → "Share / Import":';
     return '$header\n$previewTitles$moreLine\n\n$hint\n$code';
   }

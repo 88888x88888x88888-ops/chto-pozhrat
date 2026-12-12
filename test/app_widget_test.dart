@@ -26,7 +26,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Что пожрать?'), findsWidgets);
+    expect(find.text('ЧЁ пожрать?'), findsWidgets);
     expect(find.text('Меню недели'), findsOneWidget);
     expect(find.text('Чё купила?'), findsOneWidget);
     expect(find.text('Домашний борщ на говядине'), findsOneWidget);

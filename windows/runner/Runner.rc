@@ -63,13 +63,13 @@ IDI_APP_ICON            ICON                    "resources\\app_icon.ico"
 #if defined(FLUTTER_VERSION_MAJOR) && defined(FLUTTER_VERSION_MINOR) && defined(FLUTTER_VERSION_PATCH) && defined(FLUTTER_VERSION_BUILD)
 #define VERSION_AS_NUMBER FLUTTER_VERSION_MAJOR,FLUTTER_VERSION_MINOR,FLUTTER_VERSION_PATCH,FLUTTER_VERSION_BUILD
 #else
-#define VERSION_AS_NUMBER 1,0,0,0
+#define VERSION_AS_NUMBER 1,5,1,10
 #endif
 
 #if defined(FLUTTER_VERSION)
 #define VERSION_AS_STRING FLUTTER_VERSION
 #else
-#define VERSION_AS_STRING "1.0.0"
+#define VERSION_AS_STRING "1.5.1"
 #endif
 
 VS_VERSION_INFO VERSIONINFO
@@ -87,16 +87,17 @@ VS_VERSION_INFO VERSIONINFO
 BEGIN
     BLOCK "StringFileInfo"
     BEGIN
-        BLOCK "040904b0"
+        BLOCK "000004b0"
         BEGIN
             VALUE "CompanyName", "DiM-SoTiS" "\0"
-            VALUE "FileDescription", "Что пожрать? — Семейное меню, рецепты, КБЖУ и список покупок" "\0"
+            VALUE "FileDescription", "ЧЁ пожрать? — Семейное меню, рецепты, КБЖУ и список покупок" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "chto_pozhrat" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 DiM-SoTiS" "\0"
             VALUE "OriginalFilename", "chto_pozhrat.exe" "\0"
-            VALUE "ProductName", "Что пожрать?" "\0"
+            VALUE "ProductName", "ЧЁ пожрать?" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
+            VALUE "Comments", "https://github.com/88888x88888x88888-ops/chto-pozhrat" "\0"
         END
     END
     BLOCK "VarFileInfo"
