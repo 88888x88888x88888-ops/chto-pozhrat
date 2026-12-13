@@ -222,4 +222,20 @@ const List<CulinarySecret> kCulinarySecrets = [
     ],
     isPlusPack: false,
   ),
+  CulinarySecret(
+    id: 'sec_sushi_rice_balance',
+    title: 'Золотая пропорция риса и заправки для домашних суши (1:1)',
+    topic: 'sides',
+    shortRule:
+        'На 560 г короткозёрного риса (3 промывки, варка с водой 1:1 в рисоварке): 100 г чистого рисового уксуса без добавок + 3 ст. л. сахара без горки + 1 ч. л. соли.',
+    details:
+        'Проверенная формула @roxana_assanova: не бойтесь количества сахара в заправке — он не делает рис десертным, а гасит резкую кислотность уксуса, смягчает зерно и ярко раскрывает вкус красной рыбы и морепродуктов. Главное правило из комментариев автора: всегда берите чистый рисовый уксус без сахара и соли в составе, размешивая кристаллы до полного растворения пока варится рис.',
+    sourceAuthor: '@roxana_assanova (Dg5J-i_lUTR)',
+    relatedRecipeIds: [
+      'rec_perfect_sushi_rice',
+      'rec_lazy_sushi_terrine',
+      'rec_sushi_tartlets_sriracha',
+    ],
+    isPlusPack: false,
+  ),
 ];
