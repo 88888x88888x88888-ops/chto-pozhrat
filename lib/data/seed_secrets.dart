@@ -238,4 +238,27 @@ const List<CulinarySecret> kCulinarySecrets = [
     ],
     isPlusPack: false,
   ),
+  CulinarySecret(
+    id: 'sec_burger_buns_cheat_sheet',
+    title: 'Идеальные булочки для домашних бургеров: выбор теста и 4 правила мягкости',
+    topic: 'baking',
+    shortRule:
+        'Тёплая жидкость 35–38 °C, мягкое масло в конце замеса, полная расстойка 40–50 мин и отдых под полотенцем 10 мин после духовки дают пуховую булочку с первого раза.',
+    details:
+        'Шпаргалка из 10 формул @bumreceptov под любую задачу: для классики — молочно-водные с кунжутом; для ресторанного глянца — сдобные Бриошь (180 °C); для смэш-бургеров и долгой мягкости на 3–4 дня — Картофельные (180 г пюре удерживают влагу); при аллергии на яйца — Молочные или Без яиц; для ПП — Цельнозерновые на меду; а если нет 2 часов на дрожжи — Быстрые на кефире с разрыхлителем за 30 минут без расстойки.',
+    sourceAuthor: '@bumreceptov / @gu.lzar8925 (Dg5S_TeDflA)',
+    relatedRecipeIds: [
+      'rec_burger_buns_classic_sesame',
+      'rec_burger_buns_brioche',
+      'rec_burger_buns_milk',
+      'rec_burger_buns_potato',
+      'rec_burger_buns_wholegrain',
+      'rec_burger_buns_cheese',
+      'rec_burger_buns_garlic_herb',
+      'rec_burger_buns_black_sesame',
+      'rec_burger_buns_eggless',
+      'rec_burger_buns_quick_kefir',
+    ],
+    isPlusPack: false,
+  ),
 ];
