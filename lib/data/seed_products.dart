@@ -268,4 +268,5 @@ final List<ProductItem> kSeedProducts = [
   _p('egg_yolk', 'Яичный желток', 'Egg yolk', ProductCategory.meat, 352, 16.2, 31.2, 1.0, aliases: ['желток', 'желток яйца', 'яичные желтки', 'желтки'], piece: 18, unit: MeasureUnit.pcs),
   _p('sweetener', 'Сахарозаменитель (эритрит / стевия)', 'Zero-calorie sweetener (erythritol / stevia)', ProductCategory.sweetsDrinks, 0, 0.0, 0.0, 0.0, aliases: ['сахарозаменитель', 'сахзам', 'эритрит', 'стевия', 'фитпарад', 'подсластитель'], tbsp: 15, pantry: true),
   _p('tobiko_roe', 'Икра тобико / масаго', 'Tobiko / masago flying fish roe', ProductCategory.fish, 110, 15.0, 3.5, 4.5, aliases: ['тобико', 'икра тобико', 'масаго', 'икра масаго', 'икра летучей рыбы'], tbsp: 18),
+  _p('dried_cranberries', 'Клюква сушёная (вяленая)', 'Dried cranberries', ProductCategory.fruits, 308, 0.2, 1.4, 75.0, aliases: ['сушеная клюква', 'сушёная клюква', 'вяленая клюква', 'сухие клюквы', 'цукаты']),
 ];
