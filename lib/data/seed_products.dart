@@ -258,4 +258,6 @@ final List<ProductItem> kSeedProducts = [
   _p('pork_ribs', 'Свиные рёбрышки', 'Pork ribs', ProductCategory.meat, 291, 16.0, 25.0, 0.0, aliases: ['свиные ребра', 'свиные рёбра', 'рёбра свиные', 'ребра свиные', 'рёбрышки свиные', 'ребрышки свиные']),
   _p('bbq_sauce', 'Соус барбекю', 'BBQ sauce', ProductCategory.saucesSpices, 172, 0.9, 0.6, 41.0, aliases: ['барбекю', 'соус bbq', 'bbq соус'], tbsp: 20),
   _p('flour_whole_wheat', 'Мука цельнозерновая пшеничная', 'Whole wheat flour', ProductCategory.grains, 312, 11.5, 2.2, 61.5, aliases: ['цельнозерновая мука', 'мука цельнозерновая', 'обойная мука'], tbsp: 25, cup: 130),
+  _p('rosemary', 'Розмарин свежий (веточки)', 'Fresh rosemary sprigs', ProductCategory.vegetables, 131, 3.3, 5.9, 20.7, aliases: ['розмарин', 'веточки розмарина', 'свежий розмарин'], piece: 4, unit: MeasureUnit.pcs),
+  _p('coriander_ground', 'Кориандр молотый', 'Ground coriander', ProductCategory.saucesSpices, 298, 12.4, 17.8, 55.0, aliases: ['кориандр', 'молотый кориандр', 'зерна кориандра'], unit: MeasureUnit.tsp, pantry: true),
 ];
