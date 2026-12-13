@@ -260,4 +260,6 @@ final List<ProductItem> kSeedProducts = [
   _p('flour_whole_wheat', 'Мука цельнозерновая пшеничная', 'Whole wheat flour', ProductCategory.grains, 312, 11.5, 2.2, 61.5, aliases: ['цельнозерновая мука', 'мука цельнозерновая', 'обойная мука'], tbsp: 25, cup: 130),
   _p('rosemary', 'Розмарин свежий (веточки)', 'Fresh rosemary sprigs', ProductCategory.vegetables, 131, 3.3, 5.9, 20.7, aliases: ['розмарин', 'веточки розмарина', 'свежий розмарин'], piece: 4, unit: MeasureUnit.pcs),
   _p('coriander_ground', 'Кориандр молотый', 'Ground coriander', ProductCategory.saucesSpices, 298, 12.4, 17.8, 55.0, aliases: ['кориандр', 'молотый кориандр', 'зерна кориандра'], unit: MeasureUnit.tsp, pantry: true),
+  _p('turkey_whole', 'Индейка целая (потрошёная тушка)', 'Whole dressed turkey', ProductCategory.meat, 144, 21.6, 5.6, 0.0, aliases: ['тушка индейки', 'целая индейка', 'индейка потрошёная', 'индейка потрошеная', 'сырая индейка']),
+  _p('sage_fresh', 'Шалфей свежий (листья/веточки)', 'Fresh sage leaves', ProductCategory.vegetables, 120, 3.9, 4.8, 15.6, aliases: ['шалфей', 'свежий шалфей', 'листья шалфея'], piece: 3, unit: MeasureUnit.pcs),
 ];
