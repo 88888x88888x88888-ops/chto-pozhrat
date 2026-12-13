@@ -254,4 +254,5 @@ final List<ProductItem> kSeedProducts = [
   _p('sesame_oil', 'Масло кунжутное', 'Sesame oil', ProductCategory.oilsNuts, 884, 0.0, 100.0, 0.0, aliases: ['кунжутное масло'], tbsp: 14, unit: MeasureUnit.tsp, pantry: true),
   _p('coconut_oil', 'Масло кокосовое', 'Coconut oil', ProductCategory.oilsNuts, 892, 0.0, 99.9, 0.0, aliases: ['кокосовое масло'], tbsp: 14, unit: MeasureUnit.g, pantry: true),
   _p('smoked_ribs', 'Копчёные свиные рёбрышки', 'Smoked pork ribs', ProductCategory.meat, 320, 15.5, 28.5, 0.0, aliases: ['копчёные рёбра', 'копченые ребра', 'рёбра копчёные', 'копчёности для супа']),
+  _p('lamb_ribs', 'Бараньи рёбрышки', 'Lamb ribs', ProductCategory.meat, 278, 15.8, 23.5, 0.0, aliases: ['бараньи ребра', 'бараньи рёбра', 'рёбра бараньи', 'баранина на кости', 'баранина']),
 ];
