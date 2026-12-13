@@ -255,4 +255,6 @@ final List<ProductItem> kSeedProducts = [
   _p('coconut_oil', 'Масло кокосовое', 'Coconut oil', ProductCategory.oilsNuts, 892, 0.0, 99.9, 0.0, aliases: ['кокосовое масло'], tbsp: 14, unit: MeasureUnit.g, pantry: true),
   _p('smoked_ribs', 'Копчёные свиные рёбрышки', 'Smoked pork ribs', ProductCategory.meat, 320, 15.5, 28.5, 0.0, aliases: ['копчёные рёбра', 'копченые ребра', 'рёбра копчёные', 'копчёности для супа']),
   _p('lamb_ribs', 'Бараньи рёбрышки', 'Lamb ribs', ProductCategory.meat, 278, 15.8, 23.5, 0.0, aliases: ['бараньи ребра', 'бараньи рёбра', 'рёбра бараньи', 'баранина на кости', 'баранина']),
+  _p('pork_ribs', 'Свиные рёбрышки', 'Pork ribs', ProductCategory.meat, 291, 16.0, 25.0, 0.0, aliases: ['свиные ребра', 'свиные рёбра', 'рёбра свиные', 'ребра свиные', 'рёбрышки свиные', 'ребрышки свиные']),
+  _p('bbq_sauce', 'Соус барбекю', 'BBQ sauce', ProductCategory.saucesSpices, 172, 0.9, 0.6, 41.0, aliases: ['барбекю', 'соус bbq', 'bbq соус'], tbsp: 20),
 ];
