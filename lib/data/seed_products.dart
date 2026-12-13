@@ -167,7 +167,7 @@ final List<ProductItem> kSeedProducts = [
   _p('olives', 'Оливки / маслины без косточки', 'Olives', ProductCategory.vegetables, 115, 0.8, 10.7, 3.8, aliases: ['маслины', 'оливки']),
   _p('pear', 'Груша', 'Pear', ProductCategory.fruits, 47, 0.4, 0.3, 10.3, aliases: ['груши'], piece: 170, unit: MeasureUnit.pcs),
   _p('kiwi', 'Киви', 'Kiwi', ProductCategory.fruits, 47, 0.8, 0.4, 8.1, aliases: ['киви'], piece: 75, unit: MeasureUnit.pcs),
-  _p('mandarin', 'Мандарин', 'Mandarin', ProductCategory.fruits, 38, 0.8, 0.2, 7.5, aliases: ['мандарины'], piece: 80, unit: MeasureUnit.pcs),
+  _p('mandarin', 'Мандарин', 'Mandarin', ProductCategory.fruits, 38, 0.8, 0.2, 7.5, aliases: ['мандарины', 'мандарины бэби'], piece: 80, unit: MeasureUnit.pcs),
   _p('millet', 'Пшено (крупа сухая)', 'Millet (dry)', ProductCategory.grains, 348, 11.5, 3.3, 66.5, aliases: ['пшено', 'пшенная крупа']),
   _p('pearl_barley', 'Перловка (крупа сухая)', 'Pearl barley (dry)', ProductCategory.grains, 315, 9.3, 1.1, 66.9, aliases: ['перловая крупа', 'перловка']),
   _p('semolina', 'Манка (манная крупа)', 'Semolina', ProductCategory.grains, 333, 10.3, 1.0, 70.6, aliases: ['манка', 'манная крупа']),
@@ -198,7 +198,7 @@ final List<ProductItem> kSeedProducts = [
   _p('dates', 'Финики без косточки', 'Dates', ProductCategory.fruits, 274, 2.5, 0.5, 69.2, aliases: ['финики']),
   _p('greek_tzatziki', 'Творожно-йогуртовая заправка', 'Yogurt herb dressing', ProductCategory.saucesSpices, 78, 5.5, 4.0, 4.8, aliases: ['йогуртовый соус']),
   // ─── v1.1.0 Specialty & Holiday Catalog ───
-  _p('crab_sticks', 'Крабовые палочки', 'Crab sticks', ProductCategory.fish, 88, 6.0, 1.0, 14.0, aliases: ['сурими', 'крабовые']),
+  _p('crab_sticks', 'Крабовые палочки', 'Crab sticks', ProductCategory.fish, 88, 6.0, 1.0, 14.0, aliases: ['сурими', 'крабовые', 'снежный краб']),
   _p('caviar_spread', 'Икорная намазка', 'Caviar spread', ProductCategory.fish, 380, 6.0, 37.0, 5.0, aliases: ['икорный соус', 'намазка с икрой'], tbsp: 20),
   _p('tartlets', 'Тарталетки песочные', 'Pastry tartlets', ProductCategory.bakery, 410, 6.5, 20.0, 51.0, aliases: ['тарталетки'], piece: 15, unit: MeasureUnit.pcs),
   _p('duck_whole', 'Утка (тушка)', 'Whole duck', ProductCategory.meat, 308, 16.5, 26.8, 0.0, aliases: ['утка', 'утиная ножка']),
@@ -267,4 +267,5 @@ final List<ProductItem> kSeedProducts = [
   _p('cherry_juice', 'Сок вишнёвый', 'Cherry juice', ProductCategory.sweetsDrinks, 50, 0.3, 0.1, 12.2, aliases: ['вишневый сок', 'вишнёвый сок', 'нектар вишневый'], unit: MeasureUnit.ml, cup: 250),
   _p('egg_yolk', 'Яичный желток', 'Egg yolk', ProductCategory.meat, 352, 16.2, 31.2, 1.0, aliases: ['желток', 'желток яйца', 'яичные желтки', 'желтки'], piece: 18, unit: MeasureUnit.pcs),
   _p('sweetener', 'Сахарозаменитель (эритрит / стевия)', 'Zero-calorie sweetener (erythritol / stevia)', ProductCategory.sweetsDrinks, 0, 0.0, 0.0, 0.0, aliases: ['сахарозаменитель', 'сахзам', 'эритрит', 'стевия', 'фитпарад', 'подсластитель'], tbsp: 15, pantry: true),
+  _p('tobiko_roe', 'Икра тобико / масаго', 'Tobiko / masago flying fish roe', ProductCategory.fish, 110, 15.0, 3.5, 4.5, aliases: ['тобико', 'икра тобико', 'масаго', 'икра масаго', 'икра летучей рыбы'], tbsp: 18),
 ];
