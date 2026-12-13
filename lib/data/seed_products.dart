@@ -262,4 +262,7 @@ final List<ProductItem> kSeedProducts = [
   _p('coriander_ground', 'Кориандр молотый', 'Ground coriander', ProductCategory.saucesSpices, 298, 12.4, 17.8, 55.0, aliases: ['кориандр', 'молотый кориандр', 'зерна кориандра'], unit: MeasureUnit.tsp, pantry: true),
   _p('turkey_whole', 'Индейка целая (потрошёная тушка)', 'Whole dressed turkey', ProductCategory.meat, 144, 21.6, 5.6, 0.0, aliases: ['тушка индейки', 'целая индейка', 'индейка потрошёная', 'индейка потрошеная', 'сырая индейка']),
   _p('sage_fresh', 'Шалфей свежий (листья/веточки)', 'Fresh sage leaves', ProductCategory.vegetables, 120, 3.9, 4.8, 15.6, aliases: ['шалфей', 'свежий шалфей', 'листья шалфея'], piece: 3, unit: MeasureUnit.pcs),
+  _p('lemongrass_dry', 'Лемонграсс сушёный молотый', 'Dried ground lemongrass', ProductCategory.saucesSpices, 99, 1.8, 0.5, 25.3, aliases: ['лемонграсс', 'сушеный лемонграсс', 'сушёный лемонграсс', 'лимонное сорго'], unit: MeasureUnit.tsp, pantry: true),
+  _p('chili_ground', 'Перец чили молотый / хлопья', 'Ground chili pepper / flakes', ProductCategory.saucesSpices, 282, 13.5, 14.3, 49.7, aliases: ['чили', 'перец чили', 'молотый чили', 'хлопья чили', 'кайенский перец'], unit: MeasureUnit.tsp, pantry: true),
+  _p('cherry_juice', 'Сок вишнёвый', 'Cherry juice', ProductCategory.sweetsDrinks, 50, 0.3, 0.1, 12.2, aliases: ['вишневый сок', 'вишнёвый сок', 'нектар вишневый'], unit: MeasureUnit.ml, cup: 250),
 ];
