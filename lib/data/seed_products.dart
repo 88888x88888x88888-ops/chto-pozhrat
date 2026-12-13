@@ -265,4 +265,6 @@ final List<ProductItem> kSeedProducts = [
   _p('lemongrass_dry', 'Лемонграсс сушёный молотый', 'Dried ground lemongrass', ProductCategory.saucesSpices, 99, 1.8, 0.5, 25.3, aliases: ['лемонграсс', 'сушеный лемонграсс', 'сушёный лемонграсс', 'лимонное сорго'], unit: MeasureUnit.tsp, pantry: true),
   _p('chili_ground', 'Перец чили молотый / хлопья', 'Ground chili pepper / flakes', ProductCategory.saucesSpices, 282, 13.5, 14.3, 49.7, aliases: ['чили', 'перец чили', 'молотый чили', 'хлопья чили', 'кайенский перец'], unit: MeasureUnit.tsp, pantry: true),
   _p('cherry_juice', 'Сок вишнёвый', 'Cherry juice', ProductCategory.sweetsDrinks, 50, 0.3, 0.1, 12.2, aliases: ['вишневый сок', 'вишнёвый сок', 'нектар вишневый'], unit: MeasureUnit.ml, cup: 250),
+  _p('egg_yolk', 'Яичный желток', 'Egg yolk', ProductCategory.meat, 352, 16.2, 31.2, 1.0, aliases: ['желток', 'желток яйца', 'яичные желтки', 'желтки'], piece: 18, unit: MeasureUnit.pcs),
+  _p('sweetener', 'Сахарозаменитель (эритрит / стевия)', 'Zero-calorie sweetener (erythritol / stevia)', ProductCategory.sweetsDrinks, 0, 0.0, 0.0, 0.0, aliases: ['сахарозаменитель', 'сахзам', 'эритрит', 'стевия', 'фитпарад', 'подсластитель'], tbsp: 15, pantry: true),
 ];
