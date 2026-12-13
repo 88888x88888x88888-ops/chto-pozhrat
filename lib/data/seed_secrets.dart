@@ -194,4 +194,32 @@ const List<CulinarySecret> kCulinarySecrets = [
     relatedRecipeIds: ['rec_beef_wok_velveting'],
     isPlusPack: false,
   ),
+  CulinarySecret(
+    id: 'sec_frozen_mince_sheet_meatballs',
+    title: 'Суп с фрикадельками за 10 минут без лепки: пласт фарша 1 см',
+    topic: 'soups',
+    shortRule:
+        'Заморозьте заправленный специями фарш в пакете плоским пластом толщиной 1 см — перед варкой подмёрзший пласт за минуту режется ножом на ровные кубики-фрикадельки 1×1 см.',
+    details:
+        'Лайфхак @lady.sirius_ из ветки супов @sitniksss (55 лайков): смешайте свежий фарш с мелко натёртым луком, чесноком, солью и перцем, разложите по фасовочным или зип-пакетам и расплющите скалкой/ладонью в ровный пласт высотой 1 см. Когда нужно сварить суп, достаньте пакет из морозилки: пока закипает вода с картофелем, подмёрзший фарш без липких рук легко режется ножом на аккуратные кубики 1×1 см и сразу отправляется в кипящий бульон — через 10 минут суп готов.',
+    sourceAuthor: '@lady.sirius_ / ветка @sitniksss (Dg2t1cgDY7a)',
+    relatedRecipeIds: ['rec_classic_meatball_soup', 'rec_pp_chicken_meatball_soup'],
+    isPlusPack: false,
+  ),
+  CulinarySecret(
+    id: 'sec_dry_charred_veg_celery_broth',
+    title: 'Ароматный янтарный бульон: лук и морковь на сухой сковороде + сельдерей',
+    topic: 'soups',
+    shortRule:
+        'Припеките разрезанные вдоль луковицу и морковь без масла на сухой сковороде до тёмно-золотистых подпалин и положите в бульон вместе со стеблем сельдерея.',
+    details:
+        'Приём @alena___me из ветки супов @sitniksss: карамелизация природных сахаров лука и моркови на сухой чугунной или антипригарной сковороде запускает реакцию Майяра без лишнего жира, а стебель сельдерея собирает глубокий ресторанный букет любого куриного или мясного бульона.',
+    sourceAuthor: '@alena___me / ветка @sitniksss (Dg3SwE2hoGX)',
+    relatedRecipeIds: [
+      'rec_chicken_noodle_soup',
+      'rec_creamy_chicken_bean_mushroom_soup',
+      'rec_beef_tongue_rice_tomato_soup',
+    ],
+    isPlusPack: false,
+  ),
 ];
