@@ -72,8 +72,8 @@ final List<ProductItem> kSeedProducts = [
   _p('feta', 'Сыр фета / брынза', 'Feta cheese', ProductCategory.dairy, 264, 14.2, 21.3, 4.1, aliases: ['фета', 'брынза', 'фетакса']),
 
   // ─── Овощи и зелень ───
-  _p('potato', 'Картофель', 'Potatoes', ProductCategory.vegetables, 77, 2.0, 0.4, 16.3, aliases: ['картошка', 'картофеля'], piece: 120, freq: true),
-  _p('onion', 'Лук репчатый', 'Yellow onion', ProductCategory.vegetables, 41, 1.4, 0.2, 8.2, aliases: ['лук', 'репчатый лук', 'луковица'], piece: 90, unit: MeasureUnit.pcs, freq: true),
+  _p('potato', 'Картофель', 'Potatoes', ProductCategory.vegetables, 77, 2.0, 0.4, 16.3, aliases: ['картошка', 'картофеля', 'картофель отварной', 'отварной картофель'], piece: 120, freq: true),
+  _p('onion', 'Лук репчатый', 'Yellow onion', ProductCategory.vegetables, 41, 1.4, 0.2, 8.2, aliases: ['лук', 'репчатый лук', 'луковица', 'красный лук', 'салатный лук', 'ялтинский лук'], piece: 90, unit: MeasureUnit.pcs, freq: true),
   _p('carrot', 'Морковь', 'Carrot', ProductCategory.vegetables, 35, 1.3, 0.1, 6.9, aliases: ['морковка', 'моркови'], piece: 110, unit: MeasureUnit.pcs, freq: true),
   _p('tomato', 'Помидоры свежие', 'Tomatoes', ProductCategory.vegetables, 20, 1.1, 0.2, 3.7, aliases: ['помидор', 'томаты', 'томат', 'помидоры черри'], piece: 120, freq: true),
   _p('cucumber', 'Огурцы свежие', 'Cucumbers', ProductCategory.vegetables, 14, 0.8, 0.1, 2.5, aliases: ['огурец', 'огурчики'], piece: 110, freq: true),
@@ -91,8 +91,8 @@ final List<ProductItem> kSeedProducts = [
   _p('iceberg_salad', 'Салат айсберг / микс', 'Iceberg lettuce / mix', ProductCategory.vegetables, 14, 0.9, 0.1, 3.0, aliases: ['салат', 'листья салата', 'руккола', 'айсберг']),
   _p('avocado', 'Авокадо', 'Avocado', ProductCategory.vegetables, 160, 2.0, 14.7, 1.8, aliases: ['авокадо'], piece: 150, unit: MeasureUnit.pcs),
   _p('corn_canned', 'Кукуруза консервированная', 'Sweet canned corn', ProductCategory.vegetables, 58, 2.2, 0.4, 11.2, aliases: ['кукуруза']),
-  _p('green_peas_canned', 'Горошек зелёный консервированный', 'Canned green peas', ProductCategory.vegetables, 55, 3.1, 0.2, 9.8, aliases: ['зеленый горошек', 'горошек']),
-  _p('pickles', 'Огурцы маринованные / солёные', 'Pickles', ProductCategory.vegetables, 16, 0.8, 0.1, 2.3, aliases: ['соленые огурцы', 'маринованные огурцы', 'корнишоны']),
+  _p('green_peas_canned', 'Горошек зелёный консервированный', 'Canned green peas', ProductCategory.vegetables, 55, 3.1, 0.2, 9.8, aliases: ['зеленый горошек', 'горошек', 'зеленый горошек консервированный', 'зелёный горошек консервированный']),
+  _p('pickles', 'Огурцы маринованные / солёные', 'Pickles', ProductCategory.vegetables, 16, 0.8, 0.1, 2.3, aliases: ['соленые огурцы', 'маринованные огурцы', 'корнишоны', 'огурец соленый', 'огурец солёный', 'солёные огурцы']),
 
   // ─── Фрукты и ягоды ───
   _p('apple', 'Яблоко', 'Apple', ProductCategory.fruits, 47, 0.4, 0.4, 9.8, aliases: ['яблоки'], piece: 160, unit: MeasureUnit.pcs, freq: true),
@@ -292,4 +292,5 @@ final List<ProductItem> kSeedProducts = [
   _p('korean_carrot', 'Морковь по-корейски', 'Korean-style spiced carrots', ProductCategory.vegetables, 113, 1.2, 8.2, 9.0, aliases: ['морковь по-корейски', 'морковь по корейски', 'корейская морковь', 'корейская морковка']),
   _p('smoked_sausage', 'Колбаса варёно-копчёная (сервелат)', 'Boiled-smoked sausage (cervelat)', ProductCategory.meat, 395, 16.0, 36.5, 1.0, aliases: ['варено-копченая колбаса', 'варёно-копчёная колбаса', 'сервелат', 'колбаса копченая', 'колбаса полукопченая', 'колбаса']),
   _p('rice_paper', 'Рисовая бумага (листы для роллов)', 'Rice paper sheets', ProductCategory.grains, 333, 0.9, 0.2, 81.5, aliases: ['рисовая бумага', 'листы рисовой бумаги', 'бумага рисовая', 'спринг-ролл листы'], piece: 10, unit: MeasureUnit.pcs),
+  _p('pressed_pork_delicacy', 'Закуска старорусская (прессованная свинина / буженина)', 'Pressed pork delicacy (Starorusskaya / headcheese / baked pork)', ProductCategory.meat, 265, 16.0, 22.0, 0.8, aliases: ['закуска старорусская', 'прессованная свинина', 'прессованное мясо', 'зельц', 'сальтисон', 'буженина', 'мясной деликатес']),
 ];
