@@ -105,7 +105,7 @@ final List<ProductItem> kSeedProducts = [
   _p('buckwheat', 'Гречка (крупа сухая)', 'Buckwheat (dry)', ProductCategory.grains, 313, 12.6, 3.3, 62.1, aliases: ['гречневая крупа', 'гречка'], cup: 200, freq: true),
   _p('rice', 'Рис (сухой)', 'Rice (dry)', ProductCategory.grains, 344, 6.7, 0.7, 78.9, aliases: ['рис круглозерный', 'рис длиннозерный', 'рис басмати'], cup: 200, freq: true),
   _p('oatmeal', 'Овсянка / геркулес', 'Oatmeal', ProductCategory.grains, 352, 12.3, 6.1, 59.5, aliases: ['овсяные хлопья', 'геркулес', 'овсянка'], cup: 90, freq: true),
-  _p('pasta', 'Макароны / спагетти твёрдых сортов', 'Pasta (dry)', ProductCategory.grains, 344, 12.0, 1.5, 70.5, aliases: ['спагетти', 'макароны', 'паста', 'пенне', 'вермишель'], freq: true),
+  _p('pasta', 'Макароны / спагетти твёрдых сортов', 'Pasta (dry)', ProductCategory.grains, 344, 12.0, 1.5, 70.5, aliases: ['спагетти', 'макароны', 'паста', 'пенне', 'вермишель', 'конкилье', 'ракушки', 'фарфалле', 'бантики', 'ригатони', 'тальятелле', 'фетучини', 'орзо', 'ризони', 'фузилли', 'спиральки'], freq: true),
   _p('bulgur', 'Булгур', 'Bulgur', ProductCategory.grains, 342, 12.3, 1.3, 68.5, aliases: ['булгур'], cup: 180),
   _p('couscous', 'Кускус', 'Couscous', ProductCategory.grains, 356, 12.8, 0.6, 72.4, aliases: ['кускус'], cup: 175),
   _p('lentils', 'Чечевица красная/зелёная', 'Lentils (dry)', ProductCategory.grains, 310, 24.0, 1.5, 50.0, aliases: ['чечевица']),
