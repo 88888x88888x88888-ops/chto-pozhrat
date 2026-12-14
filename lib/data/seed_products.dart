@@ -278,4 +278,5 @@ final List<ProductItem> kSeedProducts = [
   _p('powdered_sugar', 'Сахарная пудра', 'Powdered icing sugar', ProductCategory.sweetsDrinks, 398, 0.0, 0.0, 99.8, aliases: ['сахарная пудра', 'пудра сахарная'], tbsp: 15, pantry: true),
   _p('chicken_thigh_bone', 'Куриные бёдра (на кости с кожей)', 'Bone-in skin-on chicken thighs', ProductCategory.meat, 185, 17.5, 12.8, 0.0, aliases: ['куриные бёдра', 'куриные бедра на кости', 'бедро на кости', 'окорочка куриные'], piece: 165),
   _p('baking_soda', 'Сода пищевая', 'Baking soda', ProductCategory.saucesSpices, 0, 0.0, 0.0, 0.0, aliases: ['сода пищевая', 'пищевая сода', 'гидрокарбонат натрия'], unit: MeasureUnit.tsp, pantry: true),
+  _p('beef_marbled_steak', 'Стейк из мраморной говядины (рибай / стриплойн)', 'Marbled beef steak (ribeye / striploin)', ProductCategory.meat, 271, 19.5, 21.5, 0.0, aliases: ['мраморный стейк', 'стейк из говядины', 'стейк рибай', 'рибай', 'стриплойн', 'мраморная говядина'], piece: 300),
 ];
