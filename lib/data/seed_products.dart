@@ -291,4 +291,5 @@ final List<ProductItem> kSeedProducts = [
   _p('citric_acid', 'Лимонная кислота (кристаллическая)', 'Citric acid powder', ProductCategory.saucesSpices, 0, 0.0, 0.0, 0.0, aliases: ['лимонная кислота', 'лимонка', 'микро-щепотка лимонной кислоты'], unit: MeasureUnit.pinch, pantry: true),
   _p('korean_carrot', 'Морковь по-корейски', 'Korean-style spiced carrots', ProductCategory.vegetables, 113, 1.2, 8.2, 9.0, aliases: ['морковь по-корейски', 'морковь по корейски', 'корейская морковь', 'корейская морковка']),
   _p('smoked_sausage', 'Колбаса варёно-копчёная (сервелат)', 'Boiled-smoked sausage (cervelat)', ProductCategory.meat, 395, 16.0, 36.5, 1.0, aliases: ['варено-копченая колбаса', 'варёно-копчёная колбаса', 'сервелат', 'колбаса копченая', 'колбаса полукопченая', 'колбаса']),
+  _p('rice_paper', 'Рисовая бумага (листы для роллов)', 'Rice paper sheets', ProductCategory.grains, 333, 0.9, 0.2, 81.5, aliases: ['рисовая бумага', 'листы рисовой бумаги', 'бумага рисовая', 'спринг-ролл листы'], piece: 10, unit: MeasureUnit.pcs),
 ];
