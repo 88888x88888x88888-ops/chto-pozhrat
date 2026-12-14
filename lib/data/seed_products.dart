@@ -183,7 +183,7 @@ final List<ProductItem> kSeedProducts = [
   _p('teriyaki', 'Соус терияки', 'Teriyaki sauce', ProductCategory.saucesSpices, 110, 3.2, 0.1, 24.0, aliases: ['терияки'], tbsp: 18),
   _p('pesto', 'Соус песто', 'Pesto sauce', ProductCategory.saucesSpices, 430, 4.8, 42.0, 5.5, aliases: ['песто'], tbsp: 18),
   _p('baking_powder', 'Разрыхлитель / ванилин', 'Baking powder', ProductCategory.saucesSpices, 97, 0.1, 0.0, 24.0, aliases: ['разрыхлитель', 'сода', 'ванилин', 'корица'], unit: MeasureUnit.tsp, pantry: true),
-  _p('garlic_dry', 'Чеснок сушёный / итальянские травы', 'Garlic powder / Italian herbs', ProductCategory.saucesSpices, 280, 11.0, 2.5, 55.0, aliases: ['итальянские травы', 'прованские травы', 'сушеный чеснок', 'орегано'], unit: MeasureUnit.tsp, pantry: true),
+  _p('garlic_dry', 'Чеснок сушёный / итальянские травы', 'Garlic powder / Italian herbs', ProductCategory.saucesSpices, 280, 11.0, 2.5, 55.0, aliases: ['итальянские травы', 'прованские травы', 'сушеный чеснок', 'сушёный чеснок', 'чесночный порошок', 'орегано', 'сушеный орегано', 'сушёный орегано'], unit: MeasureUnit.tsp, pantry: true),
   _p('apple_juice', 'Сок яблочный без сахара', 'Apple juice', ProductCategory.sweetsDrinks, 44, 0.1, 0.1, 10.6, aliases: ['сок'], unit: MeasureUnit.ml, cup: 250),
   _p('coffee_milk', 'Кофе / чай (без сахара)', 'Coffee / tea unsweetened', ProductCategory.sweetsDrinks, 2, 0.1, 0.0, 0.3, aliases: ['кофе', 'чай'], unit: MeasureUnit.ml, cup: 250, pantry: true),
   _p('raisins', 'Изюм / курага / чернослив', 'Raisins / dried apricots', ProductCategory.fruits, 275, 2.9, 0.5, 65.0, aliases: ['изюм', 'курага', 'чернослив', 'сухофрукты']),
@@ -296,4 +296,6 @@ final List<ProductItem> kSeedProducts = [
   _p('sour_milk', 'Простокваша / прокисшее молоко 2.5%', 'Soured milk / clabber 2.5%', ProductCategory.dairy, 52, 2.8, 2.5, 4.1, aliases: ['прокисшее молоко', 'кислое молоко', 'простокваша', 'скисшее молоко'], unit: MeasureUnit.ml, cup: 250),
   _p('toast_bread', 'Хлеб тостовый пшеничный', 'White toast bread', ProductCategory.bakery, 265, 8.0, 3.2, 50.5, aliases: ['хлеб тостовый', 'белый тостовый хлеб', 'ломтики хлеба', 'тостовый батон'], piece: 30, unit: MeasureUnit.pcs),
   _p('cinnamon_ground', 'Корица молотая', 'Ground cinnamon', ProductCategory.saucesSpices, 247, 4.0, 1.2, 53.1, aliases: ['молотая корица', 'корица молотая', 'щепотка корицы'], unit: MeasureUnit.tsp, pantry: true),
+  _p('vegan_cheese', 'Сыр растительный (веганский / постный)', 'Vegan melting cheese', ProductCategory.dairy, 285, 1.5, 23.0, 19.0, aliases: ['веганский сыр', 'растительный сыр', 'постный сыр', 'веганский пармезан', 'тертый веганский сыр', 'тёртый веганский сыр'], tbsp: 10, cup: 100),
+  _p('vegan_cream_cheese', 'Крем-чиз растительный (веганский сливочный сыр)', 'Vegan cream cheese', ProductCategory.dairy, 245, 3.5, 23.0, 6.0, aliases: ['веганский крем-чиз', 'растительный крем-чиз', 'растительный творожный сыр', 'постный сливочный сыр', 'веганский сливочный сыр'], tbsp: 20, cup: 230),
 ];
