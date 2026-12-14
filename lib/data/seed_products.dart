@@ -127,7 +127,7 @@ final List<ProductItem> kSeedProducts = [
   _p('tomato_paste', 'Томатная паста', 'Tomato paste', ProductCategory.saucesSpices, 82, 4.3, 0.5, 16.0, aliases: ['томатная паста', 'томаты в собственном соку'], tbsp: 25, freq: true),
   _p('soy_sauce', 'Соевый соус', 'Soy sauce', ProductCategory.saucesSpices, 51, 6.0, 0.0, 6.5, aliases: ['соевый соус'], tbsp: 15, unit: MeasureUnit.tbsp, freq: true),
   _p('mayo_light', 'Майонез лёгкий / соус', 'Light mayonnaise', ProductCategory.saucesSpices, 360, 0.8, 37.0, 4.5, aliases: ['майонез'], tbsp: 18),
-  _p('mustard', 'Горчица', 'Mustard', ProductCategory.saucesSpices, 162, 6.0, 6.4, 22.0, aliases: ['горчица', 'зернистая горчица'], tbsp: 15, pantry: true),
+  _p('mustard', 'Горчица', 'Mustard', ProductCategory.saucesSpices, 162, 6.0, 6.4, 22.0, aliases: ['горчица', 'зернистая горчица', 'дижонская горчица'], tbsp: 15, pantry: true),
   _p('vinegar', 'Уксус яблочный / винный', 'Apple cider vinegar', ProductCategory.saucesSpices, 14, 0.0, 0.0, 0.6, aliases: ['уксус', 'бальзамический уксус'], tbsp: 15, pantry: true),
   _p('salt', 'Соль', 'Salt', ProductCategory.saucesSpices, 0, 0.0, 0.0, 0.0, aliases: ['соль морская', 'соль по вкусу'], unit: MeasureUnit.pinch, pantry: true, freq: true),
   _p('pepper_black', 'Перец чёрный молотый', 'Black pepper', ProductCategory.saucesSpices, 251, 10.4, 3.3, 38.7, aliases: ['черный перец', 'перец молотый', 'перец по вкусу', 'специи'], unit: MeasureUnit.pinch, pantry: true, freq: true),
