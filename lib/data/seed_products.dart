@@ -282,4 +282,6 @@ final List<ProductItem> kSeedProducts = [
   _p('beef_ribs', 'Говяжьи рёбрышки (говядина на кости)', 'Beef short ribs (bone-in)', ProductCategory.meat, 235, 16.5, 18.5, 0.0, aliases: ['говяжьи рёбра', 'говяжьи ребра', 'говяжьи рёбрышки', 'говяжьи ребрышки', 'говядина на кости', 'грудинка говяжья']),
   _p('crushed_tomatoes', 'Протёртые томаты (пассата)', 'Crushed / strained tomatoes (passata)', ProductCategory.saucesSpices, 28, 1.3, 0.2, 5.1, aliases: ['протертые томаты', 'протёртые томаты', 'пассата', 'томаты протертые'], tbsp: 20),
   _p('adjika', 'Аджика острая густая', 'Spicy Georgian adjika paste', ProductCategory.saucesSpices, 98, 2.5, 3.2, 14.8, aliases: ['аджика', 'острая аджика', 'густая аджика', 'грузинская аджика'], tbsp: 20, unit: MeasureUnit.tsp, pantry: true),
+  _p('sour_cream_20', 'Сметана 20%', 'Sour cream 20%', ProductCategory.dairy, 206, 2.5, 20.0, 3.4, aliases: ['сметана 20%', 'жирная сметана', 'сметана 25%'], tbsp: 20),
+  _p('beef_brisket', 'Говядина с жирком (лопатка / грудинка для пирога)', 'Fatty beef chuck / brisket', ProductCategory.meat, 225, 17.5, 17.0, 0.0, aliases: ['говядина с жирком', 'жирная говядина', 'говяжья лопатка', 'мясо для бэлеша', 'мясо с жирком']),
 ];
