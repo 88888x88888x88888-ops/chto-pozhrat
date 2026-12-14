@@ -285,4 +285,5 @@ final List<ProductItem> kSeedProducts = [
   _p('sour_cream_20', 'Сметана 20%', 'Sour cream 20%', ProductCategory.dairy, 206, 2.5, 20.0, 3.4, aliases: ['сметана 20%', 'жирная сметана', 'сметана 25%'], tbsp: 20),
   _p('beef_brisket', 'Говядина с жирком (лопатка / грудинка для пирога)', 'Fatty beef chuck / brisket', ProductCategory.meat, 225, 17.5, 17.0, 0.0, aliases: ['говядина с жирком', 'жирная говядина', 'говяжья лопатка', 'мясо для бэлеша', 'мясо с жирком']),
   _p('potato_fries_frozen', 'Картофель фри / слайсы картофельные (замороженные)', 'Frozen potato fries / slices', ProductCategory.frozen, 138, 2.3, 3.8, 23.5, aliases: ['слайсы фри из картофеля', 'картофель фри замороженный', 'картошка фри замороженная', 'картофельные дольки замороженные', 'картофель по-деревенски замороженный']),
+  _p('vodka', 'Водка (40%, для посола рыбы / маринада)', 'Vodka (40%, for fish curing / marinade)', ProductCategory.sweetsDrinks, 231, 0.0, 0.0, 0.4, aliases: ['водка', 'водка для посола', 'коньяк для посола', 'джин для посола'], tbsp: 15, cup: 200, unit: MeasureUnit.ml, pantry: true),
 ];
