@@ -258,6 +258,7 @@ const List<CulinarySecret> kCulinarySecrets = [
       'rec_burger_buns_black_sesame',
       'rec_burger_buns_eggless',
       'rec_burger_buns_quick_kefir',
+      'rec_homemade_juicy_beef_burger',
     ],
     isPlusPack: false,
   ),
