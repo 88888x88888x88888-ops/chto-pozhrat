@@ -276,4 +276,6 @@ final List<ProductItem> kSeedProducts = [
   _p('glutinous_rice_flour', 'Мука рисовая клейкая (для моти)', 'Glutinous sweet rice flour (mochiko)', ProductCategory.grains, 370, 6.8, 0.6, 80.1, aliases: ['клейкая рисовая мука', 'рисовая мука для моти', 'мука для моти', 'мука чапсаль', 'мотико', 'ширатамако'], tbsp: 20, cup: 130),
   _p('cream_33', 'Сливки 33% (для взбивания)', 'Heavy whipping cream 33%', ProductCategory.dairy, 322, 2.2, 33.0, 4.0, aliases: ['сливки 33%', 'сливки для взбивания', 'жирные сливки', 'сливки 35%'], unit: MeasureUnit.ml),
   _p('powdered_sugar', 'Сахарная пудра', 'Powdered icing sugar', ProductCategory.sweetsDrinks, 398, 0.0, 0.0, 99.8, aliases: ['сахарная пудра', 'пудра сахарная'], tbsp: 15, pantry: true),
+  _p('chicken_thigh_bone', 'Куриные бёдра (на кости с кожей)', 'Bone-in skin-on chicken thighs', ProductCategory.meat, 185, 17.5, 12.8, 0.0, aliases: ['куриные бёдра', 'куриные бедра на кости', 'бедро на кости', 'окорочка куриные'], piece: 165),
+  _p('baking_soda', 'Сода пищевая', 'Baking soda', ProductCategory.saucesSpices, 0, 0.0, 0.0, 0.0, aliases: ['сода пищевая', 'пищевая сода', 'гидрокарбонат натрия'], unit: MeasureUnit.tsp, pantry: true),
 ];
