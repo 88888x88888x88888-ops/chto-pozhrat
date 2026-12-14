@@ -273,4 +273,7 @@ final List<ProductItem> kSeedProducts = [
   _p('minced_beef', 'Фарш говяжий', 'Minced beef', ProductCategory.meat, 218, 17.5, 16.2, 0.0, aliases: ['говяжий фарш', 'фарш из говядины']),
   _p('cheddar_cheese', 'Сыр чеддер (ломтиками)', 'Cheddar cheese slices', ProductCategory.dairy, 340, 20.0, 27.5, 2.5, aliases: ['сыр чеддер', 'чеддер для бургеров', 'ломтики чеддера'], piece: 20, unit: MeasureUnit.pcs),
   _p('burger_sauce', 'Соус бургерный (гриль / Биг Тейсти)', 'Burger sauce', ProductCategory.saucesSpices, 315, 1.2, 31.0, 8.5, aliases: ['бургерный соус', 'соус для бургеров', 'соус биг тейсти', 'соус гриль'], tbsp: 20),
+  _p('glutinous_rice_flour', 'Мука рисовая клейкая (для моти)', 'Glutinous sweet rice flour (mochiko)', ProductCategory.grains, 370, 6.8, 0.6, 80.1, aliases: ['клейкая рисовая мука', 'рисовая мука для моти', 'мука для моти', 'мука чапсаль', 'мотико', 'ширатамако'], tbsp: 20, cup: 130),
+  _p('cream_33', 'Сливки 33% (для взбивания)', 'Heavy whipping cream 33%', ProductCategory.dairy, 322, 2.2, 33.0, 4.0, aliases: ['сливки 33%', 'сливки для взбивания', 'жирные сливки', 'сливки 35%'], unit: MeasureUnit.ml),
+  _p('powdered_sugar', 'Сахарная пудра', 'Powdered icing sugar', ProductCategory.sweetsDrinks, 398, 0.0, 0.0, 99.8, aliases: ['сахарная пудра', 'пудра сахарная'], tbsp: 15, pantry: true),
 ];
