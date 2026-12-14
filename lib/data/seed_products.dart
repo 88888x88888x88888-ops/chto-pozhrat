@@ -50,7 +50,7 @@ final List<ProductItem> kSeedProducts = [
   _p('minced_mixed', 'Фарш домашний (свинина + говядина)', 'Mixed minced meat', ProductCategory.meat, 254, 15.8, 21.0, 0.0, aliases: ['фарш', 'мясной фарш', 'фарш говяжий'], freq: true),
   _p('egg', 'Яйцо куриное', 'Chicken egg', ProductCategory.meat, 157, 12.7, 11.5, 0.7, aliases: ['яйца', 'яйцо', 'куриные яйца'], piece: 55, unit: MeasureUnit.pcs, freq: true),
   _p('bacon', 'Бекон сырокопчёный', 'Bacon', ProductCategory.meat, 468, 12.0, 45.0, 0.5, aliases: ['бекон', 'грудинка']),
-  _p('sausages', 'Сосиски молочные', 'Sausages', ProductCategory.meat, 252, 11.0, 22.0, 1.5, aliases: ['сосиски', 'сардельки'], piece: 50, unit: MeasureUnit.pcs),
+  _p('sausages', 'Сосиски молочные', 'Sausages', ProductCategory.meat, 252, 11.0, 22.0, 1.5, aliases: ['сосиски', 'сардельки', 'молочные сосиски', 'сливочные сосиски', 'сосиски говяжьи', 'сосиски куриные'], piece: 50, unit: MeasureUnit.pcs),
 
   // ─── Рыба и морепродукты ───
   _p('salmon', 'Лосось / сёмга филе', 'Salmon fillet', ProductCategory.fish, 208, 20.0, 13.4, 0.0, aliases: ['семга', 'сёмга', 'лосось', 'форель', 'красная рыба']),
@@ -298,4 +298,5 @@ final List<ProductItem> kSeedProducts = [
   _p('cinnamon_ground', 'Корица молотая', 'Ground cinnamon', ProductCategory.saucesSpices, 247, 4.0, 1.2, 53.1, aliases: ['молотая корица', 'корица молотая', 'щепотка корицы'], unit: MeasureUnit.tsp, pantry: true),
   _p('vegan_cheese', 'Сыр растительный (веганский / постный)', 'Vegan melting cheese', ProductCategory.dairy, 285, 1.5, 23.0, 19.0, aliases: ['веганский сыр', 'растительный сыр', 'постный сыр', 'веганский пармезан', 'тертый веганский сыр', 'тёртый веганский сыр'], tbsp: 10, cup: 100),
   _p('vegan_cream_cheese', 'Крем-чиз растительный (веганский сливочный сыр)', 'Vegan cream cheese', ProductCategory.dairy, 245, 3.5, 23.0, 6.0, aliases: ['веганский крем-чиз', 'растительный крем-чиз', 'растительный творожный сыр', 'постный сливочный сыр', 'веганский сливочный сыр'], tbsp: 20, cup: 230),
+  _p('sauerkraut', 'Капуста квашеная', 'Sauerkraut', ProductCategory.vegetables, 19, 1.8, 0.1, 3.0, aliases: ['квашеная капуста', 'капуста квашеная', 'кислая капуста'], tbsp: 20),
 ];
