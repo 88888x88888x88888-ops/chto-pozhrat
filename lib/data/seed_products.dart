@@ -279,4 +279,7 @@ final List<ProductItem> kSeedProducts = [
   _p('chicken_thigh_bone', 'Куриные бёдра (на кости с кожей)', 'Bone-in skin-on chicken thighs', ProductCategory.meat, 185, 17.5, 12.8, 0.0, aliases: ['куриные бёдра', 'куриные бедра на кости', 'бедро на кости', 'окорочка куриные'], piece: 165),
   _p('baking_soda', 'Сода пищевая', 'Baking soda', ProductCategory.saucesSpices, 0, 0.0, 0.0, 0.0, aliases: ['сода пищевая', 'пищевая сода', 'гидрокарбонат натрия'], unit: MeasureUnit.tsp, pantry: true),
   _p('beef_marbled_steak', 'Стейк из мраморной говядины (рибай / стриплойн)', 'Marbled beef steak (ribeye / striploin)', ProductCategory.meat, 271, 19.5, 21.5, 0.0, aliases: ['мраморный стейк', 'стейк из говядины', 'стейк рибай', 'рибай', 'стриплойн', 'мраморная говядина'], piece: 300),
+  _p('beef_ribs', 'Говяжьи рёбрышки (говядина на кости)', 'Beef short ribs (bone-in)', ProductCategory.meat, 235, 16.5, 18.5, 0.0, aliases: ['говяжьи рёбра', 'говяжьи ребра', 'говяжьи рёбрышки', 'говяжьи ребрышки', 'говядина на кости', 'грудинка говяжья']),
+  _p('crushed_tomatoes', 'Протёртые томаты (пассата)', 'Crushed / strained tomatoes (passata)', ProductCategory.saucesSpices, 28, 1.3, 0.2, 5.1, aliases: ['протертые томаты', 'протёртые томаты', 'пассата', 'томаты протертые'], tbsp: 20),
+  _p('adjika', 'Аджика острая густая', 'Spicy Georgian adjika paste', ProductCategory.saucesSpices, 98, 2.5, 3.2, 14.8, aliases: ['аджика', 'острая аджика', 'густая аджика', 'грузинская аджика'], tbsp: 20, unit: MeasureUnit.tsp, pantry: true),
 ];
