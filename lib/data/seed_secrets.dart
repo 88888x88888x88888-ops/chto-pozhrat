@@ -233,6 +233,7 @@ const List<CulinarySecret> kCulinarySecrets = [
     sourceAuthor: '@roxana_assanova (Dg5J-i_lUTR)',
     relatedRecipeIds: [
       'rec_perfect_sushi_rice',
+      'rec_spicy_mayo_sushi_sauce',
       'rec_lazy_sushi_terrine',
       'rec_sushi_tartlets_sriracha',
     ],
@@ -801,6 +802,23 @@ const List<CulinarySecret> kCulinarySecrets = [
     relatedRecipeIds: [
       'rec_philadelphia_flip_sushi_cake',
       'rec_lazy_sushi_terrine',
+      'rec_sushi_tartlets_sriracha',
+    ],
+    isPlusPack: false,
+  ),
+  CulinarySecret(
+    id: 'sec_spicy_mayo_honey_sugar_prewhisk',
+    title: 'Ресторанный соус Spicy Mayo для суши и тартара: предрастворение сахара с мёдом в шрираче до ввода майонеза',
+    topic: 'prep',
+    shortRule:
+        'На 250 мл майонеза сначала взбейте венчиком 4 ч. л. шрирачи, 4 ч. л. жидкого мёда и 2 ч. л. сахара до полного растворения крупинок, и только затем вмешайте майонез.',
+    details:
+        'Базовый секрет суши-баров от @roxana_assanova (более 5 лет практики и профобучения по суши), объясняющий, почему домашний «майонез + шрирача» часто кажется резким и кислым, а ресторанный Spicy Mayo — округлым и сливочно-пряным: 1) двухэтапное смешивание венчиком — в жирной эмульсии холодного майонеза сахарный песок не растворяется и скрипит на зубах, поэтому сначала шрирачу (4 ч. л.), мёд (4 ч. л.) и сахар (2 ч. л.) объединяют венчиком отдельно до глянцевого сиропа, после чего вводят 250 мл майонеза; 2) баланс «чили — мёд — сахар» (4:4:2) — двойная сладость мёда и сахара смягчает уксусно-чесночную резкость шрирачи, оставляя мягкое тёплое послевкусие и аппетитный глянец; 3) универсальность на суши-станции — один замес закрывает сразу три задачи: связывает кубики свежего лосося или тунца в сочный тартар для начинки роллов, ложится красивой сеточкой поверх готовых роллов и подаётся отдельно как дип-соус.',
+    sourceAuthor: '@roxana_assanova (Dg-Qc65FZF2)',
+    relatedRecipeIds: [
+      'rec_spicy_mayo_sushi_sauce',
+      'rec_perfect_sushi_rice',
+      'rec_philadelphia_flip_sushi_cake',
       'rec_sushi_tartlets_sriracha',
     ],
     isPlusPack: false,
