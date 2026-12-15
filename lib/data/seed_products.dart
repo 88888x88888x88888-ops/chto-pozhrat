@@ -308,4 +308,6 @@ final List<ProductItem> kSeedProducts = [
   _p('pickle_brine', 'Рассол огуречный', 'Dill pickle brine', ProductCategory.saucesSpices, 11, 0.3, 0.0, 2.2, aliases: ['рассол', 'огуречный рассол', 'рассол от огурцов'], unit: MeasureUnit.ml, cup: 250),
   _p('ramen_noodles', 'Лапша рамэн пшеничная (сухая)', 'Wheat ramen noodles (dry)', ProductCategory.grains, 348, 11.0, 1.8, 72.0, aliases: ['лапша рамэн', 'лапша рамен', 'рамэн лапша', 'пшеничная лапша']),
   _p('smoked_pork_belly', 'Грудинка свиная копчёная', 'Smoked pork belly / brisket', ProductCategory.meat, 395, 14.0, 37.5, 0.5, aliases: ['копчёная грудинка', 'копченая грудинка', 'грудинка копчёная', 'грудинка копченая', 'свиная грудинка']),
+  _p('chicken_hearts', 'Куриные сердечки', 'Chicken hearts', ProductCategory.meat, 159, 15.8, 10.3, 0.8, aliases: ['сердечки куриные', 'куриные сердечки', 'сердца куриные', 'субпродукты куриные']),
+  _p('thyme_fresh', 'Тимьян свежий (веточки)', 'Fresh thyme sprigs', ProductCategory.vegetables, 101, 5.6, 1.7, 15.8, aliases: ['тимьян', 'чабрец', 'веточки тимьяна', 'свежий тимьян'], piece: 3, unit: MeasureUnit.pcs),
 ];
