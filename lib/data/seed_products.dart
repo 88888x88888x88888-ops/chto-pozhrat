@@ -300,4 +300,11 @@ final List<ProductItem> kSeedProducts = [
   _p('vegan_cream_cheese', 'Крем-чиз растительный (веганский сливочный сыр)', 'Vegan cream cheese', ProductCategory.dairy, 245, 3.5, 23.0, 6.0, aliases: ['веганский крем-чиз', 'растительный крем-чиз', 'растительный творожный сыр', 'постный сливочный сыр', 'веганский сливочный сыр'], tbsp: 20, cup: 230),
   _p('sauerkraut', 'Капуста квашеная', 'Sauerkraut', ProductCategory.vegetables, 19, 1.8, 0.1, 3.0, aliases: ['квашеная капуста', 'капуста квашеная', 'кислая капуста'], tbsp: 20),
   _p('red_caviar', 'Икра красная лососёвая (или имитированная)', 'Red salmon caviar (or imitation)', ProductCategory.fish, 249, 31.5, 13.2, 1.0, aliases: ['красная икра', 'икра красная', 'икра лососевая', 'икра лососёвая', 'икра форели', 'икра горбуши', 'имитированная икра'], tbsp: 20),
+  _p('tkemali', 'Соус ткемали (сливовый кислый)', 'Georgian tkemali sour plum sauce', ProductCategory.saucesSpices, 62, 0.7, 0.1, 14.5, aliases: ['ткемали', 'соус ткемали', 'красный ткемали', 'зелёный ткемали', 'зеленый ткемали'], tbsp: 20),
+  _p('tom_yum_paste', 'Паста том ям (тайская)', 'Thai Tom Yum paste', ProductCategory.saucesSpices, 215, 3.5, 11.0, 25.0, aliases: ['паста том ям', 'том ям паста', 'основа для том ям'], tbsp: 25),
+  _p('fish_sauce', 'Рыбный соус (тайский / вьетнамский)', 'Asian fish sauce (Nam Pla)', ProductCategory.saucesSpices, 35, 5.0, 0.0, 3.8, aliases: ['рыбный соус', 'соус рыбный', 'нам пла'], tbsp: 15, unit: MeasureUnit.tbsp, pantry: true),
+  _p('lime', 'Лайм свежий', 'Fresh lime', ProductCategory.fruits, 30, 0.7, 0.2, 7.7, aliases: ['лайм', 'сок лайма', 'долька лайма'], piece: 70, tbsp: 15, unit: MeasureUnit.pcs),
+  _p('leek', 'Лук-порей (белая часть)', 'Leek (white & light-green part)', ProductCategory.vegetables, 36, 2.0, 0.1, 6.5, aliases: ['порей', 'лук-порей', 'лук порей', 'белая часть порея'], piece: 150),
+  _p('pickle_brine', 'Рассол огуречный', 'Dill pickle brine', ProductCategory.saucesSpices, 11, 0.3, 0.0, 2.2, aliases: ['рассол', 'огуречный рассол', 'рассол от огурцов'], unit: MeasureUnit.ml, cup: 250),
+  _p('ramen_noodles', 'Лапша рамэн пшеничная (сухая)', 'Wheat ramen noodles (dry)', ProductCategory.grains, 348, 11.0, 1.8, 72.0, aliases: ['лапша рамэн', 'лапша рамен', 'рамэн лапша', 'пшеничная лапша']),
 ];
