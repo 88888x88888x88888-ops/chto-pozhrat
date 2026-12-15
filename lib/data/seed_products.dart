@@ -310,4 +310,6 @@ final List<ProductItem> kSeedProducts = [
   _p('smoked_pork_belly', 'Грудинка свиная копчёная', 'Smoked pork belly / brisket', ProductCategory.meat, 395, 14.0, 37.5, 0.5, aliases: ['копчёная грудинка', 'копченая грудинка', 'грудинка копчёная', 'грудинка копченая', 'свиная грудинка']),
   _p('chicken_hearts', 'Куриные сердечки', 'Chicken hearts', ProductCategory.meat, 159, 15.8, 10.3, 0.8, aliases: ['сердечки куриные', 'куриные сердечки', 'сердца куриные', 'субпродукты куриные']),
   _p('thyme_fresh', 'Тимьян свежий (веточки)', 'Fresh thyme sprigs', ProductCategory.vegetables, 101, 5.6, 1.7, 15.8, aliases: ['тимьян', 'чабрец', 'веточки тимьяна', 'свежий тимьян'], piece: 3, unit: MeasureUnit.pcs),
+  _p('yeast_dough', 'Тесто дрожжевое (готовое для пиццы)', 'Prepared pizza / yeast dough', ProductCategory.frozen, 265, 7.8, 3.8, 49.5, aliases: ['дрожжевое тесто', 'тесто для пиццы', 'готовое дрожжевое тесто', 'слоеное дрожжевое тесто', 'слоёное дрожжевое тесто'], piece: 450),
+  _p('basil_fresh', 'Базилик свежий (зелёный / фиолетовый)', 'Fresh basil leaves', ProductCategory.vegetables, 23, 3.2, 0.6, 2.7, aliases: ['базилик', 'свежий базилик', 'листья базилика', 'зеленый базилик', 'зелёный базилик'], piece: 15),
 ];
