@@ -313,4 +313,5 @@ final List<ProductItem> kSeedProducts = [
   _p('yeast_dough', 'Тесто дрожжевое (готовое для пиццы)', 'Prepared pizza / yeast dough', ProductCategory.frozen, 265, 7.8, 3.8, 49.5, aliases: ['дрожжевое тесто', 'тесто для пиццы', 'готовое дрожжевое тесто', 'слоеное дрожжевое тесто', 'слоёное дрожжевое тесто'], piece: 450),
   _p('basil_fresh', 'Базилик свежий (зелёный / фиолетовый)', 'Fresh basil leaves', ProductCategory.vegetables, 23, 3.2, 0.6, 2.7, aliases: ['базилик', 'свежий базилик', 'листья базилика', 'зеленый базилик', 'зелёный базилик'], piece: 15),
   _p('condensed_milk_white', 'Сгущённое молоко (цельное с сахаром)', 'Sweetened condensed milk', ProductCategory.sweetsDrinks, 320, 7.2, 8.5, 56.0, aliases: ['сгущенное молоко', 'сгущённое молоко', 'сгущеное молоко', 'сгущёное молоко', 'белая сгущенка', 'сгущенка обычная'], tbsp: 25),
+  _p('sweet_chili_sauce', 'Соус сладкий чили', 'Sweet chili sauce', ProductCategory.saucesSpices, 185, 0.5, 0.2, 45.0, aliases: ['сладкий чили', 'соус сладкий чили', 'тайский сладкий чили', 'sweet chili'], tbsp: 20),
 ];
