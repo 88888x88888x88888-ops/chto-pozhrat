@@ -115,7 +115,7 @@ final List<ProductItem> kSeedProducts = [
   // ─── Хлеб и выпечка ───
   _p('bread_rye', 'Хлеб ржаной / бородинский', 'Rye bread', ProductCategory.bakery, 207, 6.8, 1.3, 40.7, aliases: ['хлеб', 'черный хлеб', 'батон', 'хлеб для тостов'], piece: 30, unit: MeasureUnit.pcs),
   _p('lavash', 'Лаваш тонкий / тортилья', 'Lavash / tortilla', ProductCategory.bakery, 236, 7.9, 1.0, 48.0, aliases: ['лаваш', 'тортилья', 'пита'], piece: 100),
-  _p('breadcrumbs', 'Сухари панировочные', 'Breadcrumbs', ProductCategory.bakery, 347, 10.0, 2.0, 72.0, aliases: ['панировочные сухари']),
+  _p('breadcrumbs', 'Сухари панировочные', 'Breadcrumbs', ProductCategory.bakery, 347, 10.0, 2.0, 72.0, aliases: ['панировочные сухари', 'панировочное сухари', 'сухари панко', 'панко']),
 
   // ─── Масла, орехи, семена ───
   _p('oil_sunflower', 'Масло подсолнечное', 'Sunflower oil', ProductCategory.oilsNuts, 899, 0.0, 99.9, 0.0, aliases: ['растительное масло', 'подсолнечное масло', 'масло'], tbsp: 15, unit: MeasureUnit.tbsp, pantry: true, freq: true),
