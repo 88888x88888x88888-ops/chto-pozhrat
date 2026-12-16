@@ -53,7 +53,7 @@ final List<ProductItem> kSeedProducts = [
   _p('sausages', 'Сосиски молочные', 'Sausages', ProductCategory.meat, 252, 11.0, 22.0, 1.5, aliases: ['сосиски', 'сосиска', 'сардельки', 'молочные сосиски', 'сливочные сосиски', 'сосиски говяжьи', 'сосиски куриные'], piece: 50, unit: MeasureUnit.pcs),
 
   // ─── Рыба и морепродукты ───
-  _p('salmon', 'Лосось / сёмга филе', 'Salmon fillet', ProductCategory.fish, 208, 20.0, 13.4, 0.0, aliases: ['семга', 'сёмга', 'лосось', 'форель', 'красная рыба']),
+  _p('salmon', 'Лосось / сёмга филе', 'Salmon fillet', ProductCategory.fish, 208, 20.0, 13.4, 0.0, aliases: ['семга', 'сёмга', 'лосось', 'форель', 'красная рыба', 'филе лосося', 'филе сёмги', 'филе семги', 'лосось на коже']),
   _p('pollock', 'Минтай филе', 'Alaska pollock', ProductCategory.fish, 72, 15.9, 0.9, 0.0, aliases: ['минтай', 'треска', 'хек']),
   _p('shrimp', 'Креветки очищенные', 'Peeled shrimp', ProductCategory.fish, 95, 20.5, 1.4, 0.0, aliases: ['креветки', 'тигровые креветки']),
   _p('tuna_canned', 'Тунец консервированный в с/с', 'Canned tuna in water', ProductCategory.fish, 96, 21.8, 0.8, 0.0, aliases: ['тунец', 'консервы тунец'], piece: 185),
@@ -129,7 +129,7 @@ final List<ProductItem> kSeedProducts = [
   _p('mayo_light', 'Майонез лёгкий / соус', 'Light mayonnaise', ProductCategory.saucesSpices, 360, 0.8, 37.0, 4.5, aliases: ['майонез'], tbsp: 18),
   _p('mustard', 'Горчица', 'Mustard', ProductCategory.saucesSpices, 162, 6.0, 6.4, 22.0, aliases: ['горчица', 'зернистая горчица', 'дижонская горчица'], tbsp: 15, pantry: true),
   _p('vinegar', 'Уксус яблочный / винный', 'Apple cider vinegar', ProductCategory.saucesSpices, 14, 0.0, 0.0, 0.6, aliases: ['уксус', 'уксус 70%', 'уксусная эссенция', 'столовый уксус', 'уксус 9%', 'яблочный уксус', 'винный уксус', 'бальзамический уксус'], tbsp: 15, pantry: true),
-  _p('salt', 'Соль', 'Salt', ProductCategory.saucesSpices, 0, 0.0, 0.0, 0.0, aliases: ['соль морская', 'соль по вкусу', 'кошерная соль', 'крупная соль'], unit: MeasureUnit.pinch, pantry: true, freq: true),
+  _p('salt', 'Соль', 'Salt', ProductCategory.saucesSpices, 0, 0.0, 0.0, 0.0, aliases: ['соль морская', 'соль по вкусу', 'кошерная соль', 'крупная соль', 'каменная соль', 'соль каменная', 'крупная морская соль', 'нейодированная соль'], unit: MeasureUnit.pinch, pantry: true, freq: true),
   _p('pepper_black', 'Перец чёрный молотый', 'Black pepper', ProductCategory.saucesSpices, 251, 10.4, 3.3, 38.7, aliases: ['перец', 'перец горошек', 'перец горошком', 'чёрный перец горошком', 'черный перец горошком', 'душистый перец горошком', 'черный перец', 'чёрный перец', 'перец молотый', 'перец по вкусу', 'перец по желанию', 'специи'], unit: MeasureUnit.pinch, pantry: true, freq: true),
   _p('paprika', 'Паприка молотая', 'Paprika', ProductCategory.saucesSpices, 282, 14.1, 12.9, 34.0, aliases: ['паприка', 'копченая паприка', 'приправа', 'хмели-сунели', 'куркума'], unit: MeasureUnit.tsp, pantry: true),
   _p('bay_leaf', 'Лавровый лист', 'Bay leaf', ProductCategory.saucesSpices, 313, 7.6, 8.4, 48.7, aliases: ['лавровый лист', 'лаврушка'], piece: 1, unit: MeasureUnit.pcs, pantry: true),
