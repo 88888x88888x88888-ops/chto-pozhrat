@@ -118,7 +118,7 @@ final List<ProductItem> kSeedProducts = [
   _p('breadcrumbs', 'Сухари панировочные', 'Breadcrumbs', ProductCategory.bakery, 347, 10.0, 2.0, 72.0, aliases: ['панировочные сухари', 'панировочное сухари', 'сухари панко', 'панко']),
 
   // ─── Масла, орехи, семена ───
-  _p('oil_sunflower', 'Масло подсолнечное', 'Sunflower oil', ProductCategory.oilsNuts, 899, 0.0, 99.9, 0.0, aliases: ['растительное масло', 'подсолнечное масло', 'масло'], tbsp: 15, unit: MeasureUnit.tbsp, pantry: true, freq: true),
+  _p('oil_sunflower', 'Масло подсолнечное', 'Sunflower oil', ProductCategory.oilsNuts, 899, 0.0, 99.9, 0.0, aliases: ['растительное масло', 'растительное масло без запаха', 'масло без запаха', 'подсолнечное масло', 'масло'], tbsp: 15, unit: MeasureUnit.tbsp, pantry: true, freq: true),
   _p('oil_olive', 'Масло оливковое', 'Olive oil', ProductCategory.oilsNuts, 884, 0.0, 99.8, 0.0, aliases: ['оливковое масло'], tbsp: 15, unit: MeasureUnit.tbsp, freq: true),
   _p('walnuts', 'Грецкий орех', 'Walnuts', ProductCategory.oilsNuts, 654, 15.2, 65.2, 7.0, aliases: ['грецкие орехи', 'орехи', 'миндаль', 'кешью']),
   _p('sesame', 'Кунжут', 'Sesame seeds', ProductCategory.oilsNuts, 565, 19.4, 48.7, 12.2, aliases: ['кунжут', 'семечки']),
@@ -144,7 +144,7 @@ final List<ProductItem> kSeedProducts = [
   _p('sugar', 'Сахар', 'Sugar', ProductCategory.sweetsDrinks, 398, 0.0, 0.0, 99.8, aliases: ['сахарный песок', 'сахар'], tbsp: 20, pantry: true),
   _p('honey', 'Мёд', 'Honey', ProductCategory.sweetsDrinks, 329, 0.8, 0.0, 81.5, aliases: ['мед', 'мёд'], tbsp: 25),
   _p('cocoa', 'Какао-порошок', 'Cocoa powder', ProductCategory.sweetsDrinks, 289, 24.3, 15.0, 10.2, aliases: ['какао']),
-  _p('dark_chocolate', 'Шоколад тёмный 70%', 'Dark chocolate 70%', ProductCategory.sweetsDrinks, 539, 6.2, 35.4, 48.2, aliases: ['шоколад', 'горький шоколад']),
+  _p('dark_chocolate', 'Шоколад тёмный 70%', 'Dark chocolate 70%', ProductCategory.sweetsDrinks, 539, 6.2, 35.4, 48.2, aliases: ['шоколад', 'горький шоколад', 'темный шоколад', 'тёмный шоколад', 'шоколад 55%', 'шоколад 60%']),
 
   // Дополнительные частые продукты для полноты домашнего справочника (до 140+ позиций)
   _p('chicken_wings', 'Куриные крылья', 'Chicken wings', ProductCategory.meat, 203, 19.2, 13.8, 0.0, aliases: ['крылья куриные', 'крылышки'], piece: 90),
@@ -176,7 +176,7 @@ final List<ProductItem> kSeedProducts = [
   _p('potato_starch', 'Крахмал кукурузный/картофельный', 'Corn/potato starch', ProductCategory.grains, 342, 0.3, 0.1, 85.0, aliases: ['крахмал', 'кукурузный крахмал', 'картофельный крахмал'], tbsp: 20),
   _p('whole_grain_bread', 'Хлеб цельнозерновой / с отрубями', 'Whole grain bread', ProductCategory.bakery, 224, 9.2, 2.5, 41.0, aliases: ['цельнозерновой хлеб', 'тостовый хлеб'], piece: 32, unit: MeasureUnit.pcs),
   _p('puff_pastry', 'Тесто слоёное бездрожжевое', 'Puff pastry', ProductCategory.frozen, 340, 5.5, 20.0, 34.5, aliases: ['слоеное тесто', 'тесто']),
-  _p('almonds', 'Миндаль / фундук', 'Almonds / hazelnuts', ProductCategory.oilsNuts, 609, 18.6, 53.7, 13.0, aliases: ['миндаль', 'фундук', 'кедровые орехи']),
+  _p('almonds', 'Миндаль / фундук', 'Almonds / hazelnuts', ProductCategory.oilsNuts, 609, 18.6, 53.7, 13.0, aliases: ['миндаль', 'фундук', 'жареный фундук', 'жареный миндаль', 'дробленый фундук', 'дроблёный фундук', 'кедровые орехи']),
   _p('chia_flax', 'Семена льна / чиа', 'Flax / chia seeds', ProductCategory.oilsNuts, 486, 17.0, 31.0, 29.0, aliases: ['чиа', 'семена чиа', 'лен']),
   _p('coconut_milk', 'Кокосовое молоко', 'Coconut milk', ProductCategory.dairy, 185, 1.8, 19.0, 2.8, aliases: ['кокосовое молоко'], unit: MeasureUnit.ml),
   _p('ketchup', 'Томатный соус / кетчуп', 'Tomato sauce / ketchup', ProductCategory.saucesSpices, 95, 1.5, 0.2, 22.0, aliases: ['кетчуп', 'томатный соус'], tbsp: 20),
@@ -213,7 +213,7 @@ final List<ProductItem> kSeedProducts = [
   _p('salted_salmon', 'Красная рыба слабосолёная', 'Lightly salted salmon', ProductCategory.fish, 189, 21.5, 11.4, 0.0, aliases: ['слабосоленая семга', 'слабосолёная сёмга', 'слабосоленая форель', 'слабосолёная форель', 'форель слабосоленая', 'форель слабосолёная', 'слабосоленый лосось', 'слабосолёный лосось']),
   _p('pink_salmon', 'Горбуша / минтай (бюджетная рыба)', 'Pink salmon fillet', ProductCategory.fish, 140, 20.5, 6.5, 0.0, aliases: ['горбуша']),
   _p('grapes', 'Виноград без косточек', 'Seedless grapes', ProductCategory.fruits, 69, 0.7, 0.2, 16.8, aliases: ['виноград']),
-  _p('pistachios', 'Фисташки очищенные', 'Shelled pistachios', ProductCategory.oilsNuts, 560, 20.2, 45.3, 27.2, aliases: ['фисташки']),
+  _p('pistachios', 'Фисташки очищенные', 'Shelled pistachios', ProductCategory.oilsNuts, 560, 20.2, 45.3, 27.2, aliases: ['фисташки', 'фисташка', 'жареная фисташка', 'жареные фисташки', 'дробленые фисташки']),
   _p('prosciutto', 'Прошутто / хамон', 'Prosciutto / jamon', ProductCategory.meat, 249, 26.0, 16.0, 0.2, aliases: ['прошутто', 'хамон']),
   _p('mango', 'Манго спелое', 'Ripe mango', ProductCategory.fruits, 60, 0.8, 0.4, 15.0, aliases: ['манго'], piece: 220),
   _p('burrata', 'Сыр буррата / моцарелла-шарики', 'Burrata / fresh mozzarella', ProductCategory.dairy, 254, 16.0, 20.5, 1.5, aliases: ['буррата'], piece: 125),
@@ -244,7 +244,7 @@ final List<ProductItem> kSeedProducts = [
   _p('ginger', 'Имбирь свежий (корень)', 'Fresh ginger root', ProductCategory.saucesSpices, 80, 1.8, 0.8, 17.8, aliases: ['имбирь', 'тертый имбирь'], tbsp: 12),
   _p('sriracha', 'Соус шрирача (острый)', 'Sriracha hot sauce', ProductCategory.saucesSpices, 93, 2.0, 0.9, 19.2, aliases: ['шрирача', 'острый соус'], tbsp: 16, pantry: true),
   _p('shortbread_cookies', 'Печенье сахарное / песочное', 'Shortbread cookies', ProductCategory.bakery, 435, 7.5, 16.0, 65.0, aliases: ['печенье', 'печенье юбилейное', 'песочное печенье']),
-  _p('coconut_flakes', 'Кокосовая стружка', 'Shredded coconut', ProductCategory.oilsNuts, 660, 6.9, 64.5, 14.0, aliases: ['кокосовая стружка', 'кокос']),
+  _p('coconut_flakes', 'Кокосовая стружка', 'Shredded coconut', ProductCategory.oilsNuts, 660, 6.9, 64.5, 14.0, aliases: ['кокосовая стружка', 'несладкая кокосовая стружка', 'стружка кокосовая', 'кокос']),
   _p('protein_pudding', 'Протеиновый пудинг ванильный', 'Vanilla protein pudding', ProductCategory.dairy, 76, 10.0, 1.5, 5.5, aliases: ['протеиновый пудинг', 'пудинг ванильный'], piece: 200),
   _p('pineapple_canned', 'Ананасы консервированные', 'Canned pineapple', ProductCategory.fruits, 60, 0.4, 0.1, 15.0, aliases: ['ананас', 'ананасы']),
   _p('hummus', 'Хумус', 'Hummus', ProductCategory.saucesSpices, 166, 7.9, 9.6, 14.3, aliases: ['хумус'], tbsp: 20),
@@ -315,4 +315,11 @@ final List<ProductItem> kSeedProducts = [
   _p('condensed_milk_white', 'Сгущённое молоко (цельное с сахаром)', 'Sweetened condensed milk', ProductCategory.sweetsDrinks, 320, 7.2, 8.5, 56.0, aliases: ['сгущенное молоко', 'сгущённое молоко', 'сгущеное молоко', 'сгущёное молоко', 'белая сгущенка', 'сгущенка обычная'], tbsp: 25),
   _p('sweet_chili_sauce', 'Соус сладкий чили', 'Sweet chili sauce', ProductCategory.saucesSpices, 185, 0.5, 0.2, 45.0, aliases: ['сладкий чили', 'соус сладкий чили', 'тайский сладкий чили', 'sweet chili'], tbsp: 20),
   _p('shrimp_shell_frozen', 'Креветки замороженные в панцире (королевские / тигровые)', 'Frozen whole shell-on shrimp', ProductCategory.fish, 58, 12.5, 0.9, 0.0, aliases: ['креветки в панцире', 'замороженные креветки', 'королевские креветки', 'тигровые креветки в панцире', 'креветки с головой', 'креветки неочищенные']),
+  _p('milk_chocolate', 'Шоколад молочный', 'Milk chocolate', ProductCategory.sweetsDrinks, 535, 6.9, 31.0, 56.5, aliases: ['молочный шоколад', 'шоколад молочный']),
+  _p('white_chocolate', 'Шоколад белый (30–35%)', 'White chocolate (30–35%)', ProductCategory.sweetsDrinks, 539, 5.9, 32.1, 59.2, aliases: ['белый шоколад', 'шоколад белый', 'белый шоколад 30%', 'белый шоколад 35%']),
+  _p('wafer_crumbs', 'Вафельная крошка (роялтин / фейетин)', 'Crispy wafer crumbs (feuilletine / pailleté)', ProductCategory.bakery, 434, 6.2, 11.5, 76.0, aliases: ['вафельная крошка', 'крошка вафельная', 'роялтин', 'фейетин', 'вафли дробленые']),
+  _p('pistachio_paste', 'Фисташковая паста 100% (без сахара)', '100% pure pistachio paste (unsweetened)', ProductCategory.oilsNuts, 592, 21.0, 49.0, 18.0, aliases: ['фисташковая паста', 'фисташковая паста 100%', 'паста фисташковая', 'урбеч фисташковый', 'фисташковый урбеч'], tbsp: 18),
+  _p('instant_espresso', 'Кофе растворимый / эспрессо-порошок', 'Instant espresso / coffee powder', ProductCategory.sweetsDrinks, 100, 14.6, 0.3, 10.0, aliases: ['растворимый кофе', 'кофе растворимый', 'эспрессо-порошок', 'растворимый эспрессо-порошок', 'сублимированный кофе'], tbsp: 6, unit: MeasureUnit.tsp, pantry: true),
+  _p('coconut_paste', 'Кокосовая паста без сахара (кокосовый урбеч)', 'Unsweetened coconut butter / paste', ProductCategory.oilsNuts, 668, 7.2, 65.0, 14.5, aliases: ['кокосовая паста', 'кокосовая паста без сахара', 'кокосовый урбеч', 'урбеч кокосовый', 'кокосовая манна'], tbsp: 18),
+  _p('nut_praline', 'Пралине ореховое (фундучно-карамельная паста)', 'Hazelnut / almond praline paste', ProductCategory.sweetsDrinks, 548, 8.5, 33.5, 52.0, aliases: ['ореховое пралине', 'пралине', 'паста пралине', 'фундучное пралине', 'миндальное пралине'], tbsp: 20),
 ];
