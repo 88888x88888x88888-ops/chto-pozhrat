@@ -63,7 +63,7 @@ final List<ProductItem> kSeedProducts = [
   _p('milk_25', 'Молоко 2.5%', 'Milk 2.5%', ProductCategory.dairy, 52, 2.8, 2.5, 4.7, aliases: ['молоко'], unit: MeasureUnit.ml, cup: 250, freq: true),
   _p('kefir', 'Кефир 2.5%', 'Kefir 2.5%', ProductCategory.dairy, 50, 2.9, 2.5, 4.0, aliases: ['кефир'], unit: MeasureUnit.ml, cup: 250),
   _p('yogurt_greek', 'Йогурт греческий натуральный', 'Greek yogurt', ProductCategory.dairy, 66, 7.5, 2.0, 4.2, aliases: ['греческий йогурт', 'йогурт без сахара', 'натуральный йогурт'], freq: true),
-  _p('tvorog_5', 'Творог 5%', 'Cottage cheese 5%', ProductCategory.dairy, 121, 17.2, 5.0, 1.8, aliases: ['творог', 'творог обезжиренный', 'творог 2%'], freq: true),
+  _p('tvorog_5', 'Творог 5%', 'Cottage cheese 5%', ProductCategory.dairy, 121, 17.2, 5.0, 1.8, aliases: ['творог', 'творог 5%', 'творог 9%', 'брикетный творог', 'творог обезжиренный', 'творог 2%'], freq: true),
   _p('sour_cream_15', 'Сметана 15%', 'Sour cream 15%', ProductCategory.dairy, 158, 2.6, 15.0, 3.6, aliases: ['сметана'], tbsp: 20, freq: true),
   _p('cream_20', 'Сливки 20%', 'Cream 20%', ProductCategory.dairy, 205, 2.5, 20.0, 3.7, aliases: ['сливки', 'сливки 10%'], unit: MeasureUnit.ml),
   _p('butter', 'Масло сливочное 82.5%', 'Butter 82.5%', ProductCategory.dairy, 748, 0.5, 82.5, 0.8, aliases: ['сливочное масло', 'масло сливочное'], tbsp: 15, freq: true),
