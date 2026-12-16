@@ -229,7 +229,7 @@ final List<ProductItem> kSeedProducts = [
   _p('grain_tvorog', 'Творог зернёный в сливках', 'Cottage cheese curds in cream', ProductCategory.dairy, 125, 12.0, 5.0, 3.3, aliases: ['зерненый творог']),
   _p('red_beans_canned', 'Фасоль красная консервированная', 'Canned red beans', ProductCategory.grains, 99, 6.7, 0.3, 17.4, aliases: ['красная фасоль']),
   _p('sunflower_seeds', 'Семечки подсолнечника (очищ.)', 'Shelled sunflower seeds', ProductCategory.oilsNuts, 584, 20.7, 52.9, 10.5, aliases: ['семечки']),
-  _p('cooking_beer', 'Пиво / сидр для тушения', 'Cooking beer / cider', ProductCategory.sweetsDrinks, 42, 0.3, 0.0, 4.0, aliases: ['пиво темное', 'сидр'], unit: MeasureUnit.ml),
+  _p('cooking_beer', 'Пиво / сидр для тушения', 'Cooking beer / cider', ProductCategory.sweetsDrinks, 42, 0.3, 0.0, 4.0, aliases: ['пиво темное', 'пиво тёмное', 'темное пиво', 'тёмное пиво', 'стаут', 'портер', 'сидр'], unit: MeasureUnit.ml),
   _p('cherry_tomatoes', 'Томаты черри', 'Cherry tomatoes', ProductCategory.vegetables, 18, 0.9, 0.2, 3.9, aliases: ['черри', 'помидоры черри']),
   _p('sun_dried_tomatoes', 'Вяленые томаты', 'Sun-dried tomatoes', ProductCategory.vegetables, 258, 14.1, 3.0, 43.5, aliases: ['вяленые помидоры', 'томаты вяленые', 'вяленые томаты в масле']),
   _p('sushki', 'Сушки / баранки (пресные или ванильные)', 'Russian sushki bread rings', ProductCategory.bakery, 330, 10.5, 1.5, 69.0, aliases: ['сушки', 'баранки', 'бублики']),
@@ -314,4 +314,5 @@ final List<ProductItem> kSeedProducts = [
   _p('basil_fresh', 'Базилик свежий (зелёный / фиолетовый)', 'Fresh basil leaves', ProductCategory.vegetables, 23, 3.2, 0.6, 2.7, aliases: ['базилик', 'свежий базилик', 'листья базилика', 'зеленый базилик', 'зелёный базилик'], piece: 15),
   _p('condensed_milk_white', 'Сгущённое молоко (цельное с сахаром)', 'Sweetened condensed milk', ProductCategory.sweetsDrinks, 320, 7.2, 8.5, 56.0, aliases: ['сгущенное молоко', 'сгущённое молоко', 'сгущеное молоко', 'сгущёное молоко', 'белая сгущенка', 'сгущенка обычная'], tbsp: 25),
   _p('sweet_chili_sauce', 'Соус сладкий чили', 'Sweet chili sauce', ProductCategory.saucesSpices, 185, 0.5, 0.2, 45.0, aliases: ['сладкий чили', 'соус сладкий чили', 'тайский сладкий чили', 'sweet chili'], tbsp: 20),
+  _p('shrimp_shell_frozen', 'Креветки замороженные в панцире (королевские / тигровые)', 'Frozen whole shell-on shrimp', ProductCategory.fish, 58, 12.5, 0.9, 0.0, aliases: ['креветки в панцире', 'замороженные креветки', 'королевские креветки', 'тигровые креветки в панцире', 'креветки с головой', 'креветки неочищенные']),
 ];
