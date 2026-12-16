@@ -50,7 +50,7 @@ final List<ProductItem> kSeedProducts = [
   _p('minced_mixed', 'Фарш домашний (свинина + говядина)', 'Mixed minced meat', ProductCategory.meat, 254, 15.8, 21.0, 0.0, aliases: ['фарш', 'мясной фарш', 'фарш говяжий'], freq: true),
   _p('egg', 'Яйцо куриное', 'Chicken egg', ProductCategory.meat, 157, 12.7, 11.5, 0.7, aliases: ['яйца', 'яйцо', 'куриные яйца'], piece: 55, unit: MeasureUnit.pcs, freq: true),
   _p('bacon', 'Бекон сырокопчёный', 'Bacon', ProductCategory.meat, 468, 12.0, 45.0, 0.5, aliases: ['бекон', 'грудинка']),
-  _p('sausages', 'Сосиски молочные', 'Sausages', ProductCategory.meat, 252, 11.0, 22.0, 1.5, aliases: ['сосиски', 'сардельки', 'молочные сосиски', 'сливочные сосиски', 'сосиски говяжьи', 'сосиски куриные'], piece: 50, unit: MeasureUnit.pcs),
+  _p('sausages', 'Сосиски молочные', 'Sausages', ProductCategory.meat, 252, 11.0, 22.0, 1.5, aliases: ['сосиски', 'сосиска', 'сардельки', 'молочные сосиски', 'сливочные сосиски', 'сосиски говяжьи', 'сосиски куриные'], piece: 50, unit: MeasureUnit.pcs),
 
   // ─── Рыба и морепродукты ───
   _p('salmon', 'Лосось / сёмга филе', 'Salmon fillet', ProductCategory.fish, 208, 20.0, 13.4, 0.0, aliases: ['семга', 'сёмга', 'лосось', 'форель', 'красная рыба']),
@@ -118,7 +118,7 @@ final List<ProductItem> kSeedProducts = [
   _p('breadcrumbs', 'Сухари панировочные', 'Breadcrumbs', ProductCategory.bakery, 347, 10.0, 2.0, 72.0, aliases: ['панировочные сухари', 'панировочное сухари', 'сухари панко', 'панко']),
 
   // ─── Масла, орехи, семена ───
-  _p('oil_sunflower', 'Масло подсолнечное', 'Sunflower oil', ProductCategory.oilsNuts, 899, 0.0, 99.9, 0.0, aliases: ['растительное масло', 'растительное масло без запаха', 'масло без запаха', 'подсолнечное масло', 'масло'], tbsp: 15, unit: MeasureUnit.tbsp, pantry: true, freq: true),
+  _p('oil_sunflower', 'Масло подсолнечное', 'Sunflower oil', ProductCategory.oilsNuts, 899, 0.0, 99.9, 0.0, aliases: ['растительное масло', 'растительное масло без запаха', 'растительное масло для жарки', 'масло для жарки', 'масло без запаха', 'подсолнечное масло', 'масло'], tbsp: 15, unit: MeasureUnit.tbsp, pantry: true, freq: true),
   _p('oil_olive', 'Масло оливковое', 'Olive oil', ProductCategory.oilsNuts, 884, 0.0, 99.8, 0.0, aliases: ['оливковое масло'], tbsp: 15, unit: MeasureUnit.tbsp, freq: true),
   _p('walnuts', 'Грецкий орех', 'Walnuts', ProductCategory.oilsNuts, 654, 15.2, 65.2, 7.0, aliases: ['грецкие орехи', 'орехи', 'миндаль', 'кешью']),
   _p('sesame', 'Кунжут', 'Sesame seeds', ProductCategory.oilsNuts, 565, 19.4, 48.7, 12.2, aliases: ['кунжут', 'семечки']),
@@ -130,7 +130,7 @@ final List<ProductItem> kSeedProducts = [
   _p('mustard', 'Горчица', 'Mustard', ProductCategory.saucesSpices, 162, 6.0, 6.4, 22.0, aliases: ['горчица', 'зернистая горчица', 'дижонская горчица'], tbsp: 15, pantry: true),
   _p('vinegar', 'Уксус яблочный / винный', 'Apple cider vinegar', ProductCategory.saucesSpices, 14, 0.0, 0.0, 0.6, aliases: ['уксус', 'бальзамический уксус'], tbsp: 15, pantry: true),
   _p('salt', 'Соль', 'Salt', ProductCategory.saucesSpices, 0, 0.0, 0.0, 0.0, aliases: ['соль морская', 'соль по вкусу', 'кошерная соль', 'крупная соль'], unit: MeasureUnit.pinch, pantry: true, freq: true),
-  _p('pepper_black', 'Перец чёрный молотый', 'Black pepper', ProductCategory.saucesSpices, 251, 10.4, 3.3, 38.7, aliases: ['черный перец', 'перец молотый', 'перец по вкусу', 'специи'], unit: MeasureUnit.pinch, pantry: true, freq: true),
+  _p('pepper_black', 'Перец чёрный молотый', 'Black pepper', ProductCategory.saucesSpices, 251, 10.4, 3.3, 38.7, aliases: ['перец', 'черный перец', 'чёрный перец', 'перец молотый', 'перец по вкусу', 'перец по желанию', 'специи'], unit: MeasureUnit.pinch, pantry: true, freq: true),
   _p('paprika', 'Паприка молотая', 'Paprika', ProductCategory.saucesSpices, 282, 14.1, 12.9, 34.0, aliases: ['паприка', 'копченая паприка', 'приправа', 'хмели-сунели', 'куркума'], unit: MeasureUnit.tsp, pantry: true),
   _p('bay_leaf', 'Лавровый лист', 'Bay leaf', ProductCategory.saucesSpices, 313, 7.6, 8.4, 48.7, aliases: ['лавровый лист', 'лаврушка'], piece: 1, unit: MeasureUnit.pcs, pantry: true),
   _p('water', 'Вода / бульон', 'Water / broth', ProductCategory.saucesSpices, 0, 0.0, 0.0, 0.0, aliases: ['вода', 'кипяток', 'бульон'], unit: MeasureUnit.ml, cup: 250, pantry: true),
